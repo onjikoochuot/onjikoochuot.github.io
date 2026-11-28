@@ -65,3 +65,8 @@ The counter (Neely monowaves at 2.2/3.6/5.8×ATR, last swings checked against th
 - Wave 1 starting at the 3-month low (count anchored in the bigger picture): wins 47% vs 36% in both halves, but average R not better on the newest data (+0.30 vs +0.39). Shown in the app's count check as information, not a filter.
 - Next-larger degree trending up: worse in both halves. All degrees agreeing: worse. Not adopted.
 - Idea checklist complete (20/20). Future check-ups: one idea per run, plus keep collecting wave-5 divergence cases.
+
+## 2026-11-29 — RSI-2 short-hold pullback (for 24h–7d plans): REJECTED
+Daily, long, close > SMA200, RSI(2) < 10, enter next open, exit close > SMA5 or 7 bars, stop 2.5 ATR, costs in.
+4,885 trades / 47 markets: win 65.5%, avg +0.016R (t 2.0), PF 1.08. Train t 1.47, test t 1.52 (both < 2); commodities negative on test.
+Monte Carlo (drop 10% winners, double costs): 5th pct total −200R. Not adopted. Intraday (15m/1h/4h) and forex also remain without an edge.

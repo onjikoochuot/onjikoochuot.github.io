@@ -74,19 +74,7 @@ export function VerdictPanel({ symbol, tfLabel, analysis, setup, onPick, account
       <div className="v-actions">
         <button className="btn" onClick={onSave} disabled={!!saving && saving !== "Saved"}>{saving || "Save to journal"}</button>
       </div>
-      {analysis.setups.length > 1 && (
-        <details className="alts">
-          <summary>Other counts on this chart ({analysis.setups.length - 1})</summary>
-          <ul>
-            {analysis.setups.filter((s) => s.id !== setup.id).map((s) => (
-              <li key={s.id}><button className="link" onClick={() => onPick(s.id)}>
-                <span>{s.dir === "long" ? "Long" : "Short"}: {s.name}, {s.degree.replace(" degree", "").toLowerCase()}</span>
-                <span className="mono">{s.hardFail ? "rule broken" : `${s.score}%`}</span>
-              </button></li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <RankedCounts setups={analysis.setups} current={setup} onPick={onPick} />
       <p className="fine">Confluence is the share of the two books' rules this setup satisfies. It is not a probability of profit; the Backtest tab shows how approved setups actually did on this market. Informational analysis, not financial advice.</p>
     </section>
   );
@@ -158,5 +146,29 @@ export function ContextCards({ analysis }: { analysis: Analysis }) {
         {open && <dl className="sup">{analysis.supplementary.map((s) => <div key={s.label}><dt>{s.label}</dt><dd className={`mono ${s.tone}`}>{s.value}</dd></div>)}</dl>}
       </section>
     </div>
+  );
+}
+
+const RANK = ["Primary", "Alternate", "Third"];
+function RankedCounts({ setups, current, onPick }: { setups: Setup[]; current: Setup; onPick: (id: string) => void }) {
+  if (setups.length < 2) return null;
+  const seen = new Set<string>();
+  const distinct = [...setups].sort((a, b) => b.score - a.score).filter((s) => { const k = `${s.name}|${s.dir}|${s.degree}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  const ok = distinct.filter((s) => !s.hardFail), bad = distinct.filter((s) => s.hardFail);
+  const list = [...ok, ...bad].slice(0, 3);
+  if (list.length < 2) return null;
+  return (
+    <section className="alts-ranked-wrap">
+      <h3>Wave counts, ranked</h3>
+      <ul className="alts-ranked">
+        {list.map((s, i) => (
+          <li key={s.id}><button className={`link ${s.id === current.id ? "on" : ""}`} onClick={() => onPick(s.id)}>
+            <span><span className="rk">{RANK[i]}</span> {s.dir === "long" ? "Long" : "Short"}: {s.name}, {s.degree.replace(" degree", "").toLowerCase()}</span>
+            <span className="sub-line mono">rule score {s.score}% · {s.hardFail ? "rule broken" : s.verdict.toLowerCase()} · invalid {s.dir === "long" ? "below" : "above"} {fmt(s.invalidation)}</span>
+          </button></li>
+        ))}
+      </ul>
+      <p className="fine">If price crosses the primary count's invalidation, the alternate becomes the working count.</p>
+    </section>
   );
 }

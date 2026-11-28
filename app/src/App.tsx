@@ -20,6 +20,9 @@ import MyTrades from "./components/MyTrades";
 import { TrackRecord } from "./components/TrackRecord";
 import OpenTradeNote from "./components/OpenTradeNote";
 import CountCheck from "./components/CountCheck";
+import { FactsCard } from "./components/FactsCard";
+import PlanDay from "./components/PlanDay";
+import Quartermaster from "./components/Quartermaster";
 import { ApprovalBanner } from "./components/WhenToOpen";
 import PhoneSetup, { takeSetupKey } from "./components/PhoneSetup";
 import PaperTicket, { type PaperPick } from "./components/PaperTicket";
@@ -31,9 +34,9 @@ import Guide from "./components/Guide";
 
 const TFS: Tf[] = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 const TF_LABEL: Record<Tf, string> = { "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "2h": "2 hours", "4h": "4 hours", "1d": "Daily", "1w": "Weekly", "1M": "Monthly" };
-const VIEWS = ["analyse", "picks", "top", "auto", "trades", "paper", "brokers", "alerts", "scan", "markets", "backtest", "record", "journal", "rules", "guide"] as const;
+const VIEWS = ["analyse", "picks", "plan", "top", "auto", "trades", "paper", "brokers", "alerts", "scan", "markets", "backtest", "record", "journal", "rules", "guide"] as const;
 type View = typeof VIEWS[number];
-const VIEW_LABEL: Record<View, string> = { analyse: "Analyse", picks: "Today's picks", top: "High performers", trades: "My trades", alerts: "Alerts", auto: "Auto-trade", brokers: "Brokers", guide: "How to use", markets: "Markets", paper: "Paper trading", scan: "Scan", backtest: "Backtest", record: "Track record", journal: "Journal", rules: "How it decides" };
+const VIEW_LABEL: Record<View, string> = { analyse: "Analyse", picks: "Today's picks", plan: "Plan my time", top: "High performers", trades: "My trades", alerts: "Alerts", auto: "Auto-trade", brokers: "Brokers", guide: "How to use", markets: "Markets", paper: "Paper trading", scan: "Scan", backtest: "Backtest", record: "Track record", journal: "Journal", rules: "How it decides" };
 const viewFromHash = (): View => { const raw = location.hash.slice(1); const h = (raw === "binance" ? "brokers" : raw) as View; return VIEWS.includes(h) ? h : "analyse"; };
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -304,6 +307,7 @@ export default function App() {
                   <div className="tip-desktop">{tipEl}</div>
                   {jkey && <OpenTradeNote appKey={jkey} symbol={inst.id} />}
                   {analysis && <VerdictPanel symbol={inst.label} tfLabel={TF_LABEL[tf]} analysis={analysis} setup={setup} onPick={setPick} account={account} riskPct={riskPct} onSave={saveSignal} saving={saving} />}
+                  {analysis && <FactsCard analysis={analysis} setup={setup} symbol={inst.id} tf={tf} candles={base} />}
                   {analysis && <CountCheck candles={base} tf={tf} symbol={inst.id} />}
                   <NewsPanel news={news} loading={newsLoading} error={newsErr} setup={setup} />
                 </div>
@@ -313,6 +317,7 @@ export default function App() {
             </>
           )}
           {view === "picks" && <Picks appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} onOpen={(id, t) => { setTf(t); openById(id); }} onBinance={setBnIdea} onReal={setRealPicks} onPaper={setPaperPicks} />}
+          {view === "plan" && <PlanDay appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} onOpen={(id, t) => { setTf(t as Tf); openById(id); }} />}
           {view === "auto" && <AutoTrade appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { setTf(t as Tf); openById(id); }} />}
           {view === "brokers" && <Brokers appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "guide" && <Guide go={go} />}
@@ -335,13 +340,13 @@ export default function App() {
             <Icon d={ICONS[v]!} /><span>{v === "paper" ? "Paper" : v === "picks" ? "Picks" : v === "trades" ? "My trades" : VIEW_LABEL[v]}</span>
           </a>
         ))}
-        <button className={["auto", "top", "alerts", "guide", "brokers", "markets", "scan", "backtest", "record", "journal", "rules"].includes(view) ? "on" : ""} onClick={() => setMoreOpen(true)} aria-haspopup="dialog"><Icon d={ICONS.more!} /><span>More</span></button>
+        <button className={["plan", "auto", "top", "alerts", "guide", "brokers", "markets", "scan", "backtest", "record", "journal", "rules"].includes(view) ? "on" : ""} onClick={() => setMoreOpen(true)} aria-haspopup="dialog"><Icon d={ICONS.more!} /><span>More</span></button>
       </nav>
 
       {moreOpen && (
         <div className="modal sheet-modal" role="dialog" aria-modal="true" aria-label="More" onClick={() => setMoreOpen(false)}>
           <div className="sheet bottom" onClick={(e) => e.stopPropagation()}>
-            {(["auto", "top", "record", "alerts", "brokers", "guide", "scan", "markets", "backtest", "journal", "rules"] as const).map((v) => <button key={v} className="sheet-item" onClick={() => go(v)}>{VIEW_LABEL[v]}</button>)}
+            {(["plan", "auto", "top", "record", "alerts", "brokers", "guide", "scan", "markets", "backtest", "journal", "rules"] as const).map((v) => <button key={v} className="sheet-item" onClick={() => go(v)}>{VIEW_LABEL[v]}</button>)}
             <button className="sheet-item" onClick={() => { setMoreOpen(false); setSettingsOpen(true); }}>Settings</button>
           </div>
         </div>
@@ -354,6 +359,7 @@ export default function App() {
         <OrderTicket side={ticket} label={inst.label} price={lastPrice} atr={analysis.ind.atr[analysis.ind.atr.length - 1]} setup={setup} account={account} riskPct={riskPct} busy={placing} onClose={() => setTicket(null)} onPlace={placeOrder} />
       )}
 
+      <Quartermaster view={view} go={(v) => go(v as View)} appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} market={{ id: inst.id, label: inst.label, tf }} setup={setup} onOpenMarket={(id, t) => { if (t) setTf(t as Tf); openById(id); }} />
       {settingsOpen && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="set-h" onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
           <div className="sheet">
