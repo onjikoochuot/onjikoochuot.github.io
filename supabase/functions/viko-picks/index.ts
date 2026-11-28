@@ -5,7 +5,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { candles, sha256, type Tf } from "./market.ts";
 // @ts-ignore engine bundle, pinned to a commit (built by scripts/build-functions.sh)
-import { analyze } from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@43d904fd3ac51fbb1788f560f3d55f82a723b40e/supabase/functions/viko-paper/engine.js";
+import { analyze } from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@5be3e11aeeda7d74c09e7ed2c1ad23672955eea3/supabase/functions/viko-paper/engine.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",

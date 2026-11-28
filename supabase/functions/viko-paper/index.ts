@@ -16,7 +16,7 @@ import { nextPeak, trailStop } from "./trail.ts";
 import { costsFor, marketFill } from "./costs.ts";
 import { candles, quotes, sha256, type Candle, type Tf } from "./market.ts";
 // @ts-ignore engine bundle (scripts/build-functions.sh), pinned to a commit
-import { analyze, makeTip } from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@43d904fd3ac51fbb1788f560f3d55f82a723b40e/supabase/functions/viko-paper/engine.js";
+import { analyze, makeTip } from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@5be3e11aeeda7d74c09e7ed2c1ad23672955eea3/supabase/functions/viko-paper/engine.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
