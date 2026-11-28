@@ -374,7 +374,7 @@ const HTF_FACTOR: Record<Tf, number> = { "5m": 12, "15m": 4, "30m": 8, "1h": 4, 
 // of setup made money consistently: on the most recent 30% of data it was never tuned on, and on 48 markets added later.
 export const EDGE = {
   rule: "daily chart, buy only, wave-3 entry, price above its 200-day average, stop at least 1.5× the average daily range away, in stocks, stock funds, indices or commodities (not crypto or forex)",
-  trades: 997, winRate: 0.435, avgR: 0.257, recentAvgR: 0.33, marketsPositive: "37 of 47",
+  trades: 997, winRate: 0.4348, avgR: 0.257, recentAvgR: 0.33, marketsPositive: "37 of 47",
   run: "Nov 2026",
 };
 /** Why a setup is or isn't inside the tested edge. Needs the market's symbol to rule out forex. */
@@ -386,6 +386,7 @@ export function testedEdge(s: Pick<Setup, "dir" | "name" | "stop">, tf: Tf, clos
   if (s.name !== "Wave 3 entry") return { ok: false, why: `Only wave-3 entries have a tested edge; "${s.name}" setups didn't make money in testing.` };
   if (!(close > ema200)) return { ok: false, why: "Price is below its 200-day average (a downtrend). Buys there lost money in testing." };
   if (!(atr > 0) || Math.abs(close - s.stop) < 1.5 * atr) return { ok: false, why: "The stop-loss is closer than 1.5× the average daily range, so normal swings would likely hit it. Tight stops lost money in testing." };
+  if (Math.abs(close - s.stop) > 7 * atr) return { ok: false, why: "The stop-loss is more than 7× the average daily range away. Only 20 past trades had stops that wide, too few to trust, and one loss would be very large. Practice only." };
   return { ok: true, why: `Inside Viko's tested edge: over ${EDGE.trades} past trades like this, ${Math.round(EDGE.winRate * 100)}% won and the average was +${EDGE.avgR.toFixed(2)}R after costs.` };
 }
 

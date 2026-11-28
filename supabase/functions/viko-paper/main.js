@@ -222,7 +222,9 @@ async function alert(db, kind, title, body, pnl = null, mode = "paper") {
   });
 }
 var fmt = (x) => Math.abs(x) >= 1e3 ? x.toFixed(2) : Math.abs(x) >= 1 ? x.toFixed(4) : x.toFixed(6);
-async function openTrade(db, acc, b, livePrice) {
+async function openTrade(db, accIn, b, livePrice) {
+  const { data: fresh } = await db.from("viko_paper_account").select("*").eq("id", "main").single();
+  const acc = fresh ?? accIn;
   const long = b.dir === "long";
   const cost = costsFor(String(b.symbol));
   const entry = marketFill(livePrice, long ? "buy" : "sell", cost);
@@ -232,7 +234,7 @@ async function openTrade(db, acc, b, livePrice) {
   if (b.amount != null && !(amount > 0)) throw new Error("Enter how much paper money to put into this trade.");
   if (amount > Number(acc.balance)) throw new Error(`That's more than your paper balance (${Number(acc.balance).toFixed(2)}).`);
   const riskMoney = Number(acc.balance) * Number(acc.risk_pct) / 100;
-  const qty = amount > 0 ? amount / entry : riskMoney / Math.abs(entry - stop);
+  const qty = Math.min(amount > 0 ? amount / entry : riskMoney / Math.abs(entry - stop), Number(acc.balance) / entry);
   const entryFee = qty * entry * cost.fee;
   const row = {
     symbol: String(b.symbol).slice(0, 40),
@@ -288,10 +290,12 @@ async function manage(db, open) {
     try {
       if (!bySym.has(t.symbol)) bySym.set(t.symbol, await candles(t.symbol, "15m"));
       const BAR = 900, openedSec = Math.floor(new Date(t.opened_at).getTime() / 1e3);
-      const bars = bySym.get(t.symbol).filter((k) => k.t + BAR > t.last_checked && k.t >= Math.ceil(openedSec / BAR) * BAR && k.t + BAR <= Math.floor(Date.now() / 1e3) + 60);
+      const bars = bySym.get(t.symbol).filter((k) => k.t >= Number(t.last_checked ?? 0) && k.t >= Math.ceil(openedSec / BAR) * BAR && k.t + BAR <= Math.floor(Date.now() / 1e3) + 60);
       const long = t.dir === "long";
+      let doneTo = Number(t.last_checked ?? 0);
       for (const k of bars) {
         if (t.status !== "open") break;
+        doneTo = k.t + BAR;
         const hitStop = long ? k.l <= t.stop : k.h >= t.stop;
         if (hitStop) {
           const locked = long ? t.stop > t.entry : t.stop < t.entry;
@@ -317,7 +321,7 @@ async function manage(db, open) {
         await db.from("viko_paper_trades").update({ stop: t.stop, peak: t.peak }).eq("id", t.id);
       }
       const series = bySym.get(t.symbol);
-      if (t.status === "open" && series.length) await db.from("viko_paper_trades").update({ last_price: series[series.length - 1].c, last_checked: series[series.length - 1].t }).eq("id", t.id);
+      if (t.status === "open" && series.length) await db.from("viko_paper_trades").update({ last_price: series[series.length - 1].c, last_checked: doneTo }).eq("id", t.id);
       if (t.status === "open" && t.close_by && Date.now() >= Date.parse(t.close_by)) {
         const q = await quotes([t.symbol]).catch(() => ({}));
         await closePart(db, t, q[t.symbol]?.price ?? (series.length ? series[series.length - 1].c : t.last_price ?? t.entry), t.qty_open, "time");
@@ -339,6 +343,7 @@ async function autopilot(db, acc) {
     for (const r of fresh) {
       if (slots <= 0 || busy.has(r.symbol)) continue;
       const st = r.setup, px = live[r.symbol]?.price ?? Number(r.price);
+      if (stillGood({ dir: st.dir }, px, { stop: st.stop, target1: st.target1, target2: st.target2, score: r.score, name: st.name })) continue;
       try {
         await openTrade(db, acc, { symbol: r.symbol, label: r.label, tf: r.tf, dir: st.dir, stop: st.stop, target1: st.target1, target2: st.target2, setup: `${st.name} (${st.degree}), tested edge`, score: r.score, tip: st.edge?.why ?? "", source: "auto", closeAfterHours: r.tf === "1d" ? 1440 : void 0 }, px);
         busy.add(r.symbol);
@@ -545,22 +550,30 @@ async function checkPending(db, key) {
 async function approvePending(db, id, key, amountIn) {
   const { data: r } = await db.from("viko_pending").select("*").eq("id", id).maybeSingle();
   if (!r || r.status !== "asking") throw new UserErr("This order isn't waiting for your approval any more.");
-  const amount = amountIn != null && amountIn !== "" ? num(amountIn) : amountOf(r);
-  if (!(amount > 0)) throw new UserErr("Enter an amount above zero.");
-  const q = await quotes([r.symbol]);
-  const price = q[r.symbol]?.price;
-  if (!price) throw new UserErr("Couldn't get a live price. Try again in a moment.");
-  const lv = r.ask_levels;
-  const why = stillGood(r, price, lv);
-  if (why) throw new UserErr(`${why} It's safer not to enter now. Skip it, or leave it and Viko keeps watching until the approval time runs out.`);
-  const res = await fire(db, r, price, lv, key, amount);
-  if (!res.ok) throw new UserErr(res.note);
-  const patch = { status: "opened", note: `Approved by you. ${res.note}`, done_at: (/* @__PURE__ */ new Date()).toISOString() };
-  if (r.kind === "paper") patch.amount = amount;
-  else patch.cfg = { ...r.cfg, amount };
-  await db.from("viko_pending").update(patch).eq("id", id);
-  if (r.kind === "paper") await log(db, null, "wait-open", `${r.label}: approved by you. ${res.note}`);
-  return res.note;
+  const { data: claimed } = await db.from("viko_pending").update({ status: "approving" }).eq("id", id).eq("status", "asking").select("id");
+  if (!claimed?.length) throw new UserErr("This order is already being handled.");
+  const unclaim = () => db.from("viko_pending").update({ status: "asking" }).eq("id", id).eq("status", "approving");
+  try {
+    const amount = amountIn != null && amountIn !== "" ? num(amountIn) : amountOf(r);
+    if (!(amount > 0)) throw new UserErr("Enter an amount above zero.");
+    const q = await quotes([r.symbol]);
+    const price = q[r.symbol]?.price;
+    if (!price) throw new UserErr("Couldn't get a live price. Try again in a moment.");
+    const lv = r.ask_levels;
+    const why = stillGood(r, price, lv);
+    if (why) throw new UserErr(`${why} It's safer not to enter now. Skip it, or leave it and Viko keeps watching until the approval time runs out.`);
+    const res = await fire(db, r, price, lv, key, amount);
+    if (!res.ok) throw new UserErr(res.note);
+    const patch = { status: "opened", note: `Approved by you. ${res.note}`, done_at: (/* @__PURE__ */ new Date()).toISOString() };
+    if (r.kind === "paper") patch.amount = amount;
+    else patch.cfg = { ...r.cfg, amount };
+    await db.from("viko_pending").update(patch).eq("id", id);
+    if (r.kind === "paper") await log(db, null, "wait-open", `${r.label}: approved by you. ${res.note}`);
+    return res.note;
+  } catch (e) {
+    await unclaim();
+    throw e;
+  }
 }
 async function editPending(db, b) {
   const { data: r } = await db.from("viko_pending").select("*").eq("id", String(b.id)).maybeSingle();
@@ -664,7 +677,9 @@ Deno.serve(async (req) => {
     if (route === "close") {
       const { data: t } = await db.from("viko_paper_trades").select("*").eq("id", b.id).single();
       if (!t || t.status !== "open") return json({ error: "That trade is not open." }, 400);
-      const q = await quotes([t.symbol]);
+      const { data: claimed } = await db.from("viko_paper_trades").update({ status: "closing" }).eq("id", t.id).eq("status", "open").select("id");
+      if (!claimed?.length) return json({ error: "That trade is already being closed." }, 409);
+      const q = await quotes([t.symbol]).catch(() => ({}));
       await closePart(db, t, q[t.symbol]?.price ?? t.last_price, t.qty_open, "manual");
       return json({ ok: true });
     }
@@ -679,6 +694,7 @@ Deno.serve(async (req) => {
         const sb = Math.max(100, Number(b.reset.starting_balance ?? 1e4));
         await db.from("viko_paper_trades").delete().neq("id", "00000000-0000-0000-0000-000000000000");
         await db.from("viko_paper_events").delete().neq("id", 0);
+        await db.from("viko_pending").update({ status: "cancelled", note: "Paper account was reset.", done_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("kind", "paper").in("status", ["waiting", "asking"]);
         Object.assign(patch, { balance: sb, starting_balance: sb });
       }
       const { data } = await db.from("viko_paper_account").update(patch).eq("id", "main").select().single();

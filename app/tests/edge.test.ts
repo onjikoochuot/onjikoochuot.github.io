@@ -14,5 +14,6 @@ describe("tested edge", () => {
     expect(testedEdge(s, "1d", 100, 95, 7).ok).toBe(false); // stop only 10 vs 1.5x ATR = 10.5
     expect(testedEdge(s, "1d", 100, 95, 4, "crypto:BTCUSDT").ok).toBe(false); // crypto
     expect(testedEdge(s, "1d", 100, 95, 4, "yahoo:EURUSD=X").ok).toBe(false); // forex
+    expect(testedEdge({ ...s, stop: 60 }, "1d", 100, 95, 4, "yahoo:CL=F").ok).toBe(false); // stop 40 = 10x ATR, too wide
   });
 });

@@ -70,3 +70,4 @@ The counter (Neely monowaves at 2.2/3.6/5.8×ATR, last swings checked against th
 Daily, long, close > SMA200, RSI(2) < 10, enter next open, exit close > SMA5 or 7 bars, stop 2.5 ATR, costs in.
 4,885 trades / 47 markets: win 65.5%, avg +0.016R (t 2.0), PF 1.08. Train t 1.47, test t 1.52 (both < 2); commodities negative on test.
 Monte Carlo (drop 10% winners, double costs): 5th pct total −200R. Not adopted. Intraday (15m/1h/4h) and forex also remain without an edge.
+- 2026-11-29 safety cap (not a lab adoption): tested edge now also requires stop ≤ 7× ATR. Only 20 past edge trades had wider stops (avg +0.33R, t 1.5, too few to trust) and a single loss there is very large in dollars. Crude oil paper trade with a 40% stop prompted it.

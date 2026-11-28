@@ -78,7 +78,10 @@ async function alert(db: DB, kind: string, title: string, body: string, pnl: num
 }
 const fmt = (x: number) => (Math.abs(x) >= 1000 ? x.toFixed(2) : Math.abs(x) >= 1 ? x.toFixed(4) : x.toFixed(6));
 
-async function openTrade(db: DB, acc: any, b: any, livePrice: number) {
+async function openTrade(db: DB, accIn: any, b: any, livePrice: number) {
+  // Re-read the account: the same request may already have closed or opened trades (stale balance bug).
+  const { data: fresh } = await db.from("viko_paper_account").select("*").eq("id", "main").single();
+  const acc = fresh ?? accIn;
   const long = b.dir === "long";
   // A market entry fills a little worse than the quote (slippage), and the fee is paid on the way in.
   const cost = costsFor(String(b.symbol));
@@ -90,7 +93,8 @@ async function openTrade(db: DB, acc: any, b: any, livePrice: number) {
   if (b.amount != null && !(amount > 0)) throw new Error("Enter how much paper money to put into this trade.");
   if (amount > Number(acc.balance)) throw new Error(`That's more than your paper balance (${Number(acc.balance).toFixed(2)}).`);
   const riskMoney = Number(acc.balance) * Number(acc.risk_pct) / 100;
-  const qty = amount > 0 ? amount / entry : riskMoney / Math.abs(entry - stop);
+  // No leverage on paper: a position can't be bigger than the balance.
+  const qty = Math.min(amount > 0 ? amount / entry : riskMoney / Math.abs(entry - stop), Number(acc.balance) / entry);
   const entryFee = qty * entry * cost.fee;
   const row = {
     symbol: String(b.symbol).slice(0, 40), label: String(b.label ?? b.symbol).slice(0, 40), tf: String(b.tf).slice(0, 3), dir: long ? "long" : "short",
@@ -135,10 +139,12 @@ async function manage(db: DB, open: any[]) {
       // 15-minute candles, from the first one that starts after the trade opened (the paper tick runs every 15 minutes).
       if (!bySym.has(t.symbol)) bySym.set(t.symbol, await candles(t.symbol, "15m"));
       const BAR = 900, openedSec = Math.floor(new Date(t.opened_at).getTime() / 1000);
-      const bars = bySym.get(t.symbol)!.filter((k) => k.t + BAR > t.last_checked && k.t >= Math.ceil(openedSec / BAR) * BAR && k.t + BAR <= Math.floor(Date.now() / 1000) + 60);
+      const bars = bySym.get(t.symbol)!.filter((k) => k.t >= Number(t.last_checked ?? 0) && k.t >= Math.ceil(openedSec / BAR) * BAR && k.t + BAR <= Math.floor(Date.now() / 1000) + 60);
       const long = t.dir === "long";
+      let doneTo = Number(t.last_checked ?? 0);
       for (const k of bars) {
         if (t.status !== "open") break;
+        doneTo = k.t + BAR;
         const hitStop = long ? k.l <= t.stop : k.h >= t.stop;
         if (hitStop) { const locked = long ? t.stop > t.entry : t.stop < t.entry; await closePart(db, t, t.stop, t.qty_open, locked ? "trailing" : "stop"); break; }
         if (!t.t1_hit && (long ? k.h >= t.target1 : k.l <= t.target1)) {
@@ -154,7 +160,7 @@ async function manage(db: DB, open: any[]) {
         await db.from("viko_paper_trades").update({ stop: t.stop, peak: t.peak }).eq("id", t.id);
       }
       const series = bySym.get(t.symbol)!;
-      if (t.status === "open" && series.length) await db.from("viko_paper_trades").update({ last_price: series[series.length - 1].c, last_checked: series[series.length - 1].t }).eq("id", t.id);
+      if (t.status === "open" && series.length) await db.from("viko_paper_trades").update({ last_price: series[series.length - 1].c, last_checked: doneTo }).eq("id", t.id);
       // Time limit you chose when opening: close at the latest price.
       if (t.status === "open" && t.close_by && Date.now() >= Date.parse(t.close_by)) {
         const q = await quotes([t.symbol]).catch(() => ({} as Record<string, { price: number }>));
@@ -180,6 +186,7 @@ async function autopilot(db: DB, acc: any) {
     for (const r of fresh as any[]) {
       if (slots <= 0 || busy.has(r.symbol)) continue;
       const st = r.setup, px = live[r.symbol]?.price ?? Number(r.price);
+      if (stillGood({ dir: st.dir }, px, { stop: st.stop, target1: st.target1, target2: st.target2, score: r.score, name: st.name })) continue;
       try {
         await openTrade(db, acc, { symbol: r.symbol, label: r.label, tf: r.tf, dir: st.dir, stop: st.stop, target1: st.target1, target2: st.target2, setup: `${st.name} (${st.degree}), tested edge`, score: r.score, tip: st.edge?.why ?? "", source: "auto", closeAfterHours: r.tf === "1d" ? 1440 : undefined }, px);
         busy.add(r.symbol); slots--; opened.push(`${r.label} ${r.tf}`);
@@ -370,6 +377,11 @@ async function checkPending(db: DB, key: string) {
 async function approvePending(db: DB, id: string, key: string, amountIn: unknown) {
   const { data: r } = await db.from("viko_pending").select("*").eq("id", id).maybeSingle();
   if (!r || r.status !== "asking") throw new UserErr("This order isn't waiting for your approval any more.");
+  // Claim it so two approvals (or approval plus the 5-minute check) can't open it twice.
+  const { data: claimed } = await db.from("viko_pending").update({ status: "approving" }).eq("id", id).eq("status", "asking").select("id");
+  if (!claimed?.length) throw new UserErr("This order is already being handled.");
+  const unclaim = () => db.from("viko_pending").update({ status: "asking" }).eq("id", id).eq("status", "approving");
+  try {
   const amount = amountIn != null && amountIn !== "" ? num(amountIn) : amountOf(r);
   if (!(amount > 0)) throw new UserErr("Enter an amount above zero.");
   const q = await quotes([r.symbol]);
@@ -385,6 +397,7 @@ async function approvePending(db: DB, id: string, key: string, amountIn: unknown
   await db.from("viko_pending").update(patch).eq("id", id);
   if (r.kind === "paper") await log(db, null, "wait-open", `${r.label}: approved by you. ${res.note}`);
   return res.note;
+  } catch (e) { await unclaim(); throw e; }
 }
 
 /** Change a waiting order before it opens: amount, entry price or how long it waits. */
@@ -485,7 +498,10 @@ Deno.serve(async (req) => {
     if (route === "close") {
       const { data: t } = await db.from("viko_paper_trades").select("*").eq("id", b.id).single();
       if (!t || t.status !== "open") return json({ error: "That trade is not open." }, 400);
-      const q = await quotes([t.symbol]);
+      // Claim it first so a double click or retry can't close (and pay out) twice.
+      const { data: claimed } = await db.from("viko_paper_trades").update({ status: "closing" }).eq("id", t.id).eq("status", "open").select("id");
+      if (!claimed?.length) return json({ error: "That trade is already being closed." }, 409);
+      const q = await quotes([t.symbol]).catch(() => ({} as Record<string, { price: number }>));
       await closePart(db, t, q[t.symbol]?.price ?? t.last_price, t.qty_open, "manual");
       return json({ ok: true });
     }
@@ -500,6 +516,7 @@ Deno.serve(async (req) => {
         const sb = Math.max(100, Number(b.reset.starting_balance ?? 10000));
         await db.from("viko_paper_trades").delete().neq("id", "00000000-0000-0000-0000-000000000000");
         await db.from("viko_paper_events").delete().neq("id", 0);
+        await db.from("viko_pending").update({ status: "cancelled", note: "Paper account was reset.", done_at: new Date().toISOString() }).eq("kind", "paper").in("status", ["waiting", "asking"]);
         Object.assign(patch, { balance: sb, starting_balance: sb });
       }
       const { data } = await db.from("viko_paper_account").update(patch).eq("id", "main").select().single();

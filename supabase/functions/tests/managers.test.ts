@@ -24,7 +24,7 @@ function fakeDb(rows: Record<string, any> = {}) {
     for (const m of ["select", "eq", "in", "or", "gte", "lte", "neq", "order", "limit", "is", "not", "gt"]) b[m] = () => b;
     b.maybeSingle = b.single = () => { q.single = true; return b; };
     for (const op of ["update", "insert", "upsert", "delete"]) b[op] = (v: any) => { q.op = op; q.value = v; writes.push(q); return b; };
-    b.then = (r: any, j: any) => Promise.resolve({ data: q.op === "select" ? (q.single ? rows[table] ?? null : rows[`${table}[]`] ?? []) : q.op === "insert" ? { id: "new", ...(Array.isArray(q.value) ? {} : q.value) } : null, error: null, count: 0 }).then(r, j);
+    b.then = (r: any, j: any) => Promise.resolve({ data: q.op === "select" ? (q.single ? rows[table] ?? null : rows[`${table}[]`] ?? []) : q.op === "insert" ? { id: "new", ...(Array.isArray(q.value) ? {} : q.value) } : q.op === "update" ? [{ id: "row" }] : null, error: null, count: 0 }).then(r, j);
     return b;
   };
   return { from, writes, rpc: () => Promise.resolve({ data: [], error: null }) };
@@ -229,7 +229,7 @@ function pendingWorld(price: number) {
   return w;
 }
 const waitRow = (o: any = {}) => ({ id: "w1", kind: "paper", symbol: "crypto:TESTUSDT", label: "TEST", market: "Crypto", tf: "1h", dir: "long", score: 82, name: "Wave 3", stop: 95, target1: 110, target2: 120, expect_bars: 4, wait_for: "price", level: 98, start_price: 101, min_score: 80, amount: 500, close_after_hours: 72, cfg: null, tip: "", status: "waiting", expires_at: new Date(Date.now() + 3600e3).toISOString(), ...o });
-const pendingStatus = (db: any) => db.writes.filter((x: any) => x.table === "viko_pending" && x.value?.status).map((x: any) => x.value.status);
+const pendingStatus = (db: any) => db.writes.filter((x: any) => x.table === "viko_pending" && x.value?.status && x.value.status !== "approving").map((x: any) => x.value.status);
 
 Deno.test("Waiting order: keeps waiting until the price dips to the chosen entry, then opens a paper trade", async () => {
   const w = pendingWorld(100);
