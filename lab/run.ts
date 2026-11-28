@@ -175,6 +175,51 @@ function w5Divergence(a: Analysis, win: Candle[]) {
   return null;
 }
 
+
+/** Variant "rsi2" (Connors RSI-2 pullback, long only, daily): independent of the wave engine. Signal at close of bar i, entry at open of i+1. */
+function rsi2Run(c: Candle[], sym: string, tf: string, rec: (o: any) => void) {
+  const n = c.length, cost = costsFor(sym), kind = kindOf(sym);
+  const rsi: number[] = new Array(n).fill(NaN), atr: number[] = new Array(n).fill(NaN), sma5: number[] = new Array(n).fill(NaN), sma200: number[] = new Array(n).fill(NaN);
+  let ag = 0, al = 0;
+  for (let i = 1; i < n; i++) { // Wilder RSI(2): seed with the mean of the first 2 changes, then smooth with 1/2
+    const d = c[i].c - c[i - 1].c, g = Math.max(d, 0), l = Math.max(-d, 0);
+    if (i <= 2) { ag += g / 2; al += l / 2; if (i < 2) continue; } else { ag = (ag + g) / 2; al = (al + l) / 2; }
+    rsi[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  }
+  let a = 0; // Wilder ATR(14)
+  for (let i = 1; i < n; i++) {
+    const tr = Math.max(c[i].h - c[i].l, Math.abs(c[i].h - c[i - 1].c), Math.abs(c[i].l - c[i - 1].c));
+    if (i <= 14) { a += tr / 14; if (i === 14) atr[i] = a; } else { a = (a * 13 + tr) / 14; atr[i] = a; }
+  }
+  let s5 = 0, s200 = 0;
+  for (let i = 0; i < n; i++) {
+    s5 += c[i].c; s200 += c[i].c;
+    if (i >= 5) s5 -= c[i - 5].c; if (i >= 200) s200 -= c[i - 200].c;
+    if (i >= 4) sma5[i] = s5 / 5; if (i >= 199) sma200[i] = s200 / 200;
+  }
+  let busy = -1, cnt = 0;
+  for (let i = 205; i < n - 2; i++) {
+    if (i <= busy) continue;
+    if (!(c[i].c > sma200[i] && rsi[i] < 10 && atr[i] > 0)) continue;
+    const eRaw = c[i + 1].o, entry = marketFill(eRaw, "buy", cost), stop = eRaw - 2.5 * atr[i], risk = entry - stop;
+    if (!(risk > 0)) continue;
+    let exitPx = 0, how = "time", k = i + 1;
+    for (; k <= i + 7 && k < n; k++) {
+      const b = c[k];
+      if (b.l <= stop) { exitPx = b.o <= stop ? b.o : stop; how = "stop"; break; }
+      if (b.c > sma5[k]) { exitPx = b.c; how = "sma5"; break; }
+      if (k === i + 7) { exitPx = b.c; how = "time"; break; }
+    }
+    if (!exitPx) break; // ran out of data
+    const fill = marketFill(exitPx, "sell", cost);
+    const costR = (entry * cost.fee + fill * cost.fee + (entry - eRaw) + (exitPx - fill)) / risk;
+    const rNet = (fill - entry - entry * cost.fee - fill * cost.fee) / risk;
+    rec({ sym, kind, tf, t: c[i + 1].t, variant: "rsi2", dir: "long", rNet: +rNet.toFixed(4), costR: +costR.toFixed(4), how, bars: k - i, rsi2: +rsi[i].toFixed(2), distSma200Pct: +((c[i].c / sma200[i] - 1) * 100).toFixed(2) });
+    cnt++; busy = k; // one trade at a time per market (own stream)
+  }
+  return cnt;
+}
+
 async function main() {
   const [group, out] = process.argv.slice(2);
   const syms = process.env.LAB_SYMS?.split(",") ?? GROUPS[group]; if (!syms) throw new Error("unknown group " + group);
@@ -184,6 +229,10 @@ async function main() {
     let c: Candle[] = [];
     try { c = sym.startsWith("crypto:") ? await binance(sym.slice(7), tf, tf === "1d" ? 3000 : 4000) : await yahoo(sym.slice(6), tf); } catch (e) { console.log(`${sym} ${tf}: ${(e as Error).message}`); continue; }
     if (c.length < (tf === "1w" ? 260 : 400)) { console.log(`${sym} ${tf}: only ${c.length} candles, skipped`); continue; }
+    if (tf === "1d" && !sym.startsWith("crypto:") && !sym.endsWith("=X")) {
+      const r2 = rsi2Run(c, sym, tf, (o) => appendFileSync(out, JSON.stringify(o) + "\n"));
+      console.log(`${sym} rsi2: ${r2} trades`);
+    }
     let busyUntil = -1, n = 0, busyMin = -1, busyW5 = -1;
     const seen: (string | null)[] = []; // key of the tradeable setup at each analysed bar (count-stability feature)
     const keyOf = (x: { dir: string; name: string; labels: { text: string; i: number }[] }) => `${x.dir}|${x.name}|${x.labels.map((l) => l.text + l.i).join(",")}`;
