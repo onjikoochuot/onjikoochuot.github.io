@@ -31,7 +31,9 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
   const waiting = wait.mode !== "now";
   const waitBad = !many && wait.mode === "price" ? levelProblem(picks[0]!, wait.level) : "";
   useEffect(() => { save("paperAmount", amount); save("paperSplit", split); save("paperCloseAfter", closeAfter); }, [amount, split, closeAfter]);
-  useEffect(() => { if (appKey) paper.state(appKey).then((s) => setBalance(Number(s.account?.balance ?? NaN))).catch(() => {}); }, [appKey]);
+  const [riskPct, setRiskPct] = useState<number>(0.5);
+  const [openSyms, setOpenSyms] = useState<string[]>([]);
+  useEffect(() => { if (appKey) paper.state(appKey).then((s) => { setBalance(Number(s.account?.balance ?? NaN)); if (Number(s.account?.risk_pct) > 0) setRiskPct(Number(s.account.risk_pct)); setOpenSyms((s.open ?? []).map((t: { symbol: string }) => t.symbol)); }).catch(() => {}); }, [appKey]);
 
   const per = many && split === "equal" ? amount / picks.length : amount;
   const rows = picks.map((p) => {
@@ -44,6 +46,10 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
     return { p, cost: costLoss, loss: per * move(p.stop) + costLoss, p1: (per / 2) * move(p.target1) - costWin, p2: (per / 2) * move(p.target1) + (per / 2) * move(p.target2) - costWin, h0: h * 0.6, h1: h * 1.6 };
   });
   const tot = rows.reduce((a, r) => ({ money: a.money + per, cost: a.cost + r.cost, loss: a.loss + r.loss, p1: a.p1 + r.p1, p2: a.p2 + r.p2, h0: Math.max(a.h0, r.h0), h1: Math.max(a.h1, r.h1) }), { money: 0, cost: 0, loss: 0, p1: 0, p2: 0, h0: 0, h1: 0 });
+  const riskBudget = balance != null && Number.isFinite(balance) ? balance * riskPct / 100 : null;
+  const overRisk = riskBudget != null ? rows.filter((r) => r.loss > riskBudget * 1.05) : [];
+  const dupes = picks.filter((p) => openSyms.includes(p.symbol)).map((p) => p.label);
+  const wide = picks.filter((p) => Math.abs(p.stop - p.entry) / p.entry > 0.15).map((p) => p.label);
   const tooMuch = balance != null && Number.isFinite(balance) && tot.money > balance;
 
   const go = async () => {
@@ -121,6 +127,9 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
                 <p className="sub">Come back around {when(tot.h0)}; {many ? "they should be" : "it should be"} done by about {when(closeAfter ? Math.min(tot.h1, closeAfter) : tot.h1)}.{closeAfter ? ` Anything still open closes on ${when(closeAfter)}.` : ""} Paper trades have no leverage: the money is the size of the position. Profits are targets, not promises.</p>
               </>
             )}
+            {amount > 0 && riskBudget != null && overRisk.length > 0 && <p className="err">Risk warning: {overRisk.map((r) => `${r.p.label} loses ${usd(-r.loss)} at its stop`).join("; ")}. Your risk setting ({riskPct}% of the balance) allows about ${riskBudget.toFixed(2)} per trade{many ? "" : `; an amount of about $${Math.floor(per * riskBudget / overRisk[0].loss)} keeps it within that`}.</p>}
+            {dupes.length > 0 && <p className="err">You already have an open paper trade in {dupes.join(", ")}. Opening another doubles your exposure to the same market.</p>}
+            {wide.length > 0 && <p className="err">Very wide stop on {wide.join(", ")} (more than 15% away). Treat this as practice: one loss would be large.</p>}
             {tooMuch && <p className="err">That's more than your paper balance.</p>}
             {err && <p className="err">{err}</p>}
             <div className="rt-actions">

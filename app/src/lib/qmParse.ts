@@ -32,6 +32,25 @@ export function parseAmount(t: string): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
+const AMT_RE = /\$\s*\d[\d,]*(?:\.\d+)?\s*k?(?![\w.])|(?<![\w.:=^$-])\d[\d,]*(?:\.\d+)?\s*k\b|(?<![\w.:=^$-])\d[\d,]*(?:\.\d+)?(?=\s|$)/;
+const HOR_RE = /\bin\s+(?:\d+(?:\.\d+)?|an?)\s*(?:hours?|hrs?|h|days?|d|weeks?|wks?|w)\b|(?<![\w.])\d+(?:\.\d+)?\s*(?:hours?|hrs?|h)\b/g;
+
+/** Pull out the first amount ($2,000 / 2000 / 2k / 2.5k) and any horizon ("in 3 days", "48h"); return the leftover words. */
+export function stripAmountHorizon(t: string): { amount?: number; hours?: number; rest: string } {
+  let rest = t, hours: number | undefined;
+  const h = rest.match(HOR_RE);
+  if (h) { hours = parseHours(h[0].replace(/^in\s+/, "")); rest = rest.replace(HOR_RE, " "); }
+  let amount: number | undefined;
+  const m = rest.match(AMT_RE);
+  if (m) {
+    const g = m[0].replace(/[$\s,]/g, "");
+    const n = Number(g.replace(/k$/, "")) * (g.endsWith("k") ? 1000 : 1);
+    if (Number.isFinite(n) && n > 0) amount = n;
+    rest = rest.replace(AMT_RE, " ");
+  }
+  return { amount, hours, rest: rest.replace(/\s+/g, " ").trim() };
+}
+
 export function parseCommand(text: string): Parsed {
   const raw = text.trim();
   const t = raw.toLowerCase().replace(/\s+/g, " ");
@@ -47,15 +66,12 @@ export function parseCommand(text: string): Parsed {
 
   if (/\bquick (money|cash|profit|win)\b|\bget rich\b|\bmake money fast\b|\bfast money\b|\beasy money\b|\bday ?trad/.test(t)) return { intent: "quick", amount, hours };
 
-  const buy = t.match(/\b(?:paper|practice|demo)\s+(?:buy|sell|trade|long|short)\s+(?:a |an |the |some )?([a-z0-9.:=^_-]+)|\b(?:open|start|place)\s+(?:a |an |the )?(?:paper|practice) (?:trade|buy|order)?\s*(?:on |for |in )?([a-z0-9.:=^_-]+)|\b(?:buy|long)\s+([a-z0-9.:=^_-]+)\s+(?:on paper|paper)\b/);
-  if (buy) {
-    let sym = (buy[1] ?? buy[2] ?? buy[3] ?? "").replace(/^\$/, "");
-    if (/^(trade|order|buy|sell|\d+(\.\d+)?k?)$/.test(sym)) sym = "";
-    const m2 = raw.match(/(?:buy|sell|trade|long|short|for|on|in)\s+\$?([A-Za-z][A-Za-z0-9.:=^_-]*)/g);
-    if (!sym && m2) { for (const x of m2) { const s = x.split(/\s+/)[1]!.replace(/^\$/, ""); if (!/^(paper|practice|trade|a|an|the|some|order|buy|sell)$/i.test(s)) { sym = s; break; } } }
-    const bare = t.match(/(?:^|\s)(\d[\d,]*(?:\.\d+)?)(k)?\s*$/);
-    const amt = amount ?? (bare ? Number(bare[1]!.replace(/,/g, "")) * (bare[2] ? 1000 : 1) : undefined);
-    return { intent: "paperOpen", symbol: sym ? sym.toUpperCase() : undefined, amount: amt };
+  const isBuy = /\b(?:paper|practice|demo)\s+(?:buy|sell|trade|long|short)\b|\b(?:open|start|place)\s+(?:a |an |the )?(?:paper|practice)\b|\b(?:buy|long)\b.*\b(?:on paper|paper)\b/.test(t);
+  if (isBuy) {
+    const { amount: amt, hours: hrs, rest } = stripAmountHorizon(t);
+    const FILLER = /^(paper|practice|demo|buy|sell|open|start|place|trade|order|long|short|position|of|for|with|usd|dollars?|bucks|in|on|a|an|the|some|my|to|at)$/;
+    const sym = rest.split(" ").map((w) => w.replace(/^\$/, "")).find((w) => w && !FILLER.test(w) && /^[a-z0-9.:=^_-]+$/.test(w)) ?? "";
+    return { intent: "paperOpen", symbol: sym ? sym.toUpperCase() : undefined, amount: amt ?? amount, hours: hrs ?? hours };
   }
 
   const cl = t.match(/\b(?:close|exit|sell out of|shut)\s+(?:my |the |a )?(?:paper )?(?:trade |position )?(?:on |in |for )?([a-z0-9.:=^_-]+)/);

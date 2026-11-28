@@ -5,6 +5,7 @@ import { TF_HOURS } from "../engine/layman";
 import type { Setup, Tf } from "../engine/types";
 import { getPicks, paper, store, save, type AutoPick, type PickRow } from "../lib/api";
 import { parseCommand } from "../lib/qmParse";
+import { isTested } from "../lib/tested";
 import { isFresh, pickOf } from "./Picks";
 
 /* Viko Quartermaster: a no-AI command helper. It only calls functions the app already has. It never places real-money orders. */
@@ -45,7 +46,7 @@ const usd = (x: number) => `${x < -0.004 ? "-" : ""}$${Math.abs(x).toFixed(2)}`;
 const move = (from: number, to: number) => Math.abs(to - from) / from;
 const dur = (h: number) => (h < 48 ? `${Math.max(1, Math.round(h))} h` : `${Math.round(h / 24)} days`);
 const tfH = (tf: string) => TF_HOURS[tf as Tf] ?? 1;
-const tested = (r: PickRow) => !!r.setup?.edge?.ok;
+const tested = isTested;
 
 /** Same figures PaperTicket shows: half closes at target 1, costs included. */
 function figures(symbol: string, entry: number, stop: number, t1: number, t2: number, money: number) {
@@ -66,7 +67,12 @@ async function loadRows(): Promise<PickRow[]> {
 }
 const usable = (rows: PickRow[]) => { const now = Date.now(); return rows.filter((r) => r.setup && r.dir && !r.hard_fail && isFresh(r, now) && (r.verdict === "APPROVED" || tested(r) || (r.score ?? 0) >= 55)); };
 const rank = (a: PickRow, b: PickRow) => (+tested(b) - +tested(a)) || (+(b.verdict === "APPROVED") - +(a.verdict === "APPROVED")) || ((b.score ?? 0) - (a.score ?? 0));
-const matchSym = (r: { symbol: string; label: string }, s: string) => { const S = s.toUpperCase(); return r.symbol.toUpperCase() === S || r.symbol.toUpperCase().endsWith(":" + S) || r.label.toUpperCase() === S || r.label.toUpperCase().startsWith(S + " ") || r.symbol.toUpperCase().replace(/[:=]/g, "").includes(S) && S.length >= 3; };
+const symKey = (symbol: string) => { const u = symbol.toUpperCase(); const crypto = u.startsWith("CRYPTO:"); let k = u.includes(":") ? u.slice(u.indexOf(":") + 1) : u; k = k.replace(/=X$|=F$/, ""); if (crypto) k = k.replace(/USDT$/, ""); return k; };
+const isExact = (r: { symbol: string; label: string }, s: string) => { const S = s.toUpperCase(); return r.symbol.toUpperCase() === S || symKey(r.symbol) === S || r.label.toUpperCase() === S; };
+const isLoose = (r: { symbol: string; label: string }, s: string) => { const S = s.toUpperCase(); return r.label.toUpperCase().startsWith(S + " ") || (S.length >= 3 && (r.symbol.toUpperCase().replace(/[:=]/g, "").includes(S) || r.label.toUpperCase().includes(S))); };
+/** Exact matches win; substring matching is only a fallback when nothing matches exactly. */
+const matchRows = <T extends { symbol: string; label: string }>(rows: T[], s: string): T[] => { const ex = rows.filter((r) => isExact(r, s)); return ex.length ? ex : rows.filter((r) => isLoose(r, s)); };
+const matchSym = (r: { symbol: string; label: string }, s: string) => matchRows([r], s).length > 0;
 const tag = (r: PickRow) => (tested(r) ? "TESTED EDGE" : r.verdict === "APPROVED" ? "approved, not tested" : "practice only");
 
 export default function Quartermaster(p: Props) {
@@ -141,7 +147,7 @@ export default function Quartermaster(p: Props) {
     if (!symbol) return "Which market? e.g. \"paper buy TM 2000\".";
     const m = p.market, s = p.setup;
     let pick: AutoPick | null = null, entry = 0;
-    const rows = usable(await loadRows()).filter((r) => matchSym(r, symbol)).sort(rank);
+    const rows = matchRows(usable(await loadRows()).sort(rank), symbol);
     if (m && s && matchSym({ symbol: m.id, label: m.label }, symbol)) {
       pick = { symbol: m.id, label: m.label, market: "", tf: m.tf, dir: s.dir, score: s.score, name: `${s.name} (${s.degree})`, stop: s.stop, target1: s.target1, target2: s.target2, expectBars: s.expectBars ?? 3 }; entry = s.entry;
     } else if (rows[0]) { pick = pickOf(rows[0]); entry = rows[0].price; }
@@ -149,14 +155,20 @@ export default function Quartermaster(p: Props) {
     const money = amount ?? Math.min(p.account, (p.account * p.riskPct / 100) / Math.max(move(entry, pick.stop), 0.002));
     const f = figures(pick.symbol, entry, pick.stop, pick.target1, pick.target2, money);
     setPending({ kind: "open", pick, entry, amount: Math.round(money * 100) / 100 });
-    return `PAPER ${pick.dir === "long" ? "buy" : "sell"} ${pick.label}, ${pick.tf} chart${amount ? "" : " (amount sized to your risk)"}:\nMoney ${usd(money)} at about ${fmt(entry)}. Stop ${fmt(pick.stop)}, T1 ${fmt(pick.target1)}, T2 ${fmt(pick.target2)}.\nLoses ${usd(f.loss)} at the stop; gains ${usd(f.p1)} if half closes at T1 and the rest at break-even, or ${usd(f.p2)} if half reaches T1 and half T2. Practice money only.\nReply "yes" to open it, or "no".`;
+    const budget = p.account * p.riskPct / 100;
+    let warn = "";
+    if (f.loss > budget * 1.05) warn += `\nRisk warning: that loss is more than your ${p.riskPct}% risk setting (about ${usd(budget)}). About ${usd(money * budget / f.loss)} would keep it within it.`;
+    if (move(entry, pick.stop) > 0.15) warn += "\nVery wide stop (over 15% away): treat this as practice.";
+    try { const st = p.appKey ? await paper.state(p.appKey) : null; if (st?.open?.some((t: { symbol: string }) => t.symbol === pick!.symbol)) warn += `\nYou already have an open paper trade in ${pick.label}; this would double your exposure.`; } catch { /* ignore */ }
+    return `PAPER ${pick.dir === "long" ? "buy" : "sell"} ${pick.label}, ${pick.tf} chart${amount ? "" : " (amount sized to your risk)"}:\nMoney ${usd(money)} at about ${fmt(entry)}. Stop ${fmt(pick.stop)}, T1 ${fmt(pick.target1)}, T2 ${fmt(pick.target2)}.\nLoses ${usd(f.loss)} at the stop; gains ${usd(f.p1)} if half closes at T1 and the rest at break-even, or ${usd(f.p2)} if half reaches T1 and half T2. Practice money only.${warn}\nReply "yes" to open it, or "no".`;
   };
 
   const askClose = async (symbol: string | undefined): Promise<string> => {
     if (!p.appKey) { p.onNeedKey(); return "I need your app key first (opening Settings)."; }
     const st = await paper.state(p.appKey);
-    const list = symbol ? st.open.filter((t) => matchSym(t, symbol)) : st.open.length === 1 ? st.open : [];
+    const list = symbol ? matchRows(st.open, symbol) : st.open.length === 1 ? st.open : [];
     if (!list.length) return symbol ? `No open paper trade matches "${symbol}". Say "show my trades".` : "Which trade? e.g. \"close TM\".";
+    if (list.length > 1) return `More than one open paper trade matches "${symbol}", so I have not closed anything. Which one?\n${list.map((t) => `- ${t.label} ${t.tf} ${t.dir === "long" ? "buy" : "sell"}, opened ${new Date(t.opened_at).toLocaleString()}`).join("\n")}\nSay the full label of the one you want, or close it on the Paper page.`;
     setPending({ kind: "close", ids: list.map((t) => t.id), labels: list.map((t) => t.label) });
     return `Close PAPER trade${list.length > 1 ? "s" : ""}: ${list.map((t) => `${t.label} (${t.dir === "long" ? "buy" : "sell"}, entry ${fmt(t.entry)})`).join(", ")} at the market price?\nReply "yes" or "no".`;
   };

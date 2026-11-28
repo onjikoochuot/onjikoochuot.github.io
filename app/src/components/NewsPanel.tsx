@@ -39,7 +39,7 @@ export default function NewsPanel({ news, loading, error, setup }: { news: NewsB
           <p className="op-meta">
             {agree === "agrees" && <b className="bull">News agrees with the chart. </b>}
             {agree === "conflicts" && <b className="bear">News goes against the chart. </b>}
-            {news.opinion.by === "ai" ? "Opinion written by AI from the headlines and calendar below." : "Summary from headline scoring."} It doesn't change the 80% book verdict.
+            {news.opinion.by === "ai" ? "Opinion written by AI from the headlines and calendar below." : "Summary from headline scoring."} It doesn't change Viko's verdict, which depends on the tested edge.
           </p>
           <h4>Coming up</h4>
           {upcoming.length ? (

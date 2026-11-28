@@ -27,6 +27,15 @@ describe("quartermaster parser", () => {
     expect(parseCommand("paper buy TM 2000")).toMatchObject({ intent: "paperOpen", symbol: "TM", amount: 2000 });
     expect(parseCommand("open paper trade AAPL $300")).toMatchObject({ intent: "paperOpen", symbol: "AAPL", amount: 300 });
   });
+  it("paper open amount placement", () => {
+    expect(parseCommand("paper buy 2000 TM")).toMatchObject({ intent: "paperOpen", symbol: "TM", amount: 2000 });
+    expect(parseCommand("paper buy 2000 of TM")).toMatchObject({ intent: "paperOpen", symbol: "TM", amount: 2000 });
+    expect(parseCommand("paper buy TM for 2000 in 3 days")).toMatchObject({ intent: "paperOpen", symbol: "TM", amount: 2000, hours: 72 });
+    expect(parseCommand("paper buy $2,000 of AAPL")).toMatchObject({ symbol: "AAPL", amount: 2000 });
+    expect(parseCommand("paper buy MSFT 2k")).toMatchObject({ symbol: "MSFT", amount: 2000 });
+    expect(parseCommand("paper buy $2.5k NVDA 48h")).toMatchObject({ symbol: "NVDA", amount: 2500, hours: 48 });
+    expect(parseCommand("paper buy TM")).toMatchObject({ symbol: "TM", amount: undefined });
+  });
   it("close", () => {
     expect(parseCommand("close TM")).toMatchObject({ intent: "close", symbol: "TM" });
   });
