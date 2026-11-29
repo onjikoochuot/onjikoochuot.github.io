@@ -14,3 +14,5 @@
 - [x] Installable phone app (PWA), bottom navigation
 - [ ] Next: push/Telegram alerts when a watched trigger fires
 - [ ] Next: triangles and complex corrections (Neely ch. 5 triangles, ch. 8)
+- [x] Permutation significance test on the tested edge (`lab/permtest.py`, Nov 30 2026) — confirms it, see research log
+- [ ] Next: rolling walk-forward validation (re-optimize on a 4y window, trade the next 30d, roll forward) — today's 70/30 split is a one-time version of this; bigger lift, needs careful review before it can gate any rule change
