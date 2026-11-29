@@ -25,10 +25,19 @@ export function parseHours(t: string): number | undefined {
   return undefined;
 }
 
+/** "2,000" / "2000.5" as thousands separators; a lone comma with 1-2 decimals ("2,5") is a decimal comma. Anything else is ambiguous. */
+function toNum(s: string): number {
+  s = s.replace(/,+$/, ""); // "$500, take profit" captures a trailing comma
+  if (!s.includes(",") || /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) return Number(s.replace(/,/g, ""));
+  if (/^\d+,\d{1,2}$/.test(s)) return Number(s.replace(",", "."));
+  return NaN;
+}
+
 export function parseAmount(t: string): number | undefined {
   const m = t.match(/(?:\$|usd\s*)\s*(\d[\d,]*(?:\.\d+)?)\s*(k)?/) ?? t.match(/\b(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:dollars?|usd|bucks|\$)/) ?? t.match(/\b(?:have|got|with|invest|stake|put|of)\s+(\d[\d,]*(?:\.\d+)?)\s*(k)?\b/);
   if (!m) return undefined;
-  const n = Number(m[1]!.replace(/,/g, "")) * (m[2] ? 1000 : 1);
+  if (/^\s*%/.test(t.slice(m.index! + m[0].length))) return undefined; // "0.5%" is a percentage, not dollars
+  const n = toNum(m[1]!) * (m[2] ? 1000 : 1);
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
@@ -43,8 +52,8 @@ export function stripAmountHorizon(t: string): { amount?: number; hours?: number
   let amount: number | undefined;
   const m = rest.match(AMT_RE);
   if (m) {
-    const g = m[0].replace(/[$\s,]/g, "");
-    const n = Number(g.replace(/k$/, "")) * (g.endsWith("k") ? 1000 : 1);
+    const g = m[0].replace(/[$\s]/g, "");
+    const n = toNum(g.replace(/k$/, "")) * (g.endsWith("k") ? 1000 : 1);
     if (Number.isFinite(n) && n > 0) amount = n;
     rest = rest.replace(AMT_RE, " ");
   }

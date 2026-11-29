@@ -11,6 +11,8 @@ export function defaultWait(picks: P[], kind: "paper" | "real" = "paper"): Wait 
   const p = picks[0];
   const base = { hours: 72, minScore: 80, askFirst: kind === "real", askMinutes: 60, noAnswer: "wait" as const };
   if (picks.length === 1 && p && p.triggered === false && p.entryLevel && p.entryLevel > 0) return { mode: "price", level: p.entryLevel, ...base };
+  // Several setups and any one's trigger hasn't fired: wait for Viko to confirm instead of buying before the entry.
+  if (picks.length > 1 && picks.some((x) => x.triggered === false)) return { mode: "confirm", level: null, ...base };
   return { mode: "now", level: null, ...base };
 }
 
@@ -51,7 +53,7 @@ export default function WhenToOpen({ picks, value, onChange }: { picks: P[]; val
     <div className="auto-field wto">
       <span className="auto-label">When to open</span>
       <Seg label="When to open" value={value.mode} options={opts} onChange={(m) => set({ mode: m, level: m === "price" ? value.level ?? (suggested ? Number(suggested.toPrecision(6)) : null) : value.level })} />
-      {value.mode === "now" && <small className="sub">{p.triggered === false ? "Careful: Viko's entry trigger hasn't fired yet on this chart. Waiting is usually better." : "Opens straight away at the live price."}</small>}
+      {value.mode === "now" && <small className="sub">{picks.some((x) => x.triggered === false) ? `Careful: Viko's entry trigger hasn't fired yet on ${many ? "some of these charts" : "this chart"}. Waiting is usually better.` : "Opens straight away at the live price."}</small>}
       {value.mode === "price" && (
         <>
           <span className="money-in wto-level"><input className="cur" value="at" readOnly aria-label="" /><input type="number" step="any" inputMode="decimal" value={value.level ?? ""} onChange={(e) => set({ level: Number(e.target.value) || null })} aria-label="Entry price to wait for" /></span>

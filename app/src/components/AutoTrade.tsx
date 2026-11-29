@@ -88,7 +88,7 @@ function Start({ appKey, onStarted }: { appKey: string; onStarted: () => void })
   const go = async () => {
     setBusy(true); setErr(""); setDone("");
     try {
-      const r = await auto.start(appKey, { ...cfg, custom: cfg.alloc === "custom" ? custom : null });
+      const r = await auto.start(appKey, { ...cfg, custom: cfg.alloc === "custom" ? Object.fromEntries(Object.entries(custom).filter(([, v]) => Number.isFinite(v) && v > 0)) : null });
       setDone(r.placed ? `Started. ${r.placed} trade${r.placed > 1 ? "s" : ""} placed${r.placed < cfg.count ? "; Viko adds the rest as they qualify" : ""}.` : "Started. Nothing qualifies yet, so Viko is watching and will enter as soon as something does.");
       setTimeout(onStarted, 1400);
     } catch (e) { setErr((e as Error).message); }
@@ -160,6 +160,13 @@ function Start({ appKey, onStarted }: { appKey: string; onStarted: () => void })
               <div><span className="sub">If they run to target 2</span><b className="pos-c mono">{signed(totals.p2, c)}</b></div>
               <div><span className="sub">If every stop-loss is hit</span><b className="neg mono">{signed(-totals.loss, c)}</b></div>
             </div>
+            {pv.portfolio && (
+              <div>
+                <p className="sub">If every stop-loss is hit: about −{(pv.portfolio.openRisk + pv.portfolio.newRisk).toFixed(2)} in total{pv.portfolio.pct != null ? ` (${pv.portfolio.pct}% of your account)` : ""}{pv.portfolio.openRisk > 0 ? `; includes −${pv.portfolio.openRisk.toFixed(2)} on trades already open` : ""}.</p>
+                {pv.portfolio.warnings.length > 0 && <ul>{pv.portfolio.warnings.map((w, i) => <li key={i} className="warn">{w}</li>)}</ul>}
+              </div>
+            )}
+            {pv.maxOpen != null && <p className="sub">Open trades: {pv.openNow ?? 0} of {pv.maxOpen} allowed at once.</p>}
             <p className="sub">These are targets, not promises: a trade that hits its stop-loss loses the amount shown in red instead.</p>
             {trades.length < cfg.count && <p className="muted">{trades.length} of {cfg.count} trades can be placed now. Viko fills the rest during the first half of your window if more appear.</p>}
             {pv.skipped.length > 0 && <p className="sub">Skipped: {pv.skipped.join(" ")}</p>}
@@ -177,7 +184,7 @@ function Start({ appKey, onStarted }: { appKey: string; onStarted: () => void })
         </ul>
         {live && <label className="check bn-agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I understand this trades my real money and that I can lose it.</label>}
         {done && <p className="ok-msg">{done}</p>}
-        <button className={`btn primary auto-btn ${live ? "sell-btn" : ""}`} disabled={busy || !(cfg.amount > 0) || (live && !agree)} onClick={go}>
+        <button className={`btn primary auto-btn ${live ? "sell-btn" : ""}`} disabled={busy || !(cfg.amount > 0) || (cfg.alloc === "custom" && !!pv?.trades.some((t) => !(moneyOf(t) > 0))) || (live && !agree)} onClick={go}>
           {busy ? "Starting…" : live ? `Trade ${money(planned, c)} of real money` : `Start auto-trading ${money(planned, c)} (demo)`}
         </button>
       </div>
@@ -215,10 +222,24 @@ export function Running({ appKey, onOpen }: { appKey: string; onOpen: (id: strin
   const [busy, setBusy] = useState("");
   const load = async (refresh: boolean) => { try { setSt(await auto.state(appKey, refresh)); setErr(""); } catch (e) { setErr((e as Error).message); } };
   useEffect(() => { load(true); const t = setInterval(() => load(true), 60000); return () => clearInterval(t); }, [appKey]);
-  const collect = async (b: { plan_id?: string; position_id?: string }, _what: string) => {
+  // Second question when the close would also close a manual trade of yours in the same market (Binance/Bybit net them into one position).
+  const [second, setSecond] = useState<{ b: { plan_id?: string; position_id?: string }; msg: string } | null>(null);
+  const doClose = async (b: { plan_id?: string; position_id?: string }) => {
     setBusy(b.plan_id ?? b.position_id ?? "");
     try { await auto.close(appKey, b); await load(false); } catch (e) { setErr((e as Error).message); }
     setBusy("");
+  };
+  const collect = async (b: { plan_id?: string; position_id?: string }, _what: string) => {
+    setBusy(b.plan_id ?? b.position_id ?? ""); setErr("");
+    let shared: { label: string; market: string; broker: string; unknown?: boolean }[];
+    try { shared = (await auto.closeCheck(appKey, b)).shared; } catch { shared = [{ label: _what, market: _what, broker: "your broker", unknown: true }]; }
+    setBusy("");
+    if (!shared.length) return doClose(b);
+    const known = shared.filter((s) => !s.unknown), unknown = shared.filter((s) => s.unknown);
+    setSecond({ b, msg: [
+      known.length ? `This also closes your own trade in ${known.map((s) => `${s.market} on ${s.broker}`).join(", ")}: the broker holds more there than Viko opened, and closing closes the whole position in that market.` : "",
+      unknown.length ? `Viko couldn't check ${unknown.map((s) => `${s.market} on ${s.broker}`).join(", ")} for a manual trade of yours; if you hold one there, it will be closed too.` : "",
+    ].filter(Boolean).join(" ") + " Close anyway?" });
   };
   if (!st) return <p className="muted">{err || "Loading your plans…"}</p>;
   const active = st.plans.filter((p) => p.status === "active");
@@ -264,6 +285,13 @@ export function Running({ appKey, onOpen }: { appKey: string; onOpen: (id: strin
   return (
     <>
       {err && <p className="err">{err}</p>}
+      {second && (
+        <p className="confirm-box" role="alertdialog" aria-label="Also closes your own trade">
+          <span className="confirm-q"><b>Second check:</b> {second.msg}</span>
+          <button type="button" className="btn small" onClick={() => setSecond(null)} autoFocus>No, keep everything open</button>
+          <button type="button" className="btn small primary danger" onClick={() => { const b = second.b; setSecond(null); void doClose(b); }}>Yes, close anyway</button>
+        </p>
+      )}
       {active.length === 0 ? <div className="empty-pick"><h3>No plan is running</h3><p>Start one from the Start tab.</p></div> : active.map(planCard)}
       {recent.length > 0 && <><h3 className="pick-sec">Recently finished</h3>{recent.map(planCard)}</>}
       {st.events.length > 0 && (
@@ -303,13 +331,14 @@ export function Results({ appKey }: { appKey: string }) {
     for (const r of list) { const k = periodKey(r.closed_at, period); m.set(k, [...(m.get(k) ?? []), r]); }
     return [...m.entries()].map(([k, rs]) => ({ k, n: rs.length, invested: rs.reduce((a, r) => a + r.stake, 0), pnl: rs.reduce((a, r) => a + (r.pnl ?? 0), 0), wins: rs.filter((r) => (r.pnl ?? 0) > 0).length }));
   }, [list, period]);
-  if (err) return <p className="err">{err}</p>;
+  if (err && !rows) return <p className="err">{err}</p>;
   if (!rows) return <p className="muted">Loading results…</p>;
   const invested = list.reduce((a, r) => a + r.stake, 0), pnl = list.reduce((a, r) => a + (r.pnl ?? 0), 0), wins = list.filter((r) => (r.pnl ?? 0) > 0).length;
   const best = list.reduce<AutoHistory | null>((a, r) => (!a || r.pnl > a.pnl ? r : a), null), worst = list.reduce<AutoHistory | null>((a, r) => (!a || r.pnl < a.pnl ? r : a), null);
   const maxAbs = Math.max(1, ...groups.map((g) => Math.abs(g.pnl)));
   return (
     <>
+      {err && <p className="err">{err}</p>}
       <div className="auto-filters">
         <Choice label="Broker" value={broker} options={[["all", "All"], ["binance", "Binance"], ["bybit", "Bybit"], ["mt5", "MT5"], ["deriv", "Deriv"]]} onChange={setBroker} />
         <Choice label="Account" value={mode} options={[["all", "All"], ["demo", "Demo"], ["live", "Live"]]} onChange={setMode} />
@@ -345,7 +374,7 @@ export function Results({ appKey }: { appKey: string }) {
                 <td>{new Date(r.closed_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}<span className="sub">{r.broker} {r.mode}</span></td>
                 <td>{r.label}<span className="sub">{r.tf}</span></td><td>{r.dir === "long" ? "Buy" : "Sell"} {r.leverage}x</td>
                 <td className="r mono">{r.stake.toFixed(2)}</td><td>{r.close_reason}</td><td className={`r mono ${r.pnl >= 0 ? "pos-c" : "neg"}`}>{signed(r.pnl)}</td>
-                <td><ConfirmButton className="link" label="Delete" question="Delete this result from the history?" yes="Yes, delete" onConfirm={() => del({ ids: [r.id] })} /></td>
+                <td><ConfirmButton className="link" label="Delete" question="Delete this result from the history?" yes="Yes, delete" onConfirm={() => { setErr(""); del({ ids: [r.id] }).catch((e) => setErr((e as Error).message)); }} /></td>
               </tr>
             ))}</tbody>
           </table>

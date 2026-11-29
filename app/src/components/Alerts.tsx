@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { notify, type NotifySettings, type SentAlert } from "../lib/api";
+import ConfirmButton from "./Confirm";
 
 type Ch = "telegram" | "whatsapp" | "email" | "ntfy" | "discord" | "slack";
 const keyBytes = (b64: string) => { const s = atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4)); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
@@ -22,10 +23,10 @@ export default function Alerts({ appKey, onNeedKey }: { appKey: string; onNeedKe
 
   const set = <K extends keyof NotifySettings>(k: K, v: Partial<NotifySettings[K]>) => { setS({ ...s, [k]: { ...s[k], ...v } }); setDirty(true); };
   const say = (k: string, v: string) => setNote((n) => ({ ...n, [k]: v }));
-  const save = async () => { setBusy("save"); setErr(""); try { const { push: _p, ...rest } = s; const j = await notify.save(appKey, { ...rest, push: { on: s.push.on } }); setS(j.settings); setDirty(false); say("save", "Saved."); } catch (e) { setErr((e as Error).message); } setBusy(""); };
+  const save = async () => { setBusy("save"); setErr(""); try { const { push: _p, ...rest } = s; const j = await notify.save(appKey, { ...rest, push: { on: s.push.on } }); setS(j.settings); setDirty(false); say("save", "Saved."); setBusy(""); return true; } catch (e) { setErr((e as Error).message); setBusy(""); return false; } };
   const test = async (ch: string) => {
     setBusy(ch); say(ch, "Sending…");
-    try { if (dirty) await save(); const j = await notify.test(appKey, ch); say(ch, j.results[ch] ?? "sent"); } catch (e) { say(ch, (e as Error).message); }
+    try { if (dirty && !(await save())) { say(ch, "Couldn't save your settings first, so nothing was sent."); setBusy(""); return; } setBusy(ch); const j = await notify.test(appKey, ch); say(ch, j.results[ch] ?? "sent"); } catch (e) { say(ch, (e as Error).message); }
     setBusy("");
   };
   const pushOn = async () => {
@@ -46,7 +47,7 @@ export default function Alerts({ appKey, onNeedKey }: { appKey: string; onNeedKe
   };
   const findTelegram = async () => {
     setBusy("tg"); say("telegram", "");
-    try { if (dirty) await save(); const j = await notify.telegramFind(appKey, s.telegram.token); setS(j.settings); say("telegram", `Found your chat (${j.who}). Now press Send test.`); } catch (e) { say("telegram", (e as Error).message); }
+    try { if (dirty && !(await save())) { say("telegram", "Couldn't save your settings first, so nothing was sent."); setBusy(""); return; } setBusy("tg"); const j = await notify.telegramFind(appKey, s.telegram.token); setS(j.settings); say("telegram", `Found your chat (${j.who}). Now press Send test.`); } catch (e) { say("telegram", (e as Error).message); }
     setBusy("");
   };
   const result = (k: string) => note[k] ? <p className={`sub ${/^(sent|Found|Saved|This device)/.test(note[k]) ? "pos-c" : /Sending/.test(note[k]) ? "" : "neg"}`}>{note[k]}</p> : null;
@@ -88,7 +89,7 @@ export default function Alerts({ appKey, onNeedKey }: { appKey: string; onNeedKe
       <article className={`card alert-card ${s.push.on ? "on" : ""}`}>
         <div className="alert-top"><h3>This phone or computer</h3><Toggle ch="push" label="On" /></div>
         <p className="sub">A pop-up notification, even when Viko is closed. Turn it on separately on every phone and computer you use.</p>
-        {s.push.devices.length > 0 && <ul className="alert-devices">{s.push.devices.map((d) => <li key={d.endpoint}><span>{d.ua || "Device"}{d.added ? `, added ${when(d.added)}` : ""}</span><button className="link" onClick={() => notify.unsubscribe(appKey, d.endpoint).then(load)}>Remove</button></li>)}</ul>}
+        {s.push.devices.length > 0 && <ul className="alert-devices">{s.push.devices.map((d) => <li key={d.endpoint}><span>{d.ua || "Device"}{d.added ? `, added ${when(d.added)}` : ""}</span><ConfirmButton className="link" label="Remove" question="Stop alerts on this device?" yes="Yes, remove" onConfirm={() => { setErr(""); notify.unsubscribe(appKey, d.endpoint).then(load).catch((e) => setErr((e as Error).message)); }} /></li>)}</ul>}
         <div className="rt-actions"><button className="btn primary" disabled={!!busy} onClick={pushOn}>{busy === "push" ? "Setting up…" : "Turn on for this device"}</button>{s.push.devices.length > 0 && <button className="btn" disabled={!!busy} onClick={() => test("push")}>Send test</button>}</div>
         <p className="sub">iPhone: add Viko to your Home Screen first and open it from there (iOS 16.4 or newer).</p>
         {result("push")}

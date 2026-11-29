@@ -94,7 +94,7 @@ export default function Paper({ appKey, onNeedKey, watchlist, onOpenMarket }: { 
             {(["practice", "approved"] as const).map((l) => <button key={l} role="radio" aria-checked={acc.auto_level === l} className={acc.auto_level === l ? "on" : ""} onClick={() => set({ auto_level: l }, "lvl")}>{l === "practice" ? "Practice (65%+, untested)" : "Approved only (tested edge)"}</button>)}
           </div>
           <div className="seg" role="group" aria-label="Timeframes the autopilot scans">
-            {TFS.map((t) => { const on = acc.auto_tfs.includes(t); return <button key={t} aria-pressed={on} className={on ? "on" : ""} onClick={() => set({ auto_tfs: on ? acc.auto_tfs.filter((x) => x !== t) : [...acc.auto_tfs, t] }, "tf")}>{t}</button>; })}
+            {TFS.map((t) => { const on = acc.auto_tfs.includes(t); return <button key={t} aria-pressed={on} className={on ? "on" : ""} disabled={busy === "tf"} onClick={() => set({ auto_tfs: on ? acc.auto_tfs.filter((x) => x !== t) : [...acc.auto_tfs, t] }, "tf")}>{t}</button>; })}
           </div>
           <label className="inline">Risk per trade
             <select value={acc.risk_pct} onChange={(e) => set({ risk_pct: Number(e.target.value) }, "risk")}>{[0.5, 1, 1.5, 2].map((r) => <option key={r} value={r}>{r}%</option>)}</select>
@@ -152,7 +152,7 @@ export default function Paper({ appKey, onNeedKey, watchlist, onOpenMarket }: { 
             <tr key={t.id} className={hs.has(t.id) ? "picked" : ""}><td><input type="checkbox" checked={hs.has(t.id)} onChange={() => hs.toggle(t.id)} aria-label={`Select ${t.label}`} /></td><td className="mono">{t.closed_at?.slice(5, 16).replace("T", " ")}</td><td><b>{t.label}</b><span className="sub">{t.tf}{t.source === "auto" ? ", autopilot" : ""}</span></td><td>{t.dir === "long" ? "Buy" : "Sell"}</td>
               <td className="r mono">{fmt(t.entry)} → {fmt(t.exit_price ?? 0)}</td><td>{t.close_reason === "target2" ? "Target 2" : t.close_reason === "stop" ? (t.t1_hit ? "Stop at entry" : "Stop-loss") : t.close_reason === "manual" ? "You closed it" : t.close_reason === "time" ? "Time limit" : t.close_reason === "trailing" ? "Trailing stop (profit locked)" : t.close_reason}</td>
               <td className={`r mono ${Number(t.realized) >= 0 ? "bull" : "bear"}`}>{money(Number(t.realized))}</td>
-              <td><ConfirmButton className="link" label="Delete" question="Hide this trade from the history? (The track record keeps it.)" yes="Yes, delete" onConfirm={async () => { await paper.deleteHistory(appKey, { ids: [t.id] }); await load(); }} /></td></tr>
+              <td><ConfirmButton className="link" label="Delete" question="Hide this trade from the history? (The track record keeps it.)" yes="Yes, delete" onConfirm={async () => { try { await paper.deleteHistory(appKey, { ids: [t.id] }); await load(); } catch (e) { setErr((e as Error).message); } }} /></td></tr>
           ))}</tbody>
         </table></>)}
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ConfirmButton from "./Confirm";
 import { fmt } from "../engine/analyze";
 import { auto, save, store, type DerivStatus } from "../lib/api";
@@ -52,13 +52,15 @@ function DerivPanel({ appKey, onNeedKey }: { appKey: string; onNeedKey: () => vo
   const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState(0);
   useEffect(() => save("derivMode", mode), [mode]);
+  const reqId = useRef(0);
   const load = async () => {
     if (!appKey) return;
+    const my = ++reqId.current;
     setBusy(true); setErr("");
-    try { setSt(await auto.derivStatus(appKey, mode)); } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
+    try { const s = await auto.derivStatus(appKey, mode); if (my === reqId.current) setSt(s); } catch (e) { if (my === reqId.current) setErr((e as Error).message); }
+    if (my === reqId.current) setBusy(false);
   };
-  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [appKey, mode]);
+  useEffect(() => { setSt(null); load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [appKey, mode]);
   const close = async (id: number) => {
     setClosing(id);
     try { await auto.derivClose(appKey, mode, id); await load(); } catch (e) { setErr((e as Error).message); }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ConfirmButton from "./Confirm";
 
 /** Select, delete selected, delete all — for any list of finished trades. */
 export function useSelection() {
@@ -22,7 +23,7 @@ export function HistoryBar({ count, selected, onDelete, onSelectAll, allSelected
     <div className="hist-bar">
       <label className="check"><input type="checkbox" checked={allSelected} onChange={(e) => onSelectAll(e.target.checked)} /> Select all ({count})</label>
       <span className="pick-btns">
-        <button className="btn" disabled={busy || !selected.length} onClick={() => run({ ids: selected })}>Delete selected{selected.length ? ` (${selected.length})` : ""}</button>
+        <ConfirmButton className="btn" disabled={busy || !selected.length} label={`Delete selected${selected.length ? ` (${selected.length})` : ""}`} question={`Delete ${selected.length} selected trade${selected.length === 1 ? "" : "s"} from the history?`} yes="Yes, delete" onConfirm={() => run({ ids: selected })} />
         {confirmAll
           ? <><button className="btn sell-btn" disabled={busy} onClick={() => run({ all: true })}>Yes, delete all {count}</button><button className="link" onClick={() => setConfirmAll(false)}>Cancel</button></>
           : <button className="btn" disabled={busy} onClick={() => setConfirmAll(true)}>Delete all history</button>}
