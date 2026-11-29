@@ -87,6 +87,25 @@ async function callClaude(system: string, msgs: { role: string; content: string 
   return { text, brain: "claude" };
 }
 
+// Groq runs open models on dedicated inference hardware; OpenAI-compatible, no per-caller
+// 45s cap. Default model is Groq's current recommended general-purpose model (their own
+// changelog names it the replacement for several retired ones); override with GROQ_MODEL
+// if Groq retires it later.
+async function callGroq(system: string, msgs: { role: string; content: string }[], apiKey: string): Promise<{ text: string; brain: "groq" }> {
+  const r = await withTimeout("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: Deno.env.get("GROQ_MODEL") ?? "openai/gpt-oss-120b",
+      messages: [{ role: "system", content: system }, ...msgs],
+      max_tokens: 1200,
+    }),
+  });
+  if (!r.ok) throw new Error(`Groq API ${r.status} ${(await r.text()).slice(0, 300)}`);
+  const j = await r.json();
+  return { text: String(j?.choices?.[0]?.message?.content ?? ""), brain: "groq" };
+}
+
 // The free AI (pollinations.ai) caps replies to 1 per 45s per caller IP — shared across
 // everything this server sends it, so back-to-back chat messages hit it easily when no
 // ANTHROPIC_API_KEY is configured. On that specific rate-limit response, wait out the
@@ -111,23 +130,37 @@ async function callFreeAI(system: string, msgs: { role: string; content: string 
   return { text: String(j?.choices?.[0]?.message?.content ?? ""), brain: "free" };
 }
 
-// Tries the configured AI (Claude) first; on ANY failure (timeout, rate limit, network),
-// falls back to the free AI instead of giving up, so one flaky call doesn't surface as
-// "can't reach API" to the user. Both failures are logged server-side for diagnosis.
-async function callModel(system: string, msgs: { role: string; content: string }[]): Promise<{ text: string; brain: "claude" | "free" }> {
-  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (apiKey) {
+// Tries Groq first (if configured — fast, no per-caller rate wall), then Claude (if
+// configured), then the rate-limited free AI as a last resort. Any failure along the way
+// falls through to the next option instead of giving up, so one flaky/limited provider
+// doesn't surface as "can't reach API". Every failure is logged server-side for diagnosis.
+async function callModel(system: string, msgs: { role: string; content: string }[]): Promise<{ text: string; brain: "groq" | "claude" | "free" }> {
+  const groqKey = Deno.env.get("GROQ_API_KEY");
+  const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
+  const tried: string[] = [];
+
+  if (groqKey) {
     try {
-      return await callClaude(system, msgs, apiKey);
+      return await callGroq(system, msgs, groqKey);
     } catch (e) {
-      console.error("viko-qm: Claude call failed, falling back to free AI:", (e as Error).message);
+      console.error("viko-qm: Groq call failed:", (e as Error).message);
+      tried.push(`Groq (${(e as Error).message})`);
+    }
+  }
+  if (anthropicKey) {
+    try {
+      return await callClaude(system, msgs, anthropicKey);
+    } catch (e) {
+      console.error("viko-qm: Claude call failed:", (e as Error).message);
+      tried.push(`Claude (${(e as Error).message})`);
     }
   }
   try {
     return await callFreeAI(system, msgs);
   } catch (e) {
     console.error("viko-qm: free AI call also failed:", (e as Error).message);
-    throw new Error(apiKey ? `both Claude and the free AI failed (${(e as Error).message})` : `free AI failed (${(e as Error).message})`);
+    tried.push(`free AI (${(e as Error).message})`);
+    throw new Error(tried.join("; "));
   }
 }
 
