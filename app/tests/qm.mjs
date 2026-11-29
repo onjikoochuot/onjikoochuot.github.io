@@ -29,7 +29,7 @@ await pg.route(/supabase\.co/, (route) => {
 });
 await pg.goto("http://localhost:4329/#plan"); await pg.waitForTimeout(1500);
 console.log("plan:", (await pg.locator("main").innerText()).slice(0, 600).replace(/\n+/g, " | "));
-await pg.screenshot({ path: "/tmp/plan.png" });
+await pg.screenshot({ path: "/tmp/plan.png", fullPage: true });
 await pg.locator(".qm-fab").click(); await pg.waitForTimeout(300);
 const inp = pg.locator(".qm-form textarea");
 for (const m of ["help", "what is the best trade for 3 days with $500?", "yes", "paper buy HD 2000", "yes", "quick money", "go to paper"]) { await pg.locator(".qm-form textarea").fill(m); await pg.locator(".qm-form textarea").press("Enter"); await pg.waitForTimeout(700); if (m === "quick money") { await pg.screenshot({ path: "/tmp/qm.png" }); console.log("chat:", (await pg.locator(".qm-list").innerText()).replace(/\n+/g, " | ").slice(0, 3000)); } }

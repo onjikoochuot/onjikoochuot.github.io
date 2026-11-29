@@ -316,7 +316,7 @@ export default function App() {
               {setup && <Ledger setup={setup} />}
             </>
           )}
-          {view === "picks" && <Picks appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} onOpen={(id, t) => { setTf(t); openById(id); }} onBinance={setBnIdea} onReal={setRealPicks} onPaper={setPaperPicks} />}
+          {view === "picks" && <Picks appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} onOpen={(id, t) => { setTf(t); openById(id); }} onBinance={setBnIdea} onReal={setRealPicks} onPaper={setPaperPicks} onGoPlan={() => go("plan")} />}
           {view === "plan" && <PlanDay appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} onOpen={(id, t) => { setTf(t as Tf); openById(id); }} />}
           {view === "auto" && <AutoTrade appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { setTf(t as Tf); openById(id); }} />}
           {view === "brokers" && <Brokers appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}

@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Setup, Tf } from "../engine/types";
 import { fmt } from "../engine/analyze";
-import { duration, makeTip, TF_HOURS } from "../engine/layman";
+import { makeTip, TF_HOURS } from "../engine/layman";
 import type { BnTradeIdea } from "./Binance";
 import type { PaperPick } from "./PaperTicket";
-import { getPicks, getQuotes, save, store, type AutoPick, type PickRow, type Quote } from "../lib/api";
+import { getPicks, save, store, type AutoPick, type PickRow } from "../lib/api";
 
 const TFS: Tf[] = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 const TF_NAME: Record<Tf, string> = { "5m": "5-min", "15m": "15-min", "30m": "30-min", "1h": "1-hour", "2h": "2-hour", "4h": "4-hour", "1d": "daily", "1w": "weekly", "1M": "monthly" };
-const DAY_TFS: Tf[] = ["5m", "15m", "30m", "1h", "2h"];
 type Tab = "top" | "combined" | "day";
 type Bar = 95 | 90 | 80;
 
@@ -31,7 +30,7 @@ export const ideaOf = (r: PickRow, price?: number): BnTradeIdea => ({ symbol: r.
 export const pickOf = (r: PickRow): AutoPick => { const s = r.setup!; return { symbol: r.symbol, label: r.label, market: r.market, tf: r.tf, dir: s.dir, score: s.score, name: `${s.name} (${s.degree})`, stop: s.stop, target1: s.target1, target2: s.target2, expectBars: s.expectBars ?? 3, price: r.price, entryLevel: s.entry, triggered: s.triggered }; };
 type Sel = { has: (r: PickRow) => boolean; toggle: (r: PickRow) => void };
 
-export default function Picks({ account, riskPct, onOpen, onReal, onPaper }: { appKey: string; onNeedKey: () => void; account: number; riskPct: number; onOpen: (id: string, tf: Tf) => void; onBinance?: (i: BnTradeIdea) => void; onReal: (p: AutoPick[]) => void; onPaper: (p: PaperPick[]) => void }) {
+export default function Picks({ account, riskPct, onOpen, onReal, onPaper, onGoPlan }: { appKey: string; onNeedKey: () => void; account: number; riskPct: number; onOpen: (id: string, tf: Tf) => void; onBinance?: (i: BnTradeIdea) => void; onReal: (p: AutoPick[]) => void; onPaper: (p: PaperPick[]) => void; onGoPlan?: () => void }) {
   const [rows, setRows] = useState<PickRow[]>([]);
   const [now, setNow] = useState(Date.now());
   const [err, setErr] = useState("");
@@ -96,7 +95,7 @@ export default function Picks({ account, riskPct, onOpen, onReal, onPaper }: { a
           <span className="pick-btns"><button className="btn" onClick={() => setPicked({})}>Clear</button><button className="btn primary" onClick={() => onReal(chosen.map(pickOf))}>Trade {chosen.length === 1 ? "it" : `all ${chosen.length}`} with real money</button></span>
         </div>
       )}
-      {!loading && tab === "day" && <DayPlan onReal={onReal} fresh={fresh} bar={bar} now={now} onOpen={onOpen} onPaper={paperIt} placing={placing} />}
+      {!loading && tab === "day" && <DayPlan onGoPlan={onGoPlan} />}
     </section>
   );
 }
@@ -259,104 +258,12 @@ function Combined({ fresh, onOpen }: { fresh: PickRow[]; onOpen: (id: string, tf
   );
 }
 
-function DayPlan({ onReal, fresh, bar, now, onOpen, onPaper, placing }: { fresh: PickRow[]; bar: Bar; now: number; onOpen: (id: string, tf: Tf) => void; onPaper: (r: PickRow) => void; placing: string; onReal: (p: AutoPick[]) => void }) {
-  const [amount, setAmount] = useState<number>(() => store("dayAmount", 10000));
-  const [cur, setCur] = useState<string>(() => store("dayCur", "KES"));
-  const [count, setCount] = useState<number>(() => store("dayCount", 2));
-  const [canShort, setCanShort] = useState<boolean>(() => store("dayShort", false));
-  const [quotes, setQuotes] = useState<Record<string, Quote>>({});
-  useEffect(() => { save("dayAmount", amount); save("dayCur", cur); save("dayCount", count); save("dayShort", canShort); }, [amount, cur, count, canShort]);
-
-  const end = new Date(now); end.setHours(23, 59, 0, 0);
-  const hoursLeft = (end.getTime() - now) / 3600000;
-  const est = (r: PickRow) => (r.setup!.expectBars ?? 3) * TF_HOURS[r.tf];
-  const pool = (min: number) => {
-    const seen = new Set<string>();
-    return fresh
-      .filter((r) => DAY_TFS.includes(r.tf) && r.verdict === "APPROVED" && (r.score ?? 0) >= min && (canShort || r.dir === "long") && est(r) <= hoursLeft)
-      .sort((a, b) => (b.score! - a.score!) || (b.rr1! - a.rr1!))
-      .filter((r) => (seen.has(r.symbol) ? false : (seen.add(r.symbol), true)));
-  };
-  const chosen = pool(bar).slice(0, count);
-  const near = bar > 80 ? pool(80).filter((r) => r.score! < bar).slice(0, 3) : [];
-  const ids = [...chosen, ...near].map((r) => r.symbol).join(",");
-  useEffect(() => { if (ids) getQuotes(ids.split(",")).then(setQuotes).catch(() => {}); }, [ids]);
-
-  const money = (x: number) => `${cur} ${Math.abs(x).toLocaleString(undefined, { maximumFractionDigits: x !== 0 && Math.abs(x) < 10 ? 2 : 0 })}`;
-  const per = chosen.length ? amount / chosen.length : amount;
-  const plan = (r: PickRow, alloc: number) => {
-    const s = r.setup!;
-    const loss = alloc * Math.abs(gain(s.dir, s.entry, s.stop));
-    const p1 = alloc * gain(s.dir, s.entry, s.target1);
-    const p2 = alloc / 2 * gain(s.dir, s.entry, s.target1) + alloc / 2 * gain(s.dir, s.entry, s.target2);
-    const live = quotes[r.symbol]?.price;
-    const moved = live !== undefined && gain(s.dir, s.entry, live) > 0.5 * gain(s.dir, s.entry, s.target1);
-    const broken = live !== undefined && gain(s.dir, s.entry, live) <= gain(s.dir, s.entry, s.stop);
-    const from = new Date(now + est(r) * 0.6 * 3600000), to = new Date(Math.min(end.getTime(), now + est(r) * 1.6 * 3600000));
-    const t = (d: Date) => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-    return { s, loss, p1, p2, live, moved, broken, window: `${t(from)} and ${t(to)}` };
-  };
-  const plans = chosen.map((r) => ({ r, ...plan(r, per) }));
-  const best = plans.reduce((a, p) => a + p.p2, 0), first = plans.reduce((a, p) => a + p.p1, 0), worst = plans.reduce((a, p) => a + p.loss, 0);
-
+function DayPlan({ onGoPlan }: { onGoPlan?: () => void }) {
   return (
-    <>
-      <form className="card day-form" onSubmit={(e) => e.preventDefault()}>
-        <label>How much do you want to put in today?
-          <span className="money-in">
-            <input value={cur} onChange={(e) => setCur(e.target.value.toUpperCase().slice(0, 4))} aria-label="Currency" className="cur" />
-            <input type="number" min={1} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))} aria-label="Amount" />
-          </span>
-        </label>
-        <label>Split it across
-          <span className="seg">{[1, 2, 3].map((n) => <button type="button" key={n} className={count === n ? "on" : ""} onClick={() => setCount(n)}>{n} trade{n > 1 ? "s" : ""}</button>)}</span>
-        </label>
-        <label className="check"><input type="checkbox" checked={canShort} onChange={(e) => setCanShort(e.target.checked)} /> My broker lets me sell short (CFDs or futures)</label>
-        <p className="sub">Only same-day setups ({DAY_TFS.join(", ")} charts) expected to reach target 1 before midnight ({duration(hoursLeft)} left). Profit figures are before broker fees.</p>
-      </form>
-
-      {plans.length === 0 ? (
-        <div className="empty-pick">
-          <h3>No trade today at {bar}% or more</h3>
-          <p>None of today's short-term setups meets your bar and can finish before midnight{canShort ? "" : " (buy trades only)"}. Keeping your {money(amount)} is the right call. Viko checks again every 15 minutes.</p>
-          {near.length > 0 && <p>Closest, under your bar: {near.map((r) => `${r.label} ${r.tf} (${r.score}%)`).join(", ")}. Switch to {near[0].score! >= 90 ? "90" : "80"}%+ above to see the plan for them.</p>}
-        </div>
-      ) : (
-        <>
-          <div className="day-sum card">
-            <div><span className="sub">If every trade reaches target 1</span><b className="pos-c mono">+{money(first)}</b></div>
-            <div><span className="sub">If they run to target 2</span><b className="pos-c mono">+{money(best)}</b></div>
-            <div><span className="sub">If every stop-loss is hit</span><b className="neg mono">−{money(worst)}</b></div>
-            <div><button className="btn primary" onClick={() => onReal(plans.filter((p) => !p.broken).map((p) => pickOf(p.r)))}>Trade this plan with real money</button></div>
-          </div>
-          <div className="pick-grid">
-            {plans.map(({ r, s, loss, p1, p2, live, moved, broken, window }, i) => (
-              <article key={r.symbol} className="card pick">
-                <PickHead r={r} />
-                <ol className="tip-steps">
-                  <li>{s.dir === "long" ? "Buy" : "Sell short"} <b>{r.label}</b> with <b>{money(per)}</b> at about <b className="mono">{fmt(s.entry)}</b>{live !== undefined ? <> (live now: <span className="mono">{fmt(live)}</span>)</> : null}.</li>
-                  <li>Set the stop-loss at <b className="mono">{fmt(s.stop)}</b>. If it's hit you lose about <b className="neg">{money(loss)}</b>.</li>
-                  <li>{s.dir === "long" ? "Sell" : "Buy back"} half at <b className="mono">{fmt(s.target1)}</b> (about <b className="pos-c">+{money(p1 / 2)}</b>), then move the stop to your entry price.</li>
-                  <li>{s.dir === "long" ? "Sell" : "Buy back"} the rest at <b className="mono">{fmt(s.target2)}</b>. Both targets together: about <b className="pos-c">+{money(p2)}</b>.</li>
-                  <li>Expect target 1 roughly between {window}. Close whatever is still open before you sleep.</li>
-                </ol>
-                {broken && <p className="pick-warn">The price has already passed the stop-loss since the scan. Skip this one.</p>}
-                {!broken && moved && <p className="pick-warn">The price has already moved more than halfway to target 1. Don't chase it: skip, or wait for a pullback near {fmt(s.entry)}.</p>}
-                <NewsWarn r={r} />
-                <div className="pick-foot">
-                  <span className="sub">Pick {i + 1} of {plans.length}</span>
-                  <span className="pick-btns">
-                    <button className="btn" onClick={() => onOpen(r.symbol, r.tf)}>Open chart</button>
-                    <button className="btn" onClick={() => onPaper(r)} disabled={placing === r.symbol + r.tf}>{placing === r.symbol + r.tf ? "Placing…" : "Practise on paper"}</button>
-                    {!broken && <button className="btn primary" onClick={() => onReal([pickOf(r)])}>Real money</button>}
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
-          {plans.length < count && <p className="muted">Only {plans.length} setup{plans.length === 1 ? "" : "s"} met the bar today, so the full amount is split across {plans.length === 1 ? "that one" : "those"}. You can also keep part of it aside.</p>}
-        </>
-      )}
-    </>
+    <div className="empty-pick">
+      <h3>The day planner moved</h3>
+      <p>Plan my time now covers 24 hours up to 1 week, shows only setups that are still open and worth the risk after costs, and lets you set the amount per trade.</p>
+      {onGoPlan && <button className="btn primary" onClick={onGoPlan}>Open Plan my time</button>}
+    </div>
   );
 }
