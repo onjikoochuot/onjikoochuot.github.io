@@ -392,6 +392,23 @@ export function testedEdge(s: Pick<Setup, "dir" | "name" | "stop">, tf: Tf, clos
   return { ok: true, why: `Inside Viko's tested edge: over ${EDGE.trades} past trades like this, ${Math.round(EDGE.winRate * 100)}% won and the average was +${EDGE.avgR.toFixed(2)}R after costs.` };
 }
 
+/**
+ * EXPERIMENTAL options from lab sprint 5 (Nov 29 2026, lab/research/README.md). Each passed the CLAUDE.md bar on its own, but only
+ * by a small margin (improvement t below 1, 38 variants tried). ALL OFF by default: the owner decides what goes live.
+ * Turning one on makes approvals STRICTER only (never approves anything today's rule rejects).
+ */
+export const EXPERIMENTAL = {
+  /** Count only Minor and Intermediate degree waves for approvals (skip Primary). Lab: +0.180/+0.263R vs +0.171/+0.225R, 92% of trades. */
+  onlyMinorIntermediate: false,
+  /** Minimum daily volatility, ATR as a share of price (lab used 0.0119 = older-half 20th percentile). 0 = off. Lab: +0.225/+0.273R, 84% of trades. */
+  minAtrPct: 0,
+};
+function experimentalEdge(s: Pick<Setup, "degree">, close: number, atr: number): { ok: boolean; why: string } | null {
+  if (EXPERIMENTAL.onlyMinorIntermediate && s.degree === "Primary degree") return { ok: false, why: "Experimental option on: Primary-degree counts are not approved." };
+  if (EXPERIMENTAL.minAtrPct > 0 && !(atr / close >= EXPERIMENTAL.minAtrPct)) return { ok: false, why: `Experimental option on: daily volatility is below ${(EXPERIMENTAL.minAtrPct * 100).toFixed(2)}% of the price.` };
+  return null;
+}
+
 /** Options for research: which wave degrees to count (default: the three live degrees). */
 export type AnalyzeOpts = { degrees?: { key: string; name: string; mult: number }[] };
 export function analyze(c: Candle[], tf: Tf, htfCandles?: Candle[], symbol?: string, opts: AnalyzeOpts = {}): Analysis {
@@ -419,6 +436,7 @@ export function analyze(c: Candle[], tf: Tf, htfCandles?: Candle[], symbol?: str
   const n0 = c.length - 1, ema200 = ind.ema200[n0], atrNow = ind.atr[n0];
   for (const s of setups) {
     s.edge = testedEdge(s, tf, c[n0].c, ema200, atrNow, symbol);
+    if (s.edge.ok) s.edge = experimentalEdge(s, c[n0].c, atrNow) ?? s.edge;
     const tradeable = s.triggered && !s.hardFail && s.verdict !== "NO TRADE" && s.rr1 >= 1.5;
     if (tradeable && s.edge.ok) { s.verdict = "APPROVED"; s.reasons = [s.edge.why]; }
     else if (s.verdict === "APPROVED") { s.verdict = "WATCH"; s.reasons = [s.edge.why, ...s.reasons]; }

@@ -2,10 +2,12 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 // supabase/functions/viko-auto/trail.ts
+var TRAIL_EXPERIMENTAL = { breakevenOnlyAfterT1: false };
 function trailStop(x) {
   const s = x.dir === "long" ? 1 : -1;
   const e = x.entry * s, s0 = x.initialStop * s, cur = x.stop * s, t1 = x.target1 * s, t2 = x.target2 * s;
   const px = x.price * s, pk = Math.max(x.peak * s, px);
+  if (TRAIL_EXPERIMENTAL.breakevenOnlyAfterT1) return x.t1Hit && e > cur && Number.isFinite(e) ? { stop: e * s, why: "target 1 reached, so the stop is at the entry price (experimental break-even-only rule)", locksProfit: false } : null;
   const r1 = t1 - e;
   if (!(r1 > 0) || ![e, s0, cur, t1, t2, px, pk].every(Number.isFinite)) return null;
   const g = pk - e;
