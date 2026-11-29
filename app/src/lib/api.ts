@@ -85,6 +85,7 @@ export async function getQuotes(ids: string[]): Promise<Record<string, Quote>> {
   for (let i = 0; i < ids.length; i += 60) chunks.push(ids.slice(i, i + 60));
   const parts = await Promise.all(chunks.map(async (c) => {
     const r = await fetch(`${API}/quotes?symbols=${encodeURIComponent(c.join(","))}`);
+    if (!r.ok) throw new Error(`Couldn't load prices (${r.status}).`);
     const j = await r.json().catch(() => ({}));
     return (j.quotes ?? {}) as Record<string, Quote>;
   }));
@@ -248,17 +249,18 @@ export type AutoPick = { symbol: string; label: string; market: string; tf: stri
   /** Optional, for "When to open": the live price, Viko's entry trigger level and whether it has fired. */
   price?: number; entryLevel?: number; triggered?: boolean };
 export type AutoCfg = { broker: "binance" | "deriv" | "bybit" | "mt5" | "both"; mode: "demo" | "live"; amount: number; count: number; horizon: "24h" | "48h" | "72h" | "1w" | "1m" | "2m"; strict: number; risk: "careful" | "balanced" | "bold" | "max"; alloc: AutoAlloc; custom?: Record<string, number> | null; fallback: boolean; picks?: AutoPick[] };
-export type AutoPreviewTrade = { symbol: string; label: string; market: string; tf: string; dir: "long" | "short"; score: number; agree: number; against: number; opinion: string; stance: string; setup: string; broker: "binance" | "deriv"; brokerSymbol: string; below: boolean; entry: number; stop: number; target1: number; target2: number; money: number; leverage: number; loss: number; profit1: number; profit2: number; hours: [number, number]; newsAgainst?: boolean };
-export type Limits = { on: boolean; money: number | null; trades: number | null; loss: number | null; closeOnLoss: boolean; applies: "live" | "all"; tz: string };
-export type LimitUsage = { applies: boolean; money: number; trades: number; pnl: number; lossHit: boolean; moneyLeft: number | null; tradesLeft: number | null };
+export type AutoPreviewTrade = { symbol: string; label: string; market: string; tf: string; dir: "long" | "short"; score: number; agree: number; against: number; opinion: string; stance: string; setup: string; broker: "binance" | "deriv"; brokerSymbol: string; below: boolean; entry: number; stop: number; target1: number; target2: number; money: number; leverage: number; loss: number; profit1: number; profit2: number; hours: [number, number]; newsAgainst?: boolean; financing?: number | null; financingNote?: string | null };
+export type Limits = { on: boolean; money: number | null; trades: number | null; loss: number | null; lossPct: number | null; closeOnLoss: boolean; applies: "live" | "all"; tz: string };
+export type LimitUsage = { applies: boolean; money: number; trades: number; pnl: number; lossHit: boolean; lossLimit?: number | null; account?: number | null; moneyLeft: number | null; tradesLeft: number | null };
 export type AutoDiag = { quality: number; time: number; broker: number; news: number; opinionDropped: number; near: number; examples: string[] };
-export type AutoPreview = { trades: AutoPreviewTrade[]; skipped: string[]; total: number; horizon: string; closeBy?: number | null; limits?: { money: number | null; trades: number | null; loss: number | null; used: number; count: number; pnl: number; lossHit: boolean } | null; diag?: AutoDiag; venues?: { binance: number | null; deriv: number | null }; connected?: { binance: boolean; deriv: boolean; bybit?: boolean; mt5?: boolean } };
+export type AutoPreview = { trades: AutoPreviewTrade[]; skipped: string[]; total: number; horizon: string; closeBy?: number | null; limits?: { money: number | null; trades: number | null; loss: number | null; used: number; count: number; pnl: number; lossHit: boolean } | null; diag?: AutoDiag; venues?: { binance: number | null; deriv: number | null }; connected?: { binance: boolean; deriv: boolean; bybit?: boolean; mt5?: boolean }; maxOpen?: number; openNow?: number; portfolio?: { openRisk: number; newRisk: number; account: number | null; pct: number | null; warnings: string[] } };
 export type DerivContract = { id: number; symbol: string; type: string; stake: number; profit: number; spot: number; entry: number; multiplier: number };
 export type DerivStatus = { mode: string; keysSet: boolean; connected: boolean; account?: string; currency?: string; balance?: number; contracts?: DerivContract[] };
 export type AutoPlan = { id: string; created_at: string; broker: string; mode: string; amount: number; count: number; horizon: string; strict: number; risk: string; status: string; ends_at: string; enter_until: string; closed_at: string | null };
 export type AutoPosition = { id: string; plan_id: string; broker: string; mode: string; symbol: string; label: string; tf: string; dir: string; setup: string; score: number; opinion: string | null; stake: number; leverage: number; entry: number; stop: number; initial_stop: number; target1: number; target2: number; t1_hit: boolean; status: string; opened_at: string; closed_at: string | null; pnl: number | null; close_reason: string | null; last_price: number | null; last_pnl: number | null };
 export type AutoEvent = { id: number; at: string; plan_id: string | null; message: string };
 export type AutoHistory = { id: string; plan_id: string; broker: string; mode: string; symbol: string; label: string; tf: string; dir: string; stake: number; leverage: number; entry: number; pnl: number; close_reason: string; opened_at: string; closed_at: string; score: number };
+export type FinancingResult = { mode: "live" | "demo" | null; at: string | null; rates: Record<string, { annual: number | null; brokerSymbol?: string; swapMode?: string | null; swapLong?: number | null; note?: string | null; at: string }>; excluded: Record<string, string>; remaining?: number };
 async function afetch(key: string, route: string, body?: unknown, query = "") {
   const r = await fetch(`${AUTO}/${route}?forceFunctionRegion=ap-south-1${query}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", "x-viko-key": key }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -266,17 +268,20 @@ async function afetch(key: string, route: string, body?: unknown, query = "") {
   return j;
 }
 export const auto = {
+  financing: (key: string, refresh = false): Promise<FinancingResult> => afetch(key, "financing", refresh ? { refresh: true } : {}),
   preview: (key: string, c: AutoCfg): Promise<AutoPreview> => afetch(key, "preview", c),
   start: (key: string, c: AutoCfg): Promise<{ ok: true; plan_id: string; placed: number; skipped: string[] }> => afetch(key, "start", c),
   state: (key: string, refresh = false): Promise<{ plans: AutoPlan[]; positions: AutoPosition[]; events: AutoEvent[]; now: number }> => afetch(key, "state", undefined, refresh ? "&refresh=1" : ""),
   close: (key: string, b: { plan_id?: string; position_id?: string }) => afetch(key, "close", b),
+  /** Markets where closing would also close your own (manual) position, because the broker nets them together. */
+  closeCheck: (key: string, b: { plan_id?: string; position_id?: string }): Promise<{ shared: { label: string; market: string; broker: string; unknown?: boolean }[] }> => afetch(key, "close-check", b),
   history: (key: string): Promise<{ rows: AutoHistory[] }> => afetch(key, "history"),
   deleteHistory: (key: string, b: { ids?: string[]; all?: boolean }): Promise<{ deleted: number }> => afetch(key, "history-delete", b),
   connect: (key: string, broker: string, mode: string): Promise<{ ok: true; balance: number; currency: string; account?: string }> => afetch(key, "connect", undefined, `&broker=${broker}&mode=${mode}`),
   derivStatus: (key: string, mode: string): Promise<DerivStatus> => afetch(key, "deriv-status", undefined, `&mode=${mode}`),
   derivClose: (key: string, mode: string, contract_id: number) => afetch(key, "deriv-close", { mode, contract_id }),
-  limits: (key: string, set?: Limits): Promise<{ limits: Limits; today: { demo: LimitUsage; live: LimitUsage } }> => afetch(key, "limits", set),
-  markets: async (): Promise<{ total: number; binance_demo: number; binance_live: number; deriv?: number; deriv_symbols?: number; bybit?: number; mt5_demo?: number; mt5_live?: number }> => { const r = await fetch(`${AUTO}/markets?forceFunctionRegion=ap-south-1`); return r.json(); },
+  limits: (key: string, set?: Limits): Promise<{ limits: Limits; maxOpen?: number; today: { demo: LimitUsage; live: LimitUsage } }> => afetch(key, "limits", set),
+  markets: async (): Promise<{ total: number; binance_demo: number; binance_live: number; deriv?: number; deriv_symbols?: number; bybit?: number; mt5_demo?: number; mt5_live?: number }> => { const r = await fetch(`${AUTO}/markets?forceFunctionRegion=ap-south-1`); if (!r.ok) throw new Error(`Couldn't load the market list (${r.status}).`); return r.json(); },
 };
 
 // ---------------- alerts ----------------

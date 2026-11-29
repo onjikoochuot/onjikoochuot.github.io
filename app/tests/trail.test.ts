@@ -42,3 +42,23 @@ describe("trailing stop", () => {
     expect(nextPeak("long", null, 100)).toBe(100);
   });
 });
+
+describe("experimental options (lab sprint 5) are off by default and only tighten", () => {
+  it("defaults are off", async () => {
+    const { EXPERIMENTAL } = await import("../src/engine/analyze");
+    const { TRAIL_EXPERIMENTAL } = await import("../src/engine/trail");
+    expect(EXPERIMENTAL).toEqual({ onlyMinorIntermediate: false, minAtrPct: 0 });
+    expect(TRAIL_EXPERIMENTAL.breakevenOnlyAfterT1).toBe(false);
+  });
+  it("break-even-only trail: nothing before target 1, entry after it, never backwards", async () => {
+    const { trailStop, TRAIL_EXPERIMENTAL } = await import("../src/engine/trail");
+    const base = { dir: "long" as const, entry: 100, initialStop: 95, stop: 95, target1: 110, target2: 120, peak: 109, price: 108, t1Hit: false };
+    TRAIL_EXPERIMENTAL.breakevenOnlyAfterT1 = true;
+    try {
+      expect(trailStop(base)).toBeNull();
+      expect(trailStop({ ...base, t1Hit: true, peak: 115, price: 114 })?.stop).toBe(100);
+      expect(trailStop({ ...base, t1Hit: true, stop: 100, peak: 118, price: 117 })).toBeNull();
+      expect(trailStop({ ...base, dir: "short", entry: 100, initialStop: 105, stop: 105, target1: 90, target2: 80, peak: 85, price: 86, t1Hit: true })?.stop).toBe(100);
+    } finally { TRAIL_EXPERIMENTAL.breakevenOnlyAfterT1 = false; }
+  });
+});

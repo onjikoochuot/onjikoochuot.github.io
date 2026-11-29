@@ -374,12 +374,21 @@ const HTF_FACTOR: Record<Tf, number> = { "5m": 12, "15m": 4, "30m": 8, "1h": 4, 
 // of setup made money consistently: on the most recent 30% of data it was never tuned on, and on 48 markets added later.
 export const EDGE = {
   rule: "daily chart, buy only, wave-3 entry, price above its 200-day average, stop at least 1.5× the average daily range away, in stocks, stock funds, indices or commodities (not crypto or forex)",
-  trades: 997, winRate: 0.4348, avgR: 0.257, recentAvgR: 0.33, marketsPositive: "37 of 47",
-  run: "Nov 2026",
+  // Nov 29 2026 re-run of today's rule (incl. the 7× ATR cap) with gap-aware stop fills (a stop gapped through fills at the open).
+  // The old figures (997 trades, 43.5%, +0.257R, recent +0.33R) filled every stop at the stop price, which was optimistic.
+  trades: 975, winRate: 0.432, avgR: 0.234, recentAvgR: 0.304, marketsPositive: "37 of 47",
+  run: "Nov 29 2026",
+  /** Secondary line: a live-like replay (only approvals block a market, like the app) on the newest 30% of each market's trades (lab sprint 5). */
+  recent: { trades: 386, winRate: 0.415, avgR: 0.225, label: "Recent performance (live-like replay, newest 30% of trades)" },
 };
+/** Markets excluded from the tested edge because your broker's overnight financing eats the edge (financing.ts). Empty until rates are loaded. */
+let FIN_EXCLUDED: Record<string, string> = {};
+export function setFinancingExcluded(x: Record<string, string>) { FIN_EXCLUDED = { ...x }; }
+export function financingExcluded(): Record<string, string> { return { ...FIN_EXCLUDED }; }
 /** Why a setup is or isn't inside the tested edge. Needs the market's symbol to rule out forex. */
 export function testedEdge(s: Pick<Setup, "dir" | "name" | "stop">, tf: Tf, close: number, ema200: number, atr: number, symbol?: string): { ok: boolean; why: string } {
   if (symbol?.endsWith("=X")) return { ok: false, why: "Forex setups lost money in testing (spreads plus choppy swings eat the moves)." };
+  if (symbol && FIN_EXCLUDED[symbol]) return { ok: false, why: FIN_EXCLUDED[symbol]! };
   if (symbol?.startsWith("crypto:")) return { ok: false, why: "Crypto setups didn't hold up in testing: small coins lost money, and even the big coins lost on the most recent years. Viko's edge is in stocks, funds, indices and commodities." };
   if (tf !== "1d") return { ok: false, why: `Only daily-chart setups have a tested edge. On ${tf} charts, setups like this lost money after costs.` };
   if (s.dir !== "long") return { ok: false, why: "Sell setups lost money in testing on every timeframe, so Viko only approves buys." };
@@ -387,7 +396,24 @@ export function testedEdge(s: Pick<Setup, "dir" | "name" | "stop">, tf: Tf, clos
   if (!(close > ema200)) return { ok: false, why: "Price is below its 200-day average (a downtrend). Buys there lost money in testing." };
   if (!(atr > 0) || Math.abs(close - s.stop) < 1.5 * atr) return { ok: false, why: "The stop-loss is closer than 1.5× the average daily range, so normal swings would likely hit it. Tight stops lost money in testing." };
   if (Math.abs(close - s.stop) > 7 * atr) return { ok: false, why: "The stop-loss is more than 7× the average daily range away. Only 20 past trades had stops that wide, too few to trust, and one loss would be very large. Practice only." };
-  return { ok: true, why: `Inside Viko's tested edge: over ${EDGE.trades} past trades like this, ${Math.round(EDGE.winRate * 100)}% won and the average was +${EDGE.avgR.toFixed(2)}R after costs.` };
+  return { ok: true, why: `Inside Viko's tested edge: over ${EDGE.trades} past trades like this, ${Math.round(EDGE.winRate * 100)}% won and the average was +${EDGE.avgR.toFixed(2)}R after costs. ${EDGE.recent.label}: ${EDGE.recent.trades} trades, ${Math.round(EDGE.recent.winRate * 100)}% won, +${EDGE.recent.avgR.toFixed(2)}R.` };
+}
+
+/**
+ * EXPERIMENTAL options from lab sprint 5 (Nov 29 2026, lab/research/README.md). Each passed the CLAUDE.md bar on its own, but only
+ * by a small margin (improvement t below 1, 38 variants tried). ALL OFF by default: the owner decides what goes live.
+ * Turning one on makes approvals STRICTER only (never approves anything today's rule rejects).
+ */
+export const EXPERIMENTAL = {
+  /** Count only Minor and Intermediate degree waves for approvals (skip Primary). Lab: +0.180/+0.263R vs +0.171/+0.225R, 92% of trades. */
+  onlyMinorIntermediate: false,
+  /** Minimum daily volatility, ATR as a share of price (lab used 0.0119 = older-half 20th percentile). 0 = off. Lab: +0.225/+0.273R, 84% of trades. */
+  minAtrPct: 0,
+};
+function experimentalEdge(s: Pick<Setup, "degree">, close: number, atr: number): { ok: boolean; why: string } | null {
+  if (EXPERIMENTAL.onlyMinorIntermediate && s.degree === "Primary degree") return { ok: false, why: "Experimental option on: Primary-degree counts are not approved." };
+  if (EXPERIMENTAL.minAtrPct > 0 && !(atr / close >= EXPERIMENTAL.minAtrPct)) return { ok: false, why: `Experimental option on: daily volatility is below ${(EXPERIMENTAL.minAtrPct * 100).toFixed(2)}% of the price.` };
+  return null;
 }
 
 /** Options for research: which wave degrees to count (default: the three live degrees). */
@@ -417,6 +443,7 @@ export function analyze(c: Candle[], tf: Tf, htfCandles?: Candle[], symbol?: str
   const n0 = c.length - 1, ema200 = ind.ema200[n0], atrNow = ind.atr[n0];
   for (const s of setups) {
     s.edge = testedEdge(s, tf, c[n0].c, ema200, atrNow, symbol);
+    if (s.edge.ok) s.edge = experimentalEdge(s, c[n0].c, atrNow) ?? s.edge;
     const tradeable = s.triggered && !s.hardFail && s.verdict !== "NO TRADE" && s.rr1 >= 1.5;
     if (tradeable && s.edge.ok) { s.verdict = "APPROVED"; s.reasons = [s.edge.why]; }
     else if (s.verdict === "APPROVED") { s.verdict = "WATCH"; s.reasons = [s.edge.why, ...s.reasons]; }

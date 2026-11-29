@@ -6,6 +6,7 @@ import { getPicks, paper, qm, store, save, type AutoPick, type PickRow, type QmA
 import { parseCommand } from "../lib/qmParse";
 import { isTested } from "../lib/tested";
 import { isFresh, pickOf } from "./Picks";
+import ConfirmButton from "./Confirm";
 
 /* Viko Quartermaster: AI assistant (server: viko-qm) plus a few instant commands. It only calls functions the app already has. It never places real-money orders. */
 
@@ -217,8 +218,9 @@ export default function Quartermaster(p: Props) {
         await paper.open(p.appKey, { symbol: k.symbol, label: k.label, tf: k.tf, dir: k.dir, stop: k.stop, target1: k.target1, target2: k.target2, setup: `${k.name}, ${k.tf}`, score: k.score, tip: "", source: "manual", amount: pd.amount });
         say("qm", `Paper trade opened: ${k.label} ${usd(pd.amount)}. See it on the Paper page.`);
       } else {
-        for (const id of pd.ids) await paper.close(p.appKey, id);
-        say("qm", `Closed paper trade${pd.ids.length > 1 ? "s" : ""}: ${pd.labels.join(", ")}.`);
+        const ok: string[] = [], bad: string[] = [];
+        for (let i = 0; i < pd.ids.length; i++) { try { await paper.close(p.appKey, pd.ids[i]); ok.push(pd.labels[i] ?? pd.ids[i]); } catch (e) { bad.push(`${pd.labels[i] ?? pd.ids[i]} (${(e as Error).message})`); } }
+        say("qm", `${ok.length ? `Closed paper trade${ok.length > 1 ? "s" : ""}: ${ok.join(", ")}.` : ""}${bad.length ? `${ok.length ? " " : ""}Could not close: ${bad.join(", ")}.` : ""}`);
       }
     } catch (e) { say("qm", `That didn't work: ${(e as Error).message}`); }
     setBusy(false);
@@ -283,7 +285,7 @@ export default function Quartermaster(p: Props) {
             <div className="qm-mem">
               <b>What I remember</b>
               {notes === null ? <p>Loading{"\u2026"}</p> : notes.length === 0 ? <p>Nothing yet. Tell me a preference and I will keep it.</p> : (
-                <ul>{notes.map((n) => <li key={n.id}><span>{n.note}</span><button type="button" className="btn" aria-label={`Forget: ${n.note}`} onClick={() => void forget(n.id)}>Forget</button></li>)}</ul>
+                <ul>{notes.map((n) => <li key={n.id}><span>{n.note}</span><ConfirmButton className="btn" label="Forget" question="Forget this note?" yes="Yes, forget" onConfirm={() => void forget(n.id)} /></li>)}</ul>
               )}
             </div>
           )}

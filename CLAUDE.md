@@ -12,13 +12,13 @@ Viko is a rules-based trading app (Elliott Wave per Glenn Neely + Wyckoff) with 
 - **Verify current facts** (APIs, broker docs, library syntax) with web search/fetch and cite URLs; don't guess endpoints.
 
 ## Current approval rule (read `testedEdge()` in `app/src/engine/analyze.ts` for the truth)
-Daily chart, buy only, wave-3 entry, close above EMA200, stop ≥ 1.5× ATR, stocks/funds/indices/commodities only (not crypto, not forex); plus trigger fired, no must-pass rule broken, reward ≥ 1.5R. Nov 2026: 997 trades, 43% wins, +0.26R after costs, +0.33R on the newest 30%. Default risk 0.5% per trade.
+Daily chart, buy only, wave-3 entry, close above EMA200, stop ≥ 1.5× ATR, stocks/funds/indices/commodities only (not crypto, not forex); plus trigger fired, no must-pass rule broken, reward ≥ 1.5R. Nov 29 2026 re-run with gap-aware stop fills: 975 trades, 43% wins, +0.23R after costs, +0.30R on the newest 30% (old stop-price fills showed 997 trades, +0.26R). Default risk 0.5% per trade.
 
 ## Safety (never break these)
 - Never place real-money trades, change broker keys or real-money settings, delete user data, turn on the paper autopilot, or loosen daily limits on your own. Propose instead.
 - Every button that closes, cancels, resets or deletes must ask for confirmation (`components/Confirm.tsx`).
 - The verdict must never contradict itself: the chart page explains that the verdict is about a NEW entry; an open trade follows its own plan (`components/OpenTradeNote.tsx`).
-- Live execution keeps: daily loss limits, max open positions, stop-loss on every order, trailing stops that only move in the trade's favour.
+- Live execution keeps: daily loss limits (default on for real money: stop for the day after losing 3% of the account, `lossPct` in the `limits` setting), max open positions (`MAX_OPEN` = 5 combined across all plans per account mode, in viko-auto), stop-loss on every order, trailing stops that only move in the trade's favour.
 
 ## Working efficiently: lead architect and orchestrator
 The main (most capable) model plans, decides and verifies; cheaper models do the bulk work.

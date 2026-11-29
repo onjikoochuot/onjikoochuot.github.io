@@ -28,6 +28,16 @@ function stat(rows: Row[]): Stat {
   const wins = rows.filter((r) => r.win).length;
   return { n: rows.length, wins, winRate: rows.length ? wins / rows.length : null, avgR: rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : null, pnl: rows.reduce((a, r) => a + (r.pnl ?? 0), 0), fees: rows.reduce((a, r) => a + r.fees, 0) };
 }
+/** Largest peak-to-trough fall of the running total, in time order (money and R). */
+function maxDD(rows: Row[]): { money: number; r: number | null } {
+  const ord = [...rows].sort((a, b) => a.at - b.at);
+  let cm = 0, pm = 0, ddm = 0, cr = 0, pr = 0, ddr = 0, anyR = false;
+  for (const x of ord) {
+    cm += x.pnl ?? 0; pm = Math.max(pm, cm); ddm = Math.max(ddm, pm - cm);
+    if (x.r !== null) { anyR = true; cr += x.r; pr = Math.max(pr, cr); ddr = Math.max(ddr, pr - cr); }
+  }
+  return { money: ddm, r: anyR ? ddr : null };
+}
 const pct = (x: number | null) => (x === null ? "–" : `${Math.round(x * 100)}%`);
 const rr = (x: number | null) => (x === null ? "–" : `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`);
 const usd = (x: number) => `${x >= 0 ? "+" : "−"}$${Math.abs(x).toFixed(2)}`;
@@ -74,6 +84,7 @@ function Breakdown({ title, rows, by, showR, money = true }: { title: string; ro
 
 function Summary({ rows, showR, tested }: { rows: Row[]; showR: boolean; tested?: string }) {
   const s = stat(rows);
+  const dd = tested ? null : maxDD(rows);
   return (
     <div className="stats">
       <div><span className="mono big">{s.n}</span><span>{tested ? "setups taken and finished" : "finished trades"}</span></div>
@@ -81,6 +92,7 @@ function Summary({ rows, showR, tested }: { rows: Row[]; showR: boolean; tested?
       {showR ? <div><span className="mono big">{rr(s.avgR)}</span><span>average result per trade, after costs</span></div> : <div><span className="mono big">{s.n ? usd(s.pnl / s.n) : "–"}</span><span>average per trade</span></div>}
       {tested ? <div><span className="mono big">{tested}</span><span>tested</span></div>
         : <div><span className={`mono big ${s.pnl > 0 ? "bull" : s.pnl < 0 ? "bear" : ""}`}>{s.n ? usd(s.pnl) : "–"}</span><span>total profit / loss{s.fees ? `, after $${s.fees.toFixed(2)} costs` : ""}</span></div>}
+      {dd && s.n > 0 && <div><span className="mono big bear">{dd.r !== null ? `−${dd.r.toFixed(2)}R` : `−$${dd.money.toFixed(2)}`}</span><span>max drawdown (worst fall from a peak){dd.r !== null && dd.money > 0 ? `, −$${dd.money.toFixed(2)}` : ""}</span></div>}
     </div>
   );
 }
@@ -156,11 +168,12 @@ const TF_CARD: [string, string, string, string, string, string][] = [
   ["15m", "99", "28%", "−0.17R", "+0.14R", "No edge: too few winners after costs"],
   ["1h", "454", "32%", "+0.03R", "−0.11R", "No edge"],
   ["4h", "153", "29%", "−0.07R", "−0.59R", "Loses, worst on recent data"],
-  ["1d", "997", "43%", "+0.26R", "+0.33R", "Viko's tested edge"],
+  ["1d", "975", "43%", "+0.23R", "+0.30R", "Viko's tested edge"],
+  ["1d", "386", "42%", "+0.23R", "", "Recent performance: live-like replay, newest 30% of trades"],
   ["1w", "62", "33%", "−0.11R", "−0.31R", "No edge, few trades"],
   ["1M", "–", "–", "–", "–", "Can't be tested: too little monthly history"],
 ];
-const TESTED_AVG = 0.257, TESTED_SD = 1.42; // daily edge, 997 trades
+const TESTED_AVG = 0.234, TESTED_SD = 1.44; // daily edge, 975 trades, gap-aware stop fills (Nov 29 2026 re-run)
 
 /** Rolling check of the last 30 daily stock/fund/commodity buys against the tested numbers ("observation mode" warning). */
 function EdgeHealth({ rows }: { rows: Row[] }) {
@@ -244,7 +257,7 @@ export function TrackRecord({ appKey, onNeedKey }: { appKey: string; onNeedKey: 
         <table className="tbl compact tr-table">
           <thead><tr><th>Timeframe</th><th className="r">Trades</th><th className="r">Won</th><th className="r">Average</th><th className="r">Recent</th><th>Verdict</th></tr></thead>
           <tbody>
-            {TF_CARD.map(([tf, n, w, a, rec, v]) => <tr key={tf}><td className="mono">{tf}</td><td className="r mono">{n}</td><td className="r mono">{w}</td><td className={`r mono ${String(a).startsWith("+") ? "bull" : String(a).startsWith("−") ? "bear" : ""}`}>{a}</td><td className={`r mono ${String(rec).startsWith("+") ? "bull" : String(rec).startsWith("−") ? "bear" : ""}`}>{rec}</td><td className="sub">{v}</td></tr>)}
+            {TF_CARD.map(([tf, n, w, a, rec, v]) => <tr key={`${tf}-${v}`}><td className="mono">{tf}</td><td className="r mono">{n}</td><td className="r mono">{w}</td><td className={`r mono ${String(a).startsWith("+") ? "bull" : String(a).startsWith("−") ? "bear" : ""}`}>{a}</td><td className={`r mono ${String(rec).startsWith("+") ? "bull" : String(rec).startsWith("−") ? "bear" : ""}`}>{rec}</td><td className="sub">{v}</td></tr>)}
           </tbody>
         </table>
         <p className="sub">Stress test of the daily rule (2,000 shuffled runs, 10% of winners removed, costs doubled): profitable in every run. At 0.5% risk per trade the worst 5% of runs fell 14% from a peak; at 1% risk, 27%. That's why Viko suggests risking 0.5% per trade. A machine-learning filter trained on the older data did not beat the rule on the newer data, so Viko doesn't use one yet.</p>

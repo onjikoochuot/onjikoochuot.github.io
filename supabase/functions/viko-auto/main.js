@@ -2,10 +2,12 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 // supabase/functions/viko-auto/trail.ts
+var TRAIL_EXPERIMENTAL = { breakevenOnlyAfterT1: false };
 function trailStop(x) {
   const s = x.dir === "long" ? 1 : -1;
   const e = x.entry * s, s0 = x.initialStop * s, cur = x.stop * s, t1 = x.target1 * s, t2 = x.target2 * s;
   const px = x.price * s, pk = Math.max(x.peak * s, px);
+  if (TRAIL_EXPERIMENTAL.breakevenOnlyAfterT1) return x.t1Hit && e > cur && Number.isFinite(e) ? { stop: e * s, why: "target 1 reached, so the stop is at the entry price (experimental break-even-only rule)", locksProfit: false } : null;
   const r1 = t1 - e;
   if (!(r1 > 0) || ![e, s0, cur, t1, t2, px, pk].every(Number.isFinite)) return null;
   const g = pk - e;
@@ -34,6 +36,88 @@ var nextPeak = (dir, peak, ...prices) => {
   const all = [peak, ...prices].filter((v) => typeof v === "number" && Number.isFinite(v) && v > 0);
   return all.length ? dir === "long" ? Math.max(...all) : Math.min(...all) : NaN;
 };
+
+// supabase/functions/viko-auto/financing.ts
+var FIN_BASIS = {
+  "yahoo:AAPL": { n: 29, holdDays: 56, stopPct: 0.0723 },
+  "yahoo:ADBE": { n: 25, holdDays: 31, stopPct: 0.0594 },
+  "yahoo:AMD": { n: 23, holdDays: 27, stopPct: 0.1237 },
+  "yahoo:AMZN": { n: 36, holdDays: 58, stopPct: 0.0717 },
+  "yahoo:AVGO": { n: 25, holdDays: 59, stopPct: 0.0746 },
+  "yahoo:BAC": { n: 29, holdDays: 39, stopPct: 0.0671 },
+  "yahoo:BZ=F": { n: 20, holdDays: 34, stopPct: 0.0666 },
+  "yahoo:CL=F": { n: 19, holdDays: 35, stopPct: 0.0745 },
+  "yahoo:COST": { n: 30, holdDays: 59, stopPct: 0.0546 },
+  "yahoo:CRM": { n: 30, holdDays: 37, stopPct: 0.0756 },
+  "yahoo:GC=F": { n: 19, holdDays: 41, stopPct: 0.0426 },
+  "yahoo:GOOGL": { n: 30, holdDays: 38, stopPct: 0.0585 },
+  "yahoo:HD": { n: 26, holdDays: 63, stopPct: 0.0588 },
+  "yahoo:HG=F": { n: 23, holdDays: 16, stopPct: 0.0406 },
+  "yahoo:JNJ": { n: 25, holdDays: 43, stopPct: 0.0417 },
+  "yahoo:JPM": { n: 30, holdDays: 64, stopPct: 0.0533 },
+  "yahoo:KC=F": { n: 20, holdDays: 58, stopPct: 0.0949 },
+  "yahoo:KO": { n: 21, holdDays: 61, stopPct: 0.051 },
+  "yahoo:LLY": { n: 24, holdDays: 51, stopPct: 0.0554 },
+  "yahoo:META": { n: 33, holdDays: 45, stopPct: 0.0768 },
+  "yahoo:MSFT": { n: 32, holdDays: 50, stopPct: 0.0531 },
+  "yahoo:NFLX": { n: 29, holdDays: 45, stopPct: 0.0817 },
+  "yahoo:NG=F": { n: 22, holdDays: 42, stopPct: 0.1297 },
+  "yahoo:NVDA": { n: 29, holdDays: 39, stopPct: 0.0877 },
+  "yahoo:ORCL": { n: 28, holdDays: 43, stopPct: 0.0495 },
+  "yahoo:PA=F": { n: 22, holdDays: 43.4, stopPct: 0.0602 },
+  "yahoo:PEP": { n: 29, holdDays: 42, stopPct: 0.0444 },
+  "yahoo:PG": { n: 19, holdDays: 52, stopPct: 0.0402 },
+  "yahoo:PL=F": { n: 22, holdDays: 22, stopPct: 0.0482 },
+  "yahoo:SI=F": { n: 24, holdDays: 35, stopPct: 0.0594 },
+  "yahoo:TSLA": { n: 28, holdDays: 47, stopPct: 0.1302 },
+  "yahoo:UNH": { n: 27, holdDays: 52, stopPct: 0.0592 },
+  "yahoo:V": { n: 33, holdDays: 51, stopPct: 0.0562 },
+  "yahoo:WMT": { n: 28, holdDays: 48, stopPct: 0.0521 },
+  "yahoo:XOM": { n: 17, holdDays: 62, stopPct: 0.0571 },
+  "yahoo:ZC=F": { n: 19, holdDays: 55, stopPct: 0.0551 },
+  "yahoo:ZW=F": { n: 15, holdDays: 38, stopPct: 0.0721 },
+  "yahoo:^DJI": { n: 35, holdDays: 42, stopPct: 0.0298 },
+  "yahoo:^FTSE": { n: 27, holdDays: 40, stopPct: 0.0279 },
+  "yahoo:^GDAXI": { n: 26, holdDays: 63, stopPct: 0.0404 },
+  "yahoo:^GSPC": { n: 35, holdDays: 48, stopPct: 0.0318 },
+  "yahoo:^HSI": { n: 22, holdDays: 34, stopPct: 0.0344 },
+  "yahoo:^N225": { n: 31, holdDays: 29, stopPct: 0.0397 },
+  "yahoo:^NDX": { n: 29, holdDays: 47, stopPct: 0.0431 },
+  "yahoo:^NSEI": { n: 22, holdDays: 82, stopPct: 0.0458 },
+  "yahoo:^RUT": { n: 30, holdDays: 49, stopPct: 0.0378 },
+  "yahoo:^STOXX50E": { n: 32, holdDays: 32, stopPct: 0.0354 }
+};
+var FIN_DEFAULT = { holdDays: 42, stopPct: 0.0547 };
+var TYPE_EDGE_R = { "stock/index": 0.212, commod: 0.353 };
+function annualLongCost(spec, price, depositCurrency = "USD") {
+  const m = String(spec.swapMode ?? "").replace(/^SYMBOL_/, ""), v = Number(spec.swapLong ?? 0);
+  if (m === "SWAP_MODE_DISABLED") return 0;
+  if (!Number.isFinite(v)) return null;
+  if (v === 0) return 0;
+  if (!(price > 0)) return null;
+  let perNight = NaN;
+  if (m === "SWAP_MODE_POINTS" || m === "SWAP_MODE_REOPEN_CURRENT" || m === "SWAP_MODE_REOPEN_BID") perNight = v * Number(spec.point) / price;
+  else if (m === "SWAP_MODE_INTEREST_CURRENT" || m === "SWAP_MODE_INTEREST_OPEN") perNight = v / 100 / 360;
+  else {
+    const cur = m === "SWAP_MODE_CURRENCY_DEPOSIT" ? depositCurrency : m === "SWAP_MODE_CURRENCY_MARGIN" ? spec.marginCurrency : m === "SWAP_MODE_CURRENCY_SYMBOL" ? spec.baseCurrency : void 0;
+    if (cur && cur === spec.profitCurrency && Number(spec.contractSize) > 0) perNight = v / (Number(spec.contractSize) * price);
+  }
+  if (!Number.isFinite(perNight)) return null;
+  return -perNight * 365;
+}
+function netAfterFinancing(symbol, kind, annual) {
+  const b = FIN_BASIS[symbol] ?? FIN_DEFAULT;
+  return (TYPE_EDGE_R[kind] ?? TYPE_EDGE_R["stock/index"]) - annual * b.holdDays / 365 / b.stopPct;
+}
+function financingExclusions(rates, kindOf) {
+  const out = {};
+  for (const [sym, annual] of Object.entries(rates)) {
+    if (annual == null || !(annual > 0)) continue;
+    const net = netAfterFinancing(sym, kindOf(sym), annual), b = FIN_BASIS[sym] ?? FIN_DEFAULT;
+    if (net <= 0) out[sym] = `Your broker charges about ${(annual * 100).toFixed(1)}% a year to hold this overnight. Over a typical ${Math.round(b.holdDays)}-day hold that costs more than the tested edge earns (about ${net.toFixed(2)}R left per trade), so it is excluded.`;
+  }
+  return out;
+}
 
 // supabase/functions/viko-auto/index.ts
 var BROKERS = ["binance", "bybit", "mt5", "deriv"];
@@ -65,6 +149,19 @@ async function alert(db, kind, mode, title, body, pnl = null) {
   });
 }
 var acct = (mode) => mode === "live" ? "Real money" : "Demo";
+async function noStopClose(db, mode, label, sym, broker, close) {
+  if (await close().then(() => true, () => false)) return `${broker} refused the stop-loss, so the trade was closed straight away.`;
+  await alert(db, "open", mode, `${acct(mode)}: URGENT, ${label} has no stop-loss`, `${broker} refused the stop-loss and Viko's emergency close also failed. ${sym} may be OPEN WITHOUT A STOP-LOSS. Check it on ${broker} and close it there now.`);
+  return `${broker} refused the stop-loss AND the emergency close failed: ${sym} may be OPEN WITHOUT A STOP-LOSS. Close it on ${broker} now.`;
+}
+async function savePos(db, mode, label, row) {
+  for (let i = 0; i < 2; i++) {
+    const { data, error } = await db.from("viko_auto_positions").insert(row).select().single();
+    if (!error && data) return data;
+  }
+  await alert(db, "open", mode, `${acct(mode)}: ACTION NEEDED on ${label}`, `The trade was placed with the broker (stop-loss included), but Viko could not save it, so Viko will not trail, time-close or count it in your limits. Check it on your broker.`);
+  throw new UserError(`${label}: placed with the broker, but Viko couldn't save it, so Viko won't manage it. Check it on your broker.`);
+}
 var sgn = (x) => `${x >= 0 ? "+" : "\u2212"}${Math.abs(r2(x))}`;
 var brokerName = (b) => ({ binance: "Binance", deriv: "Deriv", bybit: "Bybit", mt5: "MT5" })[b] ?? "your connected brokers";
 async function sourcePrice(id) {
@@ -806,15 +903,63 @@ async function preview(db, cfg, exclude, want, d) {
     } else if (t.money < 1) t.tooSmall = "Deriv needs at least 1 USD per trade.";
   }
   const L = await getLimits(db), u = await usage(db, cfg.mode, L);
-  const ok = withinLimits(trades.filter((t) => !t.tooSmall), u, L, skipped);
+  let ok = withinLimits(trades.filter((t) => !t.tooSmall), u, L, skipped);
+  const { data: vikOpen } = await db.from("viko_auto_positions").select("broker,broker_symbol").eq("status", "open").eq("mode", cfg.mode);
+  const vikBn = new Set((vikOpen ?? []).filter((x) => x.broker === "binance").map((x) => String(x.broker_symbol)));
+  const manualBn = bnCreds(cfg.mode) ? (await bn(cfg.mode, "GET", "/fapi/v3/positionRisk").catch(() => [])).filter((x) => Number(x.positionAmt) !== 0 && !vikBn.has(String(x.symbol))).length : 0;
+  const openNow = (vikOpen ?? []).length + manualBn;
+  const room = Math.max(0, MAX_OPEN - openNow);
+  if (ok.length > room) {
+    for (const t of ok.slice(room)) skipped.push(`${t.label}: ${openNow} position${openNow === 1 ? " is" : "s are"} already open (${cfg.mode}${manualBn ? `, ${manualBn} of them manual on Binance` : ""}); the limit is ${MAX_OPEN} at once across everything.`);
+    ok = ok.slice(0, room);
+  }
   skipped.push(...trades.filter((t) => t.tooSmall).map((t) => t.tooSmall));
   const pickH = cfg.picks ? pickHours(cfg.picks) : 0;
-  return { limits: u.applies ? { money: L.money, trades: L.trades, loss: L.loss, used: u.money, count: u.trades, pnl: u.pnl, lossHit: u.lossHit } : null, trades: ok, skipped, horizon: cfg.picks ? "until the targets or stop are hit" : HORIZONS[cfg.horizon].name, closeBy: cfg.picks ? Date.now() + pickH * 36e5 : null, total: totalOf(cfg), diag, venues: { binance: v.bn ? v.bn.size : null, deriv: v.dv ? v.dv.open.size : null } };
+  const { data: finRow } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle();
+  const finRates = finRow?.v?.rates ?? {};
+  for (const t of ok) {
+    const a = finRates[t.symbol]?.annual, days = (t.hours?.[1] ?? 0) / 24;
+    t.financing = t.broker === "mt5" && typeof a === "number" ? r2(t.money * t.leverage * a * days / 365) : null;
+    t.financingNote = t.broker !== "mt5" ? null : typeof a === "number" ? `about ${(a * 100).toFixed(1)}% a year on your MT5 broker` : "unknown: read your broker's rates on the Brokers page";
+  }
+  const portfolio = await portfolioView(db, cfg.mode, ok);
+  return { limits: u.applies ? { money: L.money, trades: L.trades, loss: u.lossLimit, lossPct: L.lossPct, used: u.money, count: u.trades, pnl: u.pnl, lossHit: u.lossHit } : null, maxOpen: MAX_OPEN, openNow: openNow ?? 0, portfolio, trades: ok, skipped, horizon: cfg.picks ? "until the targets or stop are hit" : HORIZONS[cfg.horizon].name, closeBy: cfg.picks ? Date.now() + pickH * 36e5 : null, total: totalOf(cfg), diag, venues: { binance: v.bn ? v.bn.size : null, deriv: v.dv ? v.dv.open.size : null } };
 }
-var NO_LIMITS = { on: false, money: null, trades: null, loss: null, closeOnLoss: false, applies: "live", tz: "Africa/Nairobi" };
+var GROUPS = [
+  ["US stock indices", /^yahoo:(\^GSPC|\^NDX|\^DJI|\^RUT|ES=F|NQ=F|YM=F|RTY=F|SPY|QQQ|DIA|IWM|VOO|VTI)$/],
+  ["US big tech", /^yahoo:(AAPL|MSFT|NVDA|AMZN|META|GOOGL|GOOG|AVGO|AMD|NFLX|CRM|ORCL|ADBE|TSLA)$/],
+  ["precious metals", /^yahoo:(GC=F|SI=F|PL=F|PA=F|GLD|SLV)$|XAU|XAG/],
+  ["oil", /^yahoo:(CL=F|BZ=F|USO)$/],
+  ["crypto", /^crypto:/]
+];
+var groupOf = (sym) => GROUPS.find(([, re]) => re.test(sym))?.[0] ?? null;
+async function portfolioView(db, mode, adding) {
+  const { data: open } = await db.from("viko_auto_positions").select("symbol,label,stake,leverage,entry,stop").eq("status", "open").eq("mode", mode);
+  const rows = open ?? [];
+  const lossOf = (r) => Number(r.entry) > 0 ? Number(r.stake) * Number(r.leverage || 1) * Math.abs(Number(r.entry) - Number(r.stop)) / Number(r.entry) : 0;
+  const openRisk = r2(rows.reduce((a, r) => a + lossOf(r), 0)), newRisk = r2(adding.reduce((a, t) => a + Number(t.loss ?? 0), 0));
+  const account = await accountValue(mode);
+  const all = [...rows.map((r) => ({ symbol: String(r.symbol), label: String(r.label), open: true })), ...adding.map((t) => ({ symbol: String(t.symbol), label: String(t.label), open: false }))];
+  const warnings = [];
+  const bySym = /* @__PURE__ */ new Map();
+  for (const x of all) bySym.set(x.symbol, [...bySym.get(x.symbol) ?? [], x]);
+  for (const xs of bySym.values()) if (xs.length > 1 && xs.some((x) => !x.open)) warnings.push(`${xs[0].label} appears ${xs.length} times (open and new): that doubles the risk on one market.`);
+  const byGroup = /* @__PURE__ */ new Map();
+  for (const x of all) {
+    const g = groupOf(x.symbol);
+    if (g) byGroup.set(g, [...byGroup.get(g) ?? [], x]);
+  }
+  for (const [g, xs] of byGroup) {
+    const names = [...new Set(xs.map((x) => x.label))];
+    if (names.length > 1 && xs.some((x) => !x.open)) warnings.push(`${names.join(", ")} are all ${g} and usually move together, so a bad day can hit them at once, like one bigger trade.`);
+  }
+  return { openRisk, newRisk, account, pct: account ? r2((openRisk + newRisk) / account * 100) : null, warnings };
+}
+var DEFAULT_LIMITS = { on: true, money: null, trades: null, loss: null, lossPct: 3, closeOnLoss: false, applies: "live", tz: "Africa/Nairobi" };
+var MAX_OPEN = 5;
 async function getLimits(db) {
   const { data } = await db.from("viko_settings").select("v").eq("k", "limits").maybeSingle();
-  return { ...NO_LIMITS, ...data?.v ?? {} };
+  return { ...DEFAULT_LIMITS, ...data?.v ?? {} };
 }
 function readLimits(b) {
   const pos = (x) => x === null || x === "" || x === void 0 ? null : Number(x) > 0 ? Number(x) : null;
@@ -824,8 +969,35 @@ function readLimits(b) {
   } catch {
     tz = "Africa/Nairobi";
   }
-  return { on: !!b.on, money: pos(b.money), trades: pos(b.trades) ? Math.round(Number(b.trades)) : null, loss: pos(b.loss), closeOnLoss: !!b.closeOnLoss, applies: b.applies === "all" ? "all" : "live", tz };
+  return { on: !!b.on, money: pos(b.money), trades: pos(b.trades) ? Math.round(Number(b.trades)) : null, loss: pos(b.loss), lossPct: b.lossPct === void 0 ? DEFAULT_LIMITS.lossPct : pos(b.lossPct), closeOnLoss: !!b.closeOnLoss, applies: b.applies === "all" ? "all" : "live", tz };
 }
+var acctCache = /* @__PURE__ */ new Map();
+async function accountValue(mode) {
+  const hit = acctCache.get(mode);
+  if (hit && Date.now() - hit.at < 6e4) return hit.v;
+  const parts = await Promise.all([
+    bnCreds(mode) ? bn(mode, "GET", "/fapi/v3/account").then((a) => Number(a.totalWalletBalance), () => null) : null,
+    byCreds(mode) ? by(mode, "GET", "/v5/account/wallet-balance", { accountType: "UNIFIED" }).then((w) => Number(w.list?.[0]?.totalWalletBalance), () => null) : null,
+    mtCreds(mode) ? mt(mode, "GET", "/account-information").then((a) => Number(a.balance), () => null) : null
+  ]);
+  const ok = parts.filter((x) => x != null && Number.isFinite(x) && x > 0);
+  const v = ok.length ? ok.reduce((a, b) => a + b, 0) : null;
+  acctCache.set(mode, { at: Date.now(), v });
+  return v;
+}
+async function lock(db, k, waitMs = 0, ttlMs = 3e5) {
+  const giveUp = Date.now() + waitMs;
+  for (; ; ) {
+    await db.from("viko_locks").delete().eq("k", k).lt("until", (/* @__PURE__ */ new Date()).toISOString());
+    const { error } = await db.from("viko_locks").insert({ k, until: new Date(Date.now() + ttlMs).toISOString() });
+    if (!error) return true;
+    if (Date.now() >= giveUp) return false;
+    await new Promise((r) => setTimeout(r, 2e3));
+  }
+}
+var unlock = (db, k) => db.from("viko_locks").delete().eq("k", k).then(() => {
+}, () => {
+});
 function dayStart(tz, now = Date.now()) {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(now);
   const g = (t) => Number(parts.find((x) => x.type === t).value);
@@ -834,6 +1006,15 @@ function dayStart(tz, now = Date.now()) {
   return Date.UTC(g("year"), g("month") - 1, g("day")) - offset;
 }
 async function usage(db, mode, L) {
+  L = L ?? await getLimits(db);
+  const u = await usageRaw(db, mode, L);
+  if (!u.applies) return { ...u, lossLimit: null, account: null };
+  const account = L.lossPct != null ? await accountValue(mode) : null;
+  const caps = [L.loss, account != null && L.lossPct != null ? r2(account * L.lossPct / 100) : null].filter((x) => x != null && x > 0);
+  const lossLimit = caps.length ? Math.min(...caps) : null;
+  return { ...u, lossLimit, account, lossHit: lossLimit != null && u.pnl <= -lossLimit };
+}
+async function usageRaw(db, mode, L) {
   L = L ?? await getLimits(db);
   const since = dayStart(L.tz);
   const { data: today } = await db.from("viko_auto_positions").select("stake,status,pnl,last_pnl,opened_at,closed_at").eq("mode", mode).or(`opened_at.gte."${new Date(since).toISOString()}",closed_at.gte."${new Date(since).toISOString()}",status.eq.open`);
@@ -856,7 +1037,7 @@ async function usage(db, mode, L) {
 function withinLimits(trades, u, L, skipped) {
   if (!u.applies) return trades;
   if (u.lossHit) {
-    skipped.push(`Daily loss limit reached (${sgn(u.pnl)} today, limit \u2212${L.loss}). No new trades until tomorrow.`);
+    skipped.push(`Daily loss limit reached (${sgn(u.pnl)} today, limit \u2212${u.lossLimit}${L.lossPct != null && u.account != null && u.lossLimit === r2(u.account * L.lossPct / 100) ? `, ${L.lossPct}% of the account` : ""}). No new trades until tomorrow.`);
     return [];
   }
   const out = [];
@@ -892,16 +1073,14 @@ async function place(db, cfg, plan_id, t, d) {
     try {
       await bnProtect(cfg.mode, sym2, long, t.stop, null, rules.tick);
     } catch (e) {
-      await bnClose(cfg.mode, sym2).catch(() => {
-      });
-      throw new UserError(`${t.label}: Binance refused the stop-loss, so the trade was closed straight away. ${e.message}`);
+      throw new UserError(`${t.label}: ${await noStopClose(db, cfg.mode, t.label, sym2, "Binance", () => bnClose(cfg.mode, sym2))} ${e.message}`);
     }
     const half = floorTo(Number(qty) / 2, rules.step), exit = long ? "SELL" : "BUY";
     if (Number(half) >= rules.minQty) await bn(cfg.mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym2, side: exit, type: "TAKE_PROFIT_MARKET", triggerPrice: roundTo(t.target1, rules.tick), quantity: half, reduceOnly: true, workingType: "MARK_PRICE" }).catch(() => {
     });
     await bn(cfg.mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym2, side: exit, type: "TAKE_PROFIT_MARKET", triggerPrice: roundTo(t.target2, rules.tick), closePosition: true, workingType: "MARK_PRICE" }).catch(() => {
     });
-    const { data: data2 } = await db.from("viko_auto_positions").insert({ ...base, broker_symbol: sym2, entry: entry2, qty: Number(qty), refs: { scale: 1, tick: rules.tick, step: rules.step, opened_ms: Date.now() }, last_price: entry2, last_pnl: 0 }).select().single();
+    const data2 = await savePos(db, cfg.mode, t.label, { ...base, broker_symbol: sym2, entry: entry2, qty: Number(qty), refs: { scale: 1, tick: rules.tick, step: rules.step, opened_ms: Date.now() }, last_price: entry2, last_pnl: 0 });
     await event(db, plan_id, data2.id, `${long ? "Bought" : "Sold"} ${t.label} (${sym2}) on Binance at ${fmt(entry2)} with ${t.money} USDT at ${t.leverage}x. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} and ${fmt(t.target2)}.${t.below ? " Below your bar: filling an empty slot." : ""}`);
     await alert(db, "open", cfg.mode, `${acct(cfg.mode)}: ${long ? "bought" : "sold"} ${t.label}`, `Binance, ${t.money} USDT at ${t.leverage}x, entry ${fmt(entry2)}. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} / ${fmt(t.target2)}. Expected profit ${sgn(t.profit1 ?? 0)} to ${sgn(t.profit2 ?? 0)} USDT; at the stop ${sgn(-(t.loss ?? 0))}.`);
     return;
@@ -922,9 +1101,7 @@ async function place(db, cfg, plan_id, t, d) {
       try {
         await byStop(cfg.mode, sym2, t.stop, rules.tick);
       } catch (e) {
-        await byClose(cfg.mode, sym2).catch(() => {
-        });
-        throw new UserError(`${t.label}: Bybit refused the stop-loss, so the trade was closed straight away. ${e.message}`);
+        throw new UserError(`${t.label}: ${await noStopClose(db, cfg.mode, t.label, sym2, "Bybit", () => byClose(cfg.mode, sym2))} ${e.message}`);
       }
     }
     const half = floorTo(size2 / 2, rules.step), rest = floorTo(size2 - Number(half), rules.step);
@@ -934,7 +1111,7 @@ async function place(db, cfg, plan_id, t, d) {
       await tp(t.target1, half);
       await tp(t.target2, rest);
     } else await tp(t.target2, String(size2));
-    const { data: data2 } = await db.from("viko_auto_positions").insert({ ...base, broker_symbol: sym2, entry: entry2, qty: size2, refs: { scale: 1, tick: rules.tick, step: rules.step, opened_ms: Date.now() }, last_price: entry2, last_pnl: 0 }).select().single();
+    const data2 = await savePos(db, cfg.mode, t.label, { ...base, broker_symbol: sym2, entry: entry2, qty: size2, refs: { scale: 1, tick: rules.tick, step: rules.step, opened_ms: Date.now() }, last_price: entry2, last_pnl: 0 });
     await event(db, plan_id, data2.id, `${long ? "Bought" : "Sold"} ${t.label} (${sym2}) on Bybit at ${fmt(entry2)} with ${t.money} USDT at ${t.leverage}x. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} and ${fmt(t.target2)}.`);
     await alert(db, "open", cfg.mode, `${acct(cfg.mode)}: ${long ? "bought" : "sold"} ${t.label}`, `Bybit, ${t.money} USDT at ${t.leverage}x, entry ${fmt(entry2)}. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} / ${fmt(t.target2)}. Expected profit ${sgn(t.profit1 ?? 0)} to ${sgn(t.profit2 ?? 0)} USDT; at the stop ${sgn(-(t.loss ?? 0))}.`);
     return;
@@ -956,7 +1133,7 @@ async function place(db, cfg, plan_id, t, d) {
     }
     const open = (await mt(cfg.mode, "GET", "/positions").catch(() => [])).find((x) => String(x.id) === refs2[0].id);
     const entry2 = Number(open?.openPrice ?? t.entry);
-    const { data: data2 } = await db.from("viko_auto_positions").insert({ ...base, broker_symbol: sym2, entry: entry2, qty: vol, refs: { positions: refs2, digits, opened_ms: Date.now() }, last_price: entry2, last_pnl: 0 }).select().single();
+    const data2 = await savePos(db, cfg.mode, t.label, { ...base, broker_symbol: sym2, entry: entry2, qty: vol, refs: { positions: refs2, digits, opened_ms: Date.now() }, last_price: entry2, last_pnl: 0 });
     await event(db, plan_id, data2.id, `${long ? "Bought" : "Sold"} ${t.label} (${sym2}) on MT5: ${vol} lots at ${fmt(entry2)}. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} and ${fmt(t.target2)}.`);
     await alert(db, "open", cfg.mode, `${acct(cfg.mode)}: ${long ? "bought" : "sold"} ${t.label}`, `MT5, ${vol} lots (about ${t.money} USD of margin at ${t.leverage}x), entry ${fmt(entry2)}. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} / ${fmt(t.target2)}. Expected profit ${sgn(t.profit1 ?? 0)} to ${sgn(t.profit2 ?? 0)} USD; at the stop ${sgn(-(t.loss ?? 0))}.`);
     return;
@@ -979,7 +1156,7 @@ async function place(db, cfg, plan_id, t, d) {
   }
   const first = await d.poc(refs[0].id).catch(() => null);
   const entry = Number(first?.entry_spot ?? first?.entry_tick ?? t.entry);
-  const { data } = await db.from("viko_auto_positions").insert({ ...base, broker_symbol: sym, entry, refs: { contracts: refs, account: d.account.account_id }, last_price: entry, last_pnl: 0 }).select().single();
+  const data = await savePos(db, cfg.mode, t.label, { ...base, broker_symbol: sym, entry, refs: { contracts: refs, account: d.account.account_id }, last_price: entry, last_pnl: 0 });
   await event(db, plan_id, data.id, `${long ? "Bought (Up)" : "Sold (Down)"} ${t.label} (${sym}) on Deriv with ${t.money} USD at x${t.leverage}. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} and ${fmt(t.target2)}.${t.below ? " Below your bar: filling an empty slot." : ""}`);
   await alert(db, "open", cfg.mode, `${acct(cfg.mode)}: ${long ? "bought" : "sold"} ${t.label}`, `Deriv, ${t.money} USD at x${t.leverage}, entry ${fmt(entry)}. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} / ${fmt(t.target2)}. Expected profit ${sgn(t.profit1 ?? 0)} to ${sgn(t.profit2 ?? 0)} USD; at the stop ${sgn(-(t.loss ?? 0))}.`);
 }
@@ -1006,22 +1183,28 @@ async function fill(db, plan, d) {
   const usable = usableBrokers(cfg);
   if (!usable.length) return 0;
   const eff = { ...cfg, allowed: usable };
-  const { data: mine } = await db.from("viko_auto_positions").select("symbol").eq("plan_id", plan.id);
-  const { data: openAll } = await db.from("viko_auto_positions").select("symbol").eq("status", "open").eq("mode", plan.mode);
-  const slots = plan.count - (mine ?? []).length;
-  if (slots <= 0) return 0;
-  const exclude = new Set([...mine ?? [], ...openAll ?? []].map((x) => String(x.symbol)));
-  const pv = await preview(db, eff, exclude, slots, d);
-  let placed = 0;
-  for (const t of pv.trades) {
-    try {
-      await place(db, eff, plan.id, t, d);
-      placed++;
-    } catch (e) {
-      await event(db, plan.id, null, e.message);
+  const key = `place:${plan.mode}`;
+  if (!await lock(db, key)) return 0;
+  try {
+    const { data: mine } = await db.from("viko_auto_positions").select("symbol").eq("plan_id", plan.id);
+    const { data: openAll } = await db.from("viko_auto_positions").select("symbol").eq("status", "open").eq("mode", plan.mode);
+    const slots = plan.count - (mine ?? []).length;
+    if (slots <= 0) return 0;
+    const exclude = new Set([...mine ?? [], ...openAll ?? []].map((x) => String(x.symbol)));
+    const pv = await preview(db, eff, exclude, slots, d);
+    let placed = 0;
+    for (const t of pv.trades) {
+      try {
+        await place(db, eff, plan.id, t, d);
+        placed++;
+      } catch (e) {
+        await event(db, plan.id, null, e.message);
+      }
     }
+    return placed;
+  } finally {
+    await unlock(db, key);
   }
-  return placed;
 }
 function trailFor(p, price, t1Hit) {
   const peak = nextPeak(p.dir, p.peak ?? p.entry, price);
@@ -1291,6 +1474,11 @@ async function manageAll(db, opts) {
         }
       }
       if (ending) {
+        const { count: stillOpen } = await db.from("viko_auto_positions").select("id", { count: "exact", head: true }).eq("plan_id", plan.id).eq("status", "open");
+        if (stillOpen) {
+          errors.push(`${stillOpen} trade${stillOpen > 1 ? "s" : ""} in this plan couldn't be closed yet. Viko keeps managing ${stillOpen > 1 ? "them" : "it"} and will try again on the next check.`);
+          continue;
+        }
         await db.from("viko_auto_plans").update({ status: opts.endPlan === plan.id ? "stopped" : "done", closed_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", plan.id);
         await event(db, plan.id, null, opts.endPlan === plan.id ? "You collected this plan. All its trades are closed." : plan.horizon === "pick" ? "Viko's time estimate for these trades has passed. Anything still open is now closed." : `The ${HORIZONS[plan.horizon]?.name ?? ""} window has ended. All trades are closed.`);
         continue;
@@ -1387,7 +1575,7 @@ Deno.serve(async (req) => {
         await db.from("viko_settings").upsert({ k: "limits", v: L2, updated_at: (/* @__PURE__ */ new Date()).toISOString() });
       }
       const L = await getLimits(db);
-      return json({ limits: L, today: { demo: await usage(db, "demo", L), live: await usage(db, "live", L) } });
+      return json({ limits: L, maxOpen: MAX_OPEN, today: { demo: await usage(db, "demo", L), live: await usage(db, "live", L) } });
     }
     if (rt === "history") {
       const { data } = await db.from("viko_auto_positions").select("id,plan_id,broker,mode,symbol,label,tf,dir,stake,leverage,entry,pnl,close_reason,opened_at,closed_at,score,below_bar").eq("status", "closed").order("closed_at", { ascending: false }).limit(2e3);
@@ -1452,6 +1640,11 @@ Deno.serve(async (req) => {
         if (rt !== "preview") throw e;
         return await Deriv.publicSession().catch(() => null);
       }) : rt === "preview" ? await Deriv.publicSession().catch(() => null) : null;
+      const lockKey = `place:${cfg.mode}`;
+      if (rt !== "preview" && !await lock(db, lockKey, rt === "start-pending" ? 4e4 : 0)) {
+        d?.close();
+        throw new UserError("Viko is already placing trades on this account (a second tap, or the 5-minute check). Nothing new was placed; look at your trades in a minute and try again if needed.");
+      }
       try {
         const { data: openAll } = await db.from("viko_auto_positions").select("symbol").eq("status", "open").eq("mode", cfg.mode);
         const exclude = new Set((openAll ?? []).map((x) => String(x.symbol)));
@@ -1488,7 +1681,61 @@ Deno.serve(async (req) => {
         return json({ ok: true, plan_id: plan.id, placed, skipped: pv.skipped });
       } finally {
         d?.close();
+        if (rt !== "preview") await unlock(db, lockKey);
       }
+    }
+    if (rt === "financing") {
+      const { data: row } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle();
+      const stored = row?.v ?? { rates: {}, excluded: {}, at: null, mode: null };
+      if (!b.refresh) return json(stored);
+      const mode = mtCreds("live") ? "live" : "demo";
+      if (!mtCreds(mode)) throw new UserError("Connect an MT5 broker first (Brokers page): financing rates are read from your own broker account.");
+      const list = await mtSymbols(mode);
+      const acc = await mt(mode, "GET", "/account-information").catch(() => ({}));
+      const { data: picks } = await db.from("viko_picks").select("symbol").gt("scanned_at", new Date(Date.now() - 7 * 864e5).toISOString());
+      const universe = [...new Set((picks ?? []).map((p) => String(p.symbol)))].filter((s) => s.startsWith("yahoo:") && !s.endsWith("=X")).sort();
+      const rates = stored.mode === mode ? { ...stored.rates } : {};
+      const todo = universe.filter((s) => !rates[s] || Date.now() - Date.parse(rates[s].at ?? 0) > 864e5).slice(0, 25);
+      for (const s of todo) {
+        const m = mtSymbolFor(s, list);
+        if (!m) {
+          rates[s] = { annual: null, note: "not offered by your MT5 broker", at: (/* @__PURE__ */ new Date()).toISOString() };
+          continue;
+        }
+        try {
+          const [spec, price] = await Promise.all([mtSpec(mode, m.sym), mtPrice(mode, m.sym)]);
+          const annual = annualLongCost(spec, price, acc.currency ?? "USD");
+          rates[s] = { annual, brokerSymbol: m.sym, swapMode: spec.swapMode ?? null, swapLong: spec.swapLong ?? null, note: annual == null ? "swap units couldn't be converted; treated as unknown" : null, at: (/* @__PURE__ */ new Date()).toISOString() };
+        } catch (e) {
+          rates[s] = { annual: null, brokerSymbol: m.sym, note: `couldn't read: ${e.message}`.slice(0, 160), at: (/* @__PURE__ */ new Date()).toISOString() };
+        }
+      }
+      const annuals = Object.fromEntries(Object.entries(rates).map(([k, v2]) => [k, v2.annual]));
+      const excluded = financingExclusions(annuals, (s) => s.endsWith("=F") ? "commod" : "stock/index");
+      const v = { mode, at: (/* @__PURE__ */ new Date()).toISOString(), rates, excluded, remaining: universe.filter((s) => !rates[s]).length };
+      await db.from("viko_settings").upsert({ k: "financing", v, updated_at: (/* @__PURE__ */ new Date()).toISOString() });
+      return json(v);
+    }
+    if (rt === "close-check") {
+      const q = db.from("viko_auto_positions").select("id,broker,mode,broker_symbol,label").eq("status", "open");
+      const { data: ps } = await (b.plan_id ? q.eq("plan_id", String(b.plan_id)) : q.eq("id", String(b.position_id ?? "")));
+      const shared = [];
+      const seen = /* @__PURE__ */ new Set();
+      for (const p of ps ?? []) {
+        if (p.broker !== "binance" && p.broker !== "bybit") continue;
+        const k = `${p.broker}|${p.mode}|${p.broker_symbol}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const { data: mine } = await db.from("viko_auto_positions").select("qty").eq("status", "open").eq("broker", p.broker).eq("mode", p.mode).eq("broker_symbol", p.broker_symbol);
+        const vikoQty = (mine ?? []).reduce((a, r) => a + Math.abs(Number(r.qty ?? 0)), 0);
+        try {
+          const held = p.broker === "binance" ? Math.abs(Number((await bn(p.mode, "GET", "/fapi/v3/positionRisk", { symbol: p.broker_symbol })).find((x) => Number(x.positionAmt) !== 0)?.positionAmt ?? 0)) : Math.abs(Number((await byPos(p.mode, p.broker_symbol))?.size ?? 0));
+          if (held > vikoQty * 1.001 + 1e-12) shared.push({ label: p.label, market: p.broker_symbol, broker: brokerName(p.broker) });
+        } catch {
+          shared.push({ label: p.label, market: p.broker_symbol, broker: brokerName(p.broker), unknown: true });
+        }
+      }
+      return json({ shared });
     }
     if (rt === "close") {
       if (b.plan_id) return json({ ok: true, errors: await manageAll(db, { fillPlans: false, onlyPlan: String(b.plan_id), endPlan: String(b.plan_id) }) });

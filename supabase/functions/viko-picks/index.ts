@@ -5,7 +5,10 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { candles, sha256, type Tf } from "./market.ts";
 // @ts-ignore engine bundle, pinned to a commit (built by scripts/build-functions.sh)
-import { analyze } from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@5be3e11aeeda7d74c09e7ed2c1ad23672955eea3/supabase/functions/viko-paper/engine.js";
+import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@454b31b31c87bea18dde7106d145cb7aac3e41bb/supabase/functions/viko-paper/engine.js";
+const { analyze } = ENGINE;
+/** Load your broker's financing exclusions (viko-auto /financing) so the scanner never approves a market financing has pushed out of the edge. */
+async function loadFinancing(db: any) { const { data } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle(); (ENGINE as any).setFinancingExcluded?.((data?.v as any)?.excluded ?? {}); (ENGINE as any).setFinancing?.(Object.fromEntries(Object.entries((data?.v as any)?.rates ?? {}).map(([k, v]: [string, any]) => [k, v?.annual ?? null]))); }
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -43,6 +46,7 @@ function currenciesFor(symbol: string): string[] {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  await loadFinancing(db).catch(() => {});
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
 
   if (route === "list") {

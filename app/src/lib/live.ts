@@ -16,6 +16,8 @@ export function useLiveCandles(symbol: string, tf: Tf, base: Candle[], onCandleC
   const [tickAt, setTickAt] = useState<number>(0);
   const closeRef = useRef(onCandleClose);
   closeRef.current = onCandleClose;
+  const latest = useRef<Candle[]>(base);
+  latest.current = candles;
   useEffect(() => setCandles(base), [base]);
 
   useEffect(() => {
@@ -24,13 +26,20 @@ export function useLiveCandles(symbol: string, tf: Tf, base: Candle[], onCandleC
     if (symbol.startsWith("crypto:")) {
       let ws: WebSocket | null = null;
       let retry: number | undefined;
+      let opened = false;
       const connect = () => {
         try { ws = new WebSocket(`${WS}/ws/${symbol.slice(7).toLowerCase()}@kline_${tf}`); } catch { setStatus("offline"); return; }
-        ws.onopen = () => setStatus("live");
+        ws.onopen = () => {
+          setStatus("live");
+          // On a re-connect, reload the series so bars missed while offline aren't lost.
+          if (opened) getCandles(symbol, tf, true).then((fresh) => { if (!stop && fresh.length) setCandles(fresh); }).catch(() => {});
+          opened = true;
+        };
         ws.onclose = () => { setStatus("offline"); if (!stop) retry = window.setTimeout(connect, 4000); };
         ws.onerror = () => ws?.close();
         ws.onmessage = (ev) => {
-          const k = JSON.parse(ev.data).k;
+          let k;
+          try { k = JSON.parse(ev.data).k; } catch { return; }
           if (!k) return;
           const bar: Candle = { t: Math.floor(k.t / 1000), o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v };
           setCandles((prev) => {
@@ -52,11 +61,11 @@ export function useLiveCandles(symbol: string, tf: Tf, base: Candle[], onCandleC
       try {
         const fresh = await getCandles(symbol, tf, true);
         if (stop) return;
-        setCandles((prev) => {
-          const closed = prev.length && fresh.length && fresh[fresh.length - 1].t !== prev[prev.length - 1].t;
-          if (closed) setTimeout(() => closeRef.current(), 0);
-          return fresh;
-        });
+        const prev = latest.current;
+        const closed = prev.length && fresh.length && fresh[fresh.length - 1].t !== prev[prev.length - 1].t;
+        latest.current = fresh;
+        setCandles(fresh);
+        if (closed) setTimeout(() => closeRef.current(), 0);
         setTickAt(Date.now());
       } catch { /* keep last data */ }
     }, 30_000);
@@ -82,7 +91,8 @@ export function useQuotes(ids: string[]) {
       try {
         ws = new WebSocket(`${WS}/stream?streams=${crypto.map((s) => `${s}@miniTicker`).join("/")}`);
         ws.onmessage = (ev) => {
-          const d = JSON.parse(ev.data).data;
+          let d;
+          try { d = JSON.parse(ev.data).data; } catch { return; }
           if (!d?.s) return;
           const c = +d.c, o = +d.o;
           setQuotes((p) => ({ ...p, [`crypto:${d.s}`]: { price: c, change: o ? (c / o - 1) * 100 : 0 } }));

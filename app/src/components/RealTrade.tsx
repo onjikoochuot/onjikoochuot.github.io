@@ -39,7 +39,8 @@ export default function RealTrade({ picks, appKey, onClose, onNeedKey, onWatch }
   const key = JSON.stringify(cfg);
 
   useEffect(() => {
-    if (!appKey || !(s.amount > 0)) return;
+    if (!appKey) return;
+    if (!(s.amount > 0)) { setPv(null); setLoading(false); return; }
     let stop = false;
     setLoading(true); setErr("");
     const t = setTimeout(() => auto.preview(appKey, cfg).then((p) => { if (!stop) setPv(p); }).catch((e) => { if (!stop) setErr((e as Error).message); }).finally(() => { if (!stop) setLoading(false); }), 500);
@@ -116,6 +117,13 @@ export default function RealTrade({ picks, appKey, onClose, onNeedKey, onWatch }
                   <div><span className="sub">If it runs to target 2</span><b className="pos-c mono">{signed(tot.p2, c)}</b></div>
                   <div><span className="sub">If the stop-loss is hit</span><b className="neg mono">{signed(-tot.loss, c)}</b></div>
                 </div>
+                {pv.portfolio && (
+                  <div>
+                    <p className="sub">If every stop-loss is hit: about −{(pv.portfolio.openRisk + pv.portfolio.newRisk).toFixed(2)} in total{pv.portfolio.pct != null ? ` (${pv.portfolio.pct}% of your account)` : ""}{pv.portfolio.openRisk > 0 ? `; includes −${pv.portfolio.openRisk.toFixed(2)} on trades already open` : ""}.</p>
+                    {pv.portfolio.warnings.length > 0 && <ul>{pv.portfolio.warnings.map((w, i) => <li key={i} className="warn">{w}</li>)}</ul>}
+                  </div>
+                )}
+                {pv.maxOpen != null && <p className="sub">Open trades: {pv.openNow ?? 0} of {pv.maxOpen} allowed at once.</p>}
                 <p className="rt-when">Come back around <b>{when(now + tot.h0 * 3600000)}</b>; {many ? "they should be" : "it should be"} done by about <b>{when(now + tot.h1 * 3600000)}</b>.{pv.closeBy ? ` Viko closes anything still open on ${when(pv.closeBy)}.` : ""}</p>
                 {pv.skipped.length > 0 && <p className="sub">Left out: {pv.skipped.join(" ")}</p>}
                 <p className="sub">Viko trails the stop-loss every 5 minutes so it only moves in your favour: risk halved halfway to target 1, no-loss at 80% of the way, then profit locked in as the price rises. Profit figures are targets, not promises.</p>
@@ -125,7 +133,7 @@ export default function RealTrade({ picks, appKey, onClose, onNeedKey, onWatch }
             {live && <label className="check bn-agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I understand this trades my real money and that I can lose it.</label>}
             <div className="rt-actions">
               <button className="btn" onClick={onClose}>Cancel</button>
-              <button className={`btn primary ${live ? "sell-btn" : ""}`} disabled={busy || (waiting ? !(s.amount > 0) || !!waitBad || !!notConnected : loading || !trades.length) || (live && !agree)} onClick={go}>
+              <button className={`btn primary ${live ? "sell-btn" : ""}`} disabled={busy || !(s.amount > 0) || (waiting ? !!waitBad || !!notConnected : loading || !trades.length) || (live && !agree)} onClick={go}>
                 {busy ? (waiting ? "Saving…" : "Placing…") : waiting ? `Wait for the entry, then ${live ? "trade" : "place on demo"}` : `${live ? "Trade" : "Place on demo"} ${tot.money ? tot.money.toFixed(2) : ""} ${c}`}
               </button>
             </div>
@@ -155,6 +163,7 @@ function Row({ t, now }: { t: AutoPreviewTrade; now: number }) {
         <div><dt>If stopped</dt><dd className="neg">{signed(-t.loss)}</dd></div>
       </dl>
       <p className="sub">Target 1 likely in {span(t.hours[0])} to {span(t.hours[1])} (around {when(now + t.hours[0] * 3600000)}).</p>
+      {t.financingNote && <p className="sub">Overnight financing: {t.financing == null ? t.financingNote : `about ${signed(-t.financing)} over the expected hold (${t.financingNote})`}</p>}
     </li>
   );
 }

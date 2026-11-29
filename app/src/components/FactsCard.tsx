@@ -11,7 +11,7 @@ function labLine(tf: Tf, symbol: string, setup: Setup | null): string {
     "15m": "Lab, 15m: average −0.17R after costs → no proven edge",
     "1h": "Lab, 1h: average +0.03R after costs, not statistically significant → no proven edge",
     "4h": "Lab, 4h: average −0.07R after costs → no proven edge",
-    "1d": "Lab, 1d: an edge exists only for wave-3 longs above the 200-day average (+0.26R after costs); this setup is not one of those",
+    "1d": "Lab, 1d: an edge exists only for wave-3 longs above the 200-day average (+0.23R after costs); this setup is not one of those",
     "1w": "Lab, 1w: average −0.11R after costs → no proven edge",
   };
   void setup;
@@ -57,7 +57,7 @@ export function FactsCard({ analysis, setup, symbol, tf, candles }: { analysis: 
     rows.push(["This setup", `Stop ${Number.isFinite(stopAtr) ? stopAtr.toFixed(1) : "–"}× ATR away; reward:risk ${setup.rr1.toFixed(2)} to T1, ${setup.rr2.toFixed(2)} to T2; invalidation ${fmt(setup.invalidation)}`]);
   }
   const evidence = setup?.edge.ok
-    ? `Tested: ${EDGE.trades} past trades like this, ${Math.round(EDGE.winRate * 100)}% won, average +${EDGE.avgR.toFixed(2)}R after costs (${EDGE.run})`
+    ? `Tested: ${EDGE.trades} past trades like this, ${Math.round(EDGE.winRate * 100)}% won, average +${EDGE.avgR.toFixed(2)}R after costs (${EDGE.run}). ${EDGE.recent.label}: ${EDGE.recent.trades} trades, +${EDGE.recent.avgR.toFixed(2)}R`
     : labLine(tf, symbol, setup);
   rows.push(["Evidence", evidence]);
 

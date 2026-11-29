@@ -16,6 +16,8 @@ const CORS = {
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const MAX_LEVERAGE = 10;
+/** The combined open-position cap. Keep equal to MAX_OPEN in viko-auto: manual tickets count toward the same limit as every plan. */
+const MAX_OPEN = 5;
 type Mode = "demo" | "live";
 const BASE: Record<Mode, string> = { demo: "https://demo-fapi.binance.com", live: "https://fapi.binance.com" };
 
@@ -110,6 +112,15 @@ async function order(mode: Mode, b: any, db: ReturnType<typeof createClient>) {
   const base = String(b.symbol ?? "").replace(/^crypto:/, "").toUpperCase();
   if (!/^[A-Z0-9]{2,20}USDT$/.test(base)) throw new BinanceError(0, "Only crypto pairs priced in USDT can be traded on Binance futures.");
   const r = await rules(mode, base);
+  // Combined cap: Viko's own open positions (every plan, every broker, this mode) plus Binance positions Viko didn't open (manual tickets).
+  // Adding to a market Binance already holds doesn't open a new position (Binance nets it into the same one).
+  {
+    const { data: vik } = await db.from("viko_auto_positions").select("broker,broker_symbol").eq("status", "open").eq("mode", mode);
+    const vikBn = new Set((vik ?? []).filter((x: any) => x.broker === "binance").map((x: any) => String(x.broker_symbol)));
+    const held = ((await call(mode, "GET", "/fapi/v3/positionRisk")) as any[]).filter((x) => Number(x.positionAmt) !== 0).map((x) => String(x.symbol));
+    const manual = held.filter((s) => !vikBn.has(s)).length;
+    if (!held.includes(r.sym) && (vik ?? []).length + manual >= MAX_OPEN) throw new BinanceError(0, `You already have ${(vik ?? []).length + manual} open positions (${mode}): ${(vik ?? []).length} from Viko's plans and ${manual} opened here. The limit is ${MAX_OPEN} at once across everything.`);
+  }
   const [stop, t1, t2] = [b.stop, b.target1, b.target2 ?? b.target1].map((x: unknown) => Number(x) * r.scale);
   const mark = Number((await call(mode, "GET", "/fapi/v1/premiumIndex", { symbol: r.sym }, false)).markPrice);
   const long = dir === "long";
@@ -132,8 +143,12 @@ async function order(mode: Mode, b: any, db: ReturnType<typeof createClient>) {
   try {
     await call(mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: r.sym, side: exit, type: "STOP_MARKET", triggerPrice: roundTo(stop, r.tick), closePosition: true, workingType: "MARK_PRICE", priceProtect: true });
   } catch (e) {
-    await call(mode, "POST", "/fapi/v1/order", { symbol: r.sym, side: exit, type: "MARKET", quantity: qty, reduceOnly: true }).catch(() => {});
-    await log(db, mode, { symbol: r.sym, dir, qty, entry, lev, margin, stop, t1, t2, status: "aborted", note: (e as Error).message, label: b.label, setup: b.setup, score: b.score });
+    const closed = await call(mode, "POST", "/fapi/v1/order", { symbol: r.sym, side: exit, type: "MARKET", quantity: qty, reduceOnly: true }).then(() => true, () => false);
+    await log(db, mode, { symbol: r.sym, dir, qty, entry, lev, margin, stop, t1, t2, status: "aborted", note: `${closed ? "" : "NO STOP-LOSS, emergency close failed. "}${(e as Error).message}`, label: b.label, setup: b.setup, score: b.score });
+    if (!closed) {
+      await db.from("viko_alerts").insert({ kind: "open", mode, title: `${mode === "live" ? "Real money" : "Demo"}: URGENT, ${r.sym} has no stop-loss`, body: `Binance refused the stop-loss and Viko's emergency close also failed. ${r.sym} is OPEN WITHOUT A STOP-LOSS. Close it on Binance now.`, pnl: null }).then(() => {}, () => {});
+      throw new BinanceError(0, `Binance refused the stop-loss AND the emergency close failed: ${r.sym} is OPEN WITHOUT A STOP-LOSS. Close it on Binance now. ${(e as Error).message}`);
+    }
     throw new BinanceError(0, `Binance would not accept the stop-loss, so Viko closed the position again right away. ${(e as Error).message}`);
   }
   const half = floorTo(Number(qty) / 2, r.step);

@@ -46,7 +46,7 @@ describe("engine", () => {
     const a = analyze(c, "1d");
     for (const s of a.setups) for (const x of [s.entry, s.stop, s.target1, s.target2]) expect(x).toBeGreaterThan(0);
   });
-  it("backtest runs walk-forward fast", () => {
+  it("backtest runs walk-forward fast", { timeout: 30000 }, () => { // timing is logged, not asserted; 5s default was flaky on a busy machine
     const long = series(Array.from({ length: 40 }, (_, k) => [0, 100 + 30 * Math.sin(k / 2) + k * 2, 12 + (k % 5) * 4] as [number, number, number]), 11);
     const t0 = performance.now();
     const r = backtest(long, "1d", { level: "WATCH+" });
@@ -62,5 +62,13 @@ describe("engine", () => {
       const used = ind.filter((k) => k.pass !== null);
       if (used.length >= 4 && used.filter((k) => !k.pass).length > used.length / 2) expect(s.verdict).not.toBe("APPROVED");
     }
+  });
+});
+
+describe("rsi on a flat series", () => {
+  it("is neutral (50), not 0", async () => {
+    const { rsi } = await import("../src/engine/indicators");
+    const r = rsi(new Array(30).fill(100));
+    expect(r[29]).toBe(50);
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ConfirmButton from "./Confirm";
 import { fmt } from "../engine/analyze";
 import { binance, BN_REGIONS, save, store, type BnHistory, type BnMode, type BnOrderResult, type BnStatus } from "../lib/api";
@@ -98,16 +98,19 @@ export function BinanceView({ appKey, onNeedKey, embedded }: { appKey: string; o
   const [confirmLive, setConfirmLive] = useState(false);
   const update = (p: Partial<BnPrefs>) => { const n = { ...prefs, ...p }; setPrefs(n); save("bnPrefs", n); };
 
+  const reqId = useRef(0);
   const load = async () => {
     if (!appKey) return;
+    const my = ++reqId.current;
     setBusy(true); setErr("");
     try {
       const [s, h] = await Promise.all([binance.status(appKey, prefs.region, prefs.mode), binance.history(appKey, prefs.region).catch(() => ({ rows: [] }))]);
+      if (my !== reqId.current) return;
       setSt(s); setHist(h.rows.filter((r) => r.mode === prefs.mode));
-    } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
+    } catch (e) { if (my === reqId.current) setErr((e as Error).message); }
+    if (my === reqId.current) setBusy(false);
   };
-  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [appKey, prefs.mode, prefs.region]);
+  useEffect(() => { setSt(null); setHist([]); load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [appKey, prefs.mode, prefs.region]);
 
   const closePos = async (symbol: string) => {
     setClosing(symbol);

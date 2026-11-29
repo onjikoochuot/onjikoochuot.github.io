@@ -130,11 +130,12 @@ async function ok(r, what) {
 async function deliver(db, s, m, only) {
   const res = {};
   const want = (ch) => only ? only === ch : s[ch].on;
+  const scrub = (m2) => m2.replace(/bot\d+:[\w-]+/g, "bot***").replace(/(apikey|key|token)=[^&\s"']+/gi, "$1=***");
   const run = async (ch, f) => {
     try {
       res[ch] = await f();
     } catch (e) {
-      res[ch] = `error: ${e.message}`;
+      res[ch] = `error: ${scrub(e.message)}`;
     }
   };
   const jobs = [];

@@ -79,7 +79,9 @@ async function ok(r: Response, what: string) { if (!r.ok) throw new Error(`${wha
 async function deliver(db: DB, s: Settings, m: Msg, only?: string) {
   const res: Record<string, string> = {};
   const want = (ch: keyof Settings) => (only ? only === ch : (s[ch] as any).on);
-  const run = async (ch: string, f: () => Promise<string>) => { try { res[ch] = await f(); } catch (e) { res[ch] = `error: ${(e as Error).message}`; } };
+  // Network errors can quote the request URL, which holds the Telegram bot token or the CallMeBot apikey: never store or return it.
+  const scrub = (m: string) => m.replace(/bot\d+:[\w-]+/g, "bot***").replace(/(apikey|key|token)=[^&\s"']+/gi, "$1=***");
+  const run = async (ch: string, f: () => Promise<string>) => { try { res[ch] = await f(); } catch (e) { res[ch] = `error: ${scrub((e as Error).message)}`; } };
   const jobs: Promise<void>[] = [];
   if (want("push")) jobs.push(run("push", async () => {
     if (!s.push.subs.length) throw new Error("no phone or browser has switched on notifications yet");

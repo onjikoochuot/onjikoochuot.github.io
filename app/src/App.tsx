@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Analysis, Candle, Tf } from "./engine/types";
-import { analyze, fmt } from "./engine/analyze";
+import { analyze, fmt, setFinancingExcluded } from "./engine/analyze";
+import { setFinancing } from "./engine/costs";
 import { makeTip, TF_HOURS } from "./engine/layman";
-import { CATALOG, DEFAULT_WATCHLIST, getCandles, getNews, HTF, journal, MARKETS, paper, save, searchSymbols, store, type Instrument, type NewsBrief } from "./lib/api";
+import { auto, CATALOG, DEFAULT_WATCHLIST, getCandles, getNews, HTF, journal, MARKETS, paper, save, searchSymbols, store, type Instrument, type NewsBrief } from "./lib/api";
 import { useLiveCandles, useQuotes } from "./lib/live";
 import Chart, { type Indicators } from "./components/Chart";
 import NewsPanel from "./components/NewsPanel";
@@ -31,6 +32,7 @@ import HighPerformers, { LiveScan } from "./components/HighPerformers";
 import type { AutoPick } from "./lib/api";
 import Brokers from "./components/Brokers";
 import Guide from "./components/Guide";
+import ConfirmButton from "./components/Confirm";
 
 const TFS: Tf[] = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 const TF_LABEL: Record<Tf, string> = { "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "2h": "2 hours", "4h": "4 hours", "1d": "Daily", "1w": "Weekly", "1M": "Monthly" };
@@ -163,6 +165,15 @@ export default function App() {
   const rerun = useCallback(() => { if (liveRef.current.length) { setAnalysis(analyze(liveRef.current, tf, htfC, inst.id)); lastRun.current = Date.now(); } }, [tf, htfC, inst.id]);
   const { candles, status, tickAt } = useLiveCandles(inst.id, tf, base, rerun);
   liveRef.current = candles;
+  // Overnight financing read from the user's MT5 broker: feed it to the engine, then re-run the rulebook.
+  const [finVer, setFinVer] = useState(0);
+  useEffect(() => {
+    if (!jkey) return;
+    let dead = false;
+    auto.financing(jkey).then((r) => { if (dead) return; setFinancing(Object.fromEntries(Object.entries(r.rates).map(([k, v]) => [k, v.annual]))); setFinancingExcluded(r.excluded ?? {}); setFinVer((v) => v + 1); }).catch(() => {});
+    return () => { dead = true; };
+  }, [jkey]);
+  useEffect(() => { if (finVer) rerun(); }, [finVer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (candles.length && candles !== base && Date.now() - lastRun.current > 10_000) rerun(); }, [candles, base, rerun]);
 
   const setup = useMemo(() => (analysis ? analysis.setups.find((s) => s.id === pick) ?? analysis.best : null), [analysis, pick]);
@@ -366,16 +377,16 @@ export default function App() {
             <h2 id="set-h">Settings</h2>
             <label>App key<input type="password" value={jkey} onChange={(e) => setJkey(e.target.value.trim())} autoComplete="off" /><small>Unlocks paper trading and your journal. Stored only in this browser.</small></label>
             <PhoneSetup appKey={jkey} />
-            <label>Account size for position sizing<input type="number" min={0} value={account} onChange={(e) => setAccount(Number(e.target.value))} /></label>
-            <label>Risk per trade, %<input type="number" min={0.1} max={5} step={0.1} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value))} /><small>Villahermosa recommends no more than 1% (ch. 27).</small></label>
+            <label>Account size for position sizing<input type="number" min={0} defaultValue={account} onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v) && v > 0) setAccount(v); }} /></label>
+            <label>Risk per trade, %<input type="number" min={0.1} max={5} step={0.1} defaultValue={riskPct} onChange={(e) => { const v = Number(e.target.value); if (e.target.value !== "" && Number.isFinite(v) && v > 0) setRiskPct(v); }} /><small>Villahermosa recommends no more than 1% (ch. 27).</small></label>
             <h3>Install on this device</h3>
             {installed ? <p className="ctx-note">Viko is installed. Open it from your home screen.</p>
               : installEvt ? <button className="btn primary" onClick={() => installEvt.prompt().catch(() => {})}>Install Viko</button>
               : isIOS ? <ol className="install-steps"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>
               : <ol className="install-steps"><li>Open this page in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>}
             <h3>Watchlist ({list.length})</h3>
-            <ul className="wl-edit">{list.map((i) => <li key={i.id}><span>{i.label}</span><button className="link" onClick={() => setList(list.filter((x) => x.id !== i.id))}>Remove</button></li>)}</ul>
-            <div className="row"><button className="link" onClick={() => setList(DEFAULT_WATCHLIST)}>Reset watchlist</button><button className="btn primary" onClick={() => setSettingsOpen(false)} autoFocus>Done</button></div>
+            <ul className="wl-edit">{list.map((i) => <li key={i.id}><span>{i.label}</span><ConfirmButton className="link" label="Remove" question={`Remove ${i.label} from the watchlist?`} yes="Yes, remove" onConfirm={() => setList(list.filter((x) => x.id !== i.id))} /></li>)}</ul>
+            <div className="row"><ConfirmButton className="link" label="Reset watchlist" question="Reset the watchlist to the default markets?" yes="Yes, reset" onConfirm={() => setList(DEFAULT_WATCHLIST)} /><button className="btn primary" onClick={() => setSettingsOpen(false)} autoFocus>Done</button></div>
           </div>
         </div>
       )}

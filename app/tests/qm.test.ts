@@ -55,3 +55,12 @@ describe("quartermaster parser", () => {
     expect(parseCommand("banana smoothie").intent).toBe("unknown");
   });
 });
+
+describe("amount parsing edge cases", () => {
+  it("decimal comma, thousands, percent", () => {
+    expect(parseCommand("paper buy TM $2,5k").amount).toBe(2500);
+    expect(parseCommand("paper buy TM $2,500").amount).toBe(2500);
+    expect(parseCommand("I have $1,200,000 what do you say").amount).toBe(1200000);
+    expect(parseCommand("invest 0.5% in AAPL").amount).toBeUndefined();
+  });
+});

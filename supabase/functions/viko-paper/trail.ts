@@ -22,10 +22,17 @@ export type TrailOut = { stop: number; why: string; locksProfit: boolean };
  *  - 60% of the way to target 2 → stop at least at target 1
  * The stop always stays at least a quarter of R1 behind the current price, and moves only by meaningful steps.
  */
+/**
+ * EXPERIMENTAL (lab sprint 5, Nov 29 2026): no trailing at all; only move the stop to the entry once target 1 is hit.
+ * Passed the lab bar by a small margin (+0.194/+0.240R vs +0.171/+0.225R, improvement t 0.34/0.13). OFF by default; the owner decides.
+ */
+export const TRAIL_EXPERIMENTAL = { breakevenOnlyAfterT1: false };
+
 export function trailStop(x: TrailIn): TrailOut | null {
   const s = x.dir === "long" ? 1 : -1;
   const e = x.entry * s, s0 = x.initialStop * s, cur = x.stop * s, t1 = x.target1 * s, t2 = x.target2 * s;
   const px = x.price * s, pk = Math.max(x.peak * s, px);
+  if (TRAIL_EXPERIMENTAL.breakevenOnlyAfterT1) return x.t1Hit && e > cur && Number.isFinite(e) ? { stop: e * s, why: "target 1 reached, so the stop is at the entry price (experimental break-even-only rule)", locksProfit: false } : null;
   const r1 = t1 - e;
   if (!(r1 > 0) || ![e, s0, cur, t1, t2, px, pk].every(Number.isFinite)) return null;
   const g = pk - e;

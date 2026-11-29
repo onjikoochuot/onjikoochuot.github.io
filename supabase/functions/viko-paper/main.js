@@ -2,10 +2,12 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 // supabase/functions/viko-paper/trail.ts
+var TRAIL_EXPERIMENTAL = { breakevenOnlyAfterT1: false };
 function trailStop(x) {
   const s = x.dir === "long" ? 1 : -1;
   const e = x.entry * s, s0 = x.initialStop * s, cur = x.stop * s, t1 = x.target1 * s, t2 = x.target2 * s;
   const px = x.price * s, pk = Math.max(x.peak * s, px);
+  if (TRAIL_EXPERIMENTAL.breakevenOnlyAfterT1) return x.t1Hit && e > cur && Number.isFinite(e) ? { stop: e * s, why: "target 1 reached, so the stop is at the entry price (experimental break-even-only rule)", locksProfit: false } : null;
   const r1 = t1 - e;
   if (!(r1 > 0) || ![e, s0, cur, t1, t2, px, pk].every(Number.isFinite)) return null;
   const g = pk - e;
@@ -50,6 +52,17 @@ function costsFor(symbol) {
 }
 function marketFill(price, side, c) {
   return side === "buy" ? price * (1 + c.slip) : price * (1 - c.slip);
+}
+var FINANCING = {};
+function setFinancing(rates) {
+  FINANCING = Object.fromEntries(Object.entries(rates).filter(([, v]) => typeof v === "number" && Number.isFinite(v)));
+}
+function financingFor(symbol) {
+  return symbol in FINANCING ? FINANCING[symbol] : null;
+}
+function financingPct(symbol, days) {
+  const r = financingFor(symbol);
+  return r == null ? 0 : r * Math.max(0, days) / 365;
 }
 
 // supabase/functions/viko-paper/market.ts
@@ -160,7 +173,8 @@ async function sha256(s) {
 }
 
 // supabase/functions/viko-paper/index.ts
-import { analyze, makeTip } from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@5be3e11aeeda7d74c09e7ed2c1ad23672955eea3/supabase/functions/viko-paper/engine.js";
+import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@454b31b31c87bea18dde7106d145cb7aac3e41bb/supabase/functions/viko-paper/engine.js";
+var { analyze, makeTip } = ENGINE;
 var CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-viko-key",
@@ -261,24 +275,37 @@ async function openTrade(db, accIn, b, livePrice) {
   };
   const { data, error } = await db.from("viko_paper_trades").insert(row).select().single();
   if (error) throw error;
-  await db.from("viko_paper_account").update({ balance: Number(acc.balance) - entryFee }).eq("id", "main");
+  await addBalance(db, -entryFee);
   await log(db, data.id, "open", `${row.source === "auto" ? "Autopilot opened" : "Opened"} ${row.dir} ${row.label} at ${fmt(entry)} (quote ${fmt(livePrice)}, fee ${entryFee.toFixed(2)}), stop ${fmt(stop)}, target ${fmt(t1)}.`);
   await alert(db, "open", `Paper ${long ? "buy" : "sell"}: ${row.label}`, `Opened at ${fmt(entry)} (${row.tf}). Stop ${fmt(stop)}, target ${fmt(t1)}.`);
   return data;
+}
+async function addBalance(db, delta) {
+  for (let i = 0; i < 8; i++) {
+    const { data: acc } = await db.from("viko_paper_account").select("balance").eq("id", "main").single();
+    const old = acc.balance;
+    const { data: ok } = await db.from("viko_paper_account").update({ balance: Number(old) + delta }).eq("id", "main").eq("balance", old).select("id");
+    if (ok?.length) return;
+  }
+  throw new Error("the paper balance kept changing; try again");
 }
 async function closePart(db, t, level, part, reason) {
   const long = t.dir === "long";
   const cost = costsFor(String(t.symbol));
   const price = reason === "target1" || reason === "target2" ? level : marketFill(level, long ? "sell" : "buy", cost);
-  const fee = part * price * cost.fee;
+  const fin = t.dir === "long" && t.opened_at ? part * Number(t.entry) * financingPct(String(t.symbol), (Date.now() - Date.parse(t.opened_at)) / 864e5) : 0;
+  const fee = part * price * cost.fee + fin;
   const pnl = (long ? price - t.entry : t.entry - price) * part - fee;
   const qtyOpen = Math.max(0, t.qty_open - part);
   const done = qtyOpen <= t.qty * 1e-9;
   const patch = { qty_open: done ? 0 : qtyOpen, realized: Number(t.realized) + pnl, last_price: price, fees: Number(t.fees ?? 0) + fee };
   if (done) Object.assign(patch, { status: "closed", exit_price: price, closed_at: (/* @__PURE__ */ new Date()).toISOString(), close_reason: reason });
-  await db.from("viko_paper_trades").update(patch).eq("id", t.id);
-  const { data: acc } = await db.from("viko_paper_account").select("balance").eq("id", "main").single();
-  await db.from("viko_paper_account").update({ balance: Number(acc.balance) + pnl }).eq("id", "main");
+  const { data: claimed } = await db.from("viko_paper_trades").update(patch).eq("id", t.id).eq("status", t.status === "closing" ? "closing" : "open").eq("qty_open", t.qty_open).select("id");
+  if (!claimed?.length) {
+    t.status = "busy";
+    return;
+  }
+  await addBalance(db, pnl);
   Object.assign(t, patch);
   if (reason === "target1") await alert(db, "t1", `Paper ${t.label}: target 1 hit`, `Half closed at ${fmt(price)} (${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}). Stop moved to entry.`, pnl);
   if (done) await alert(db, "close", `Paper ${t.label} closed: ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)}`, `Closed at ${fmt(price)} (${reason === "manual" ? "by you" : reason === "time" ? "time limit" : reason}). Total result ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)} paper dollars.`, Number(patch.realized));
@@ -304,6 +331,7 @@ async function manage(db, open) {
         }
         if (!t.t1_hit && (long ? k.h >= t.target1 : k.l <= t.target1)) {
           await closePart(db, t, t.target1, t.qty / 2, "target1");
+          if (t.status !== "open") break;
           t.t1_hit = true;
           t.stop = long ? Math.max(t.stop, t.entry) : Math.min(t.stop, t.entry);
           await db.from("viko_paper_trades").update({ t1_hit: true, stop: t.stop }).eq("id", t.id);
@@ -539,7 +567,14 @@ async function checkPending(db, key) {
         out.push(`${r.label}: asking`);
         continue;
       }
-      const res = await fire(db, r, price, lv, key);
+      const { data: claimed } = await db.from("viko_pending").update({ status: "approving" }).eq("id", r.id).eq("status", "waiting").select("id");
+      if (!claimed?.length) continue;
+      let res;
+      try {
+        res = await fire(db, r, price, lv, key);
+      } catch (e) {
+        res = { ok: false, note: `opening it failed (${e.message}). Check your broker or paper account before trying again.` };
+      }
       await done(r, res.ok ? "opened" : "failed", res.ok ? res.note : `The entry came at ${fmt(price)}, but ${res.note}`);
     } catch (e) {
       await db.from("viko_pending").update({ note: `Last check failed: ${e.message}`.slice(0, 300), checked_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", r.id);
@@ -602,6 +637,12 @@ async function editPending(db, b) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+  await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle().then(({ data }) => {
+    const v = data?.v ?? {};
+    setFinancing(Object.fromEntries(Object.entries(v.rates ?? {}).map(([k, x]) => [k, x?.annual ?? null])));
+    ENGINE.setFinancingExcluded?.(v.excluded ?? {});
+  }, () => {
+  });
   if (!await authed(req, db)) return json({ error: "Your app key is missing or wrong. Add it in Settings." }, 401);
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
   try {
@@ -680,6 +721,7 @@ Deno.serve(async (req) => {
       const { data: claimed } = await db.from("viko_paper_trades").update({ status: "closing" }).eq("id", t.id).eq("status", "open").select("id");
       if (!claimed?.length) return json({ error: "That trade is already being closed." }, 409);
       const q = await quotes([t.symbol]).catch(() => ({}));
+      t.status = "closing";
       await closePart(db, t, q[t.symbol]?.price ?? t.last_price, t.qty_open, "manual");
       return json({ ok: true });
     }
