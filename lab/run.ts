@@ -8,6 +8,7 @@ import { trailStop } from "../app/src/engine/trail";
 import { costsFor, marketFill } from "../app/src/engine/costs";
 import type { Candle, Tf } from "../app/src/engine/types";
 import { writeFileSync, appendFileSync } from "node:fs";
+import { manage } from "./lib"; // gap-aware stop fills (Nov 29 2026)
 
 const GROUPS: Record<string, string[]> = {
   majors: ["crypto:BTCUSDT", "crypto:ETHUSDT", "crypto:SOLUSDT", "crypto:BNBUSDT", "crypto:XRPUSDT"],
@@ -93,7 +94,7 @@ function manageAtr(c: Candle[], i: number, s: { dir: "long" | "short"; stop: num
   const close = (px: number, part: number, market: boolean) => { const fill = market ? marketFill(px, long ? "sell" : "buy", cost) : px; pnl += part * ((long ? fill - entry : entry - fill) - fill * cost.fee); left -= part; };
   for (let k = i + 1; k < c.length && k <= i + maxHold; k++) {
     const b = c[k]; exitI = k;
-    if (long ? b.l <= stop : b.h >= stop) { close(stop, left, true); break; }
+    if (long ? b.l <= stop : b.h >= stop) { close(long ? Math.min(stop, b.o) : Math.max(stop, b.o), left, true); break; }
     if (!half && (long ? b.h >= s.target1 : b.l <= s.target1)) { close(s.target1, 0.5, false); half = true; }
     if (half && (long ? b.h >= s.target2 : b.l <= s.target2)) { close(s.target2, left, false); break; }
     best = long ? Math.max(best, b.c) : Math.min(best, b.c);
@@ -106,30 +107,6 @@ function manageAtr(c: Candle[], i: number, s: { dir: "long" | "short"; stop: num
 
 const kindOf = (s: string) => { const l = costsFor(s).label; return l.startsWith("major") ? "major" : l.startsWith("smaller") ? "alt" : l.startsWith("currency") ? "fx" : l.startsWith("commodity") ? "commod" : "stock/index"; };
 
-/** Viko's real management, candle by candle: half at target 1, trailing stop on the rest, target 2, time limit. Returns R after costs. */
-function manage(c: Candle[], i: number, s: { dir: "long" | "short"; stop: number; target1: number; target2: number }, sym: string, maxHold: number) {
-  const long = s.dir === "long", cost = costsFor(sym);
-  const entry = marketFill(c[i].c, long ? "buy" : "sell", cost);
-  const risk = Math.abs(entry - s.stop);
-  if (!(risk > 0)) return null;
-  let stop = s.stop, peak = entry, half = false, pnl = -entry * cost.fee, left = 1, exitI = i, how = "time";
-  const gain = (px: number) => (long ? px - entry : entry - px);
-  const close = (px: number, part: number, market: boolean) => { const fill = market ? marketFill(px, long ? "sell" : "buy", cost) : px; pnl += part * (gain(fill) - fill * cost.fee); left -= part; };
-  let t1First: boolean | null = null;
-  for (let k = i + 1; k < c.length && k <= i + maxHold; k++) {
-    const b = c[k];
-    const stopHit = long ? b.l <= stop : b.h >= stop;
-    if (stopHit) { close(stop, left, true); exitI = k; how = stop === s.stop ? "stop" : (long ? stop > entry : stop < entry) ? "trail-profit" : "trail"; if (t1First === null) t1First = false; break; }
-    if (!half && (long ? b.h >= s.target1 : b.l <= s.target1)) { close(s.target1, 0.5, false); half = true; if (t1First === null) t1First = true; }
-    if (half && (long ? b.h >= s.target2 : b.l <= s.target2)) { close(s.target2, left, false); exitI = k; how = "t2"; break; }
-    peak = long ? Math.max(peak, b.h) : Math.min(peak, b.l);
-    const tr = trailStop({ dir: s.dir, entry, initialStop: s.stop, stop, target1: s.target1, target2: s.target2, peak, price: b.c, t1Hit: half });
-    if (tr) stop = tr.stop;
-    exitI = k;
-  }
-  if (left > 1e-9) { close(c[exitI].c, left, true); }
-  return { rNet: pnl / risk, t1First, how, bars: exitI - i };
-}
 
 // ---------- Wave-counter research (Nov 26 2026) ----------
 const MINUTE = [{ key: "minute", name: "Minute degree", mult: 1.5 }]; // sub-waves: the 1.5×ATR swing size the user's guide suggests

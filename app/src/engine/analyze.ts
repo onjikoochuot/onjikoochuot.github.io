@@ -374,8 +374,10 @@ const HTF_FACTOR: Record<Tf, number> = { "5m": 12, "15m": 4, "30m": 8, "1h": 4, 
 // of setup made money consistently: on the most recent 30% of data it was never tuned on, and on 48 markets added later.
 export const EDGE = {
   rule: "daily chart, buy only, wave-3 entry, price above its 200-day average, stop at least 1.5× the average daily range away, in stocks, stock funds, indices or commodities (not crypto or forex)",
-  trades: 997, winRate: 0.4348, avgR: 0.257, recentAvgR: 0.33, marketsPositive: "37 of 47",
-  run: "Nov 2026",
+  // Nov 29 2026 re-run of today's rule (incl. the 7× ATR cap) with gap-aware stop fills (a stop gapped through fills at the open).
+  // The old figures (997 trades, 43.5%, +0.257R, recent +0.33R) filled every stop at the stop price, which was optimistic.
+  trades: 975, winRate: 0.432, avgR: 0.234, recentAvgR: 0.304, marketsPositive: "37 of 47",
+  run: "Nov 29 2026",
 };
 /** Why a setup is or isn't inside the tested edge. Needs the market's symbol to rule out forex. */
 export function testedEdge(s: Pick<Setup, "dir" | "name" | "stop">, tf: Tf, close: number, ema200: number, atr: number, symbol?: string): { ok: boolean; why: string } {

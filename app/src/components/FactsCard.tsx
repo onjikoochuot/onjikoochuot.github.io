@@ -11,7 +11,7 @@ function labLine(tf: Tf, symbol: string, setup: Setup | null): string {
     "15m": "Lab, 15m: average −0.17R after costs → no proven edge",
     "1h": "Lab, 1h: average +0.03R after costs, not statistically significant → no proven edge",
     "4h": "Lab, 4h: average −0.07R after costs → no proven edge",
-    "1d": "Lab, 1d: an edge exists only for wave-3 longs above the 200-day average (+0.26R after costs); this setup is not one of those",
+    "1d": "Lab, 1d: an edge exists only for wave-3 longs above the 200-day average (+0.23R after costs); this setup is not one of those",
     "1w": "Lab, 1w: average −0.11R after costs → no proven edge",
   };
   void setup;

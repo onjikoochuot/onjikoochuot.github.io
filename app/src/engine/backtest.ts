@@ -8,6 +8,7 @@ export type BacktestResult = { trades: Trade[]; wins: number; losses: number; wi
  * Walk-forward replay: at every bar the engine only sees candles up to that bar.
  * An approved setup enters at that bar's close; the trade is a win if target 1
  * is reached before the stop, a loss if the stop is hit first (same bar = loss).
+ * A stop gapped through fills at that bar's open (worse than -1R).
  */
 export function backtest(c: Candle[], tf: Tf, opts: { start?: number; level?: "APPROVED" | "WATCH+"; maxHold?: number; onProgress?: (f: number) => void; symbol?: string } = {}): BacktestResult {
   const start = Math.max(220, opts.start ?? 220);
@@ -27,7 +28,8 @@ export function backtest(c: Candle[], tf: Tf, opts: { start?: number; level?: "A
     for (let k = i + 1; k < c.length && k <= i + maxHold; k++) {
       const hitStop = long ? c[k].l <= s.stop : c[k].h >= s.stop;
       const hitT1 = long ? c[k].h >= s.target1 : c[k].l <= s.target1;
-      if (hitStop) { result = "loss"; exitI = k; r = -1; break; }
+      // A gap through the stop fills at the open, not at the stop: the worse of the two prices.
+      if (hitStop) { const fill = long ? Math.min(s.stop, c[k].o) : Math.max(s.stop, c[k].o); result = "loss"; exitI = k; r = (long ? fill - entry : entry - fill) / Math.abs(entry - s.stop); break; }
       if (hitT1) { result = "win"; exitI = k; r = Math.abs(s.target1 - entry) / Math.abs(entry - s.stop); break; }
     }
     if (result === "open") { const last = c[exitI].c; r = ((long ? last - entry : entry - last) / Math.abs(entry - s.stop)); }

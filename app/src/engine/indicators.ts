@@ -46,11 +46,13 @@ export function atr(c: Candle[], n = 14): number[] {
 export function rsi(close: number[], n = 14): number[] {
   const out = new Array<number>(close.length).fill(NaN);
   let g = 0, l = 0;
+  // No gains and no losses (a flat, halted series) is neutral momentum: 50, not 0.
+  const val = () => (g === 0 && l === 0 ? 50 : 100 - 100 / (1 + g / (l || 1e-12)));
   for (let i = 1; i < close.length; i++) {
     const d = close[i] - close[i - 1];
     const up = Math.max(d, 0), dn = Math.max(-d, 0);
-    if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; out[i] = 100 - 100 / (1 + g / (l || 1e-12)); } }
-    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; out[i] = 100 - 100 / (1 + g / (l || 1e-12)); }
+    if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; out[i] = val(); } }
+    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; out[i] = val(); }
   }
   return out;
 }

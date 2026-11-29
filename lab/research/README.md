@@ -71,3 +71,29 @@ Daily, long, close > SMA200, RSI(2) < 10, enter next open, exit close > SMA5 or 
 4,885 trades / 47 markets: win 65.5%, avg +0.016R (t 2.0), PF 1.08. Train t 1.47, test t 1.52 (both < 2); commodities negative on test.
 Monte Carlo (drop 10% winners, double costs): 5th pct total −200R. Not adopted. Intraday (15m/1h/4h) and forex also remain without an edge.
 - 2026-11-29 safety cap (not a lab adoption): tested edge now also requires stop ≤ 7× ATR. Only 20 past edge trades had wider stops (avg +0.33R, t 1.5, too few to trust) and a single loss there is very large in dollars. Crude oil paper trade with a 40% stop prompted it.
+
+## 2026-11-29 — Gap-aware stop fills (measurement fix, not a rule change): ADOPTED in the lab and the app's backtest
+Method: `lab/gapstudy.ts` replays the daily engine on the 47 edge markets exactly like `run.ts` (15y Yahoo daily, one trade at a time, Viko's management, costs in) and manages every setup twice: stop filled at the stop price (old lab) vs the worse of the stop and the bar's open (a gap through the stop fills at the open), slippage on top.
+Reproduction check: old fill gives n=995, win 43.5%, +0.258R (published: 997, 43.48%, +0.257R) — the replay matches.
+| Today's rule (APPROVED, incl. 7× ATR cap) | stop-price fill | gap-aware fill |
+|---|---|---|
+| all | n=975, 43.2%, +0.256R, t 5.61 | n=975, 43.2%, **+0.234R**, t 5.06 |
+| older 70% | n=662, +0.222R, t 4.15 | n=662, +0.201R, t 3.71 |
+| newest 30% | n=313, +0.328R, t 3.81 | n=313, +0.304R, t 3.50 |
+| stocks/indices | n=821, +0.231R | n=821, +0.212R, t 4.32 |
+| commodities | n=154, +0.389R | n=154, +0.353R, t 2.68 |
+104 of 975 stops gapped, costing −0.21R each on average. Win rate unchanged. Markets positive: 37 of 47. The edge still passes the bar in both halves and both market types. `EDGE` in analyze.ts, the track record's health monitor (0.234 / sd 1.44) and the app texts now use the gap-aware figures; `lab/run.ts` uses the shared gap-aware `manage()` in `lab/lib.ts` from now on.
+
+## 2026-11-29 — Wait for the daily candle to close vs act on the still-forming candle: NOT CHANGED (fails the bar)
+Question: the live app and the autopilot analyse the unfinished daily candle; the lab always used finished candles. Is acting early worse?
+Method: `lab/formstudy.ts`, 47 edge markets, every day with Yahoo hourly data (2023-12-21 to 2026-11-20). Two independent streams on the same days, APPROVED setups only, gap-aware fills, one trade at a time each:
+closed = engine sees the finished day, entry at its close; forming = engine sees the day only up to mid-session (built from hourly bars), entry at that price, and the rest of that day is its own bar so a later stop hit still counts.
+| | wait for close | forming (current live behaviour) | close − forming |
+|---|---|---|---|
+| all | n=266, 44.0%, +0.232R, t 2.71 | n=264, 46.2%, +0.312R, t 3.42 | −0.080R, t −0.64 |
+| older 70% | n=163, +0.413R, t 3.56 | n=162, +0.489R, t 4.10 | −0.076R, t −0.46 |
+| newest 30% | n=103, −0.054R, t −0.45 | n=102, +0.031R, t 0.23 | −0.085R, t −0.47 |
+| stocks/indices | n=215, +0.139R | n=214, +0.182R | −0.043R |
+| commodities | n=51, +0.626R | n=50, +0.868R | −0.243R |
+Result: waiting is NOT better (slightly worse, not significant). Fails the bar (needs better in both halves with t ≥ 2). Current behaviour kept.
+Warning sign, not a decision: in this 3-year window the newest 30% of edge trades (about Dec 2025–Nov 2026, n≈103) is flat to slightly negative in both streams. Watch the edge-health monitor.
