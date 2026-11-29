@@ -53,6 +53,17 @@ function costsFor(symbol) {
 function marketFill(price, side, c) {
   return side === "buy" ? price * (1 + c.slip) : price * (1 - c.slip);
 }
+var FINANCING = {};
+function setFinancing(rates) {
+  FINANCING = Object.fromEntries(Object.entries(rates).filter(([, v]) => typeof v === "number" && Number.isFinite(v)));
+}
+function financingFor(symbol) {
+  return symbol in FINANCING ? FINANCING[symbol] : null;
+}
+function financingPct(symbol, days) {
+  const r = financingFor(symbol);
+  return r == null ? 0 : r * Math.max(0, days) / 365;
+}
 
 // supabase/functions/viko-paper/market.ts
 var UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36" };
@@ -162,7 +173,8 @@ async function sha256(s) {
 }
 
 // supabase/functions/viko-paper/index.ts
-import { analyze, makeTip } from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@bd0a7980567a9f849b44b05c69b3fceeb3a1e61e/supabase/functions/viko-paper/engine.js";
+import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@bd0a7980567a9f849b44b05c69b3fceeb3a1e61e/supabase/functions/viko-paper/engine.js";
+var { analyze, makeTip } = ENGINE;
 var CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-viko-key",
@@ -281,7 +293,8 @@ async function closePart(db, t, level, part, reason) {
   const long = t.dir === "long";
   const cost = costsFor(String(t.symbol));
   const price = reason === "target1" || reason === "target2" ? level : marketFill(level, long ? "sell" : "buy", cost);
-  const fee = part * price * cost.fee;
+  const fin = t.dir === "long" && t.opened_at ? part * Number(t.entry) * financingPct(String(t.symbol), (Date.now() - Date.parse(t.opened_at)) / 864e5) : 0;
+  const fee = part * price * cost.fee + fin;
   const pnl = (long ? price - t.entry : t.entry - price) * part - fee;
   const qtyOpen = Math.max(0, t.qty_open - part);
   const done = qtyOpen <= t.qty * 1e-9;
@@ -624,6 +637,12 @@ async function editPending(db, b) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+  await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle().then(({ data }) => {
+    const v = data?.v ?? {};
+    setFinancing(Object.fromEntries(Object.entries(v.rates ?? {}).map(([k, x]) => [k, x?.annual ?? null])));
+    ENGINE.setFinancingExcluded?.(v.excluded ?? {});
+  }, () => {
+  });
   if (!await authed(req, db)) return json({ error: "Your app key is missing or wrong. Add it in Settings." }, 401);
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
   try {

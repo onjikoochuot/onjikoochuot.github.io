@@ -3,6 +3,7 @@ import ConfirmButton from "./Confirm";
 import { fmt } from "../engine/analyze";
 import { auto, save, store, type DerivStatus } from "../lib/api";
 import { BinanceView } from "./Binance";
+import Financing from "./Financing";
 
 type Tab = "binance" | "bybit" | "mt5" | "deriv" | "other";
 const SECRETS = "https://supabase.com/dashboard/project/fkrgiaeglingmogcsyik/functions/secrets";
@@ -40,6 +41,7 @@ export default function Brokers({ appKey, onNeedKey }: { appKey: string; onNeedK
         <>On your <a href={SECRETS} target="_blank" rel="noreferrer">Supabase secrets page</a> add <code>METAAPI_TOKEN</code>, <code>METAAPI_ACCOUNT_DEMO</code> (the account ID) and, if the region isn't new-york, <code>METAAPI_REGION</code>. Then tap <b>Test connection</b>.</>,
         <><b>Real money:</b> add your real MT5 account in MetaApi the same way and save its ID as <code>METAAPI_ACCOUNT_LIVE</code>.</>,
       ]} note="Viko finds your broker's own symbol names (EURUSDm, XAUUSD, US500, USTEC…) and sizes trades in lots. It opens two half positions, each with a stop-loss, so half can close at target 1 and the rest at target 2. MT5 can't withdraw money, but MetaApi does hold your trading password, so only use an account you're comfortable connecting." />}
+      {tab === "mt5" && <Financing appKey={appKey} />}
       {tab === "other" && <OtherBrokers />}
     </section>
   );

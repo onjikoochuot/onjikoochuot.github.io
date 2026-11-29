@@ -33,3 +33,11 @@ export function marketFill(price: number, side: "buy" | "sell", c: Costs): numbe
 export function roundTripPct(c: Costs, marketExit: boolean): number {
   return 2 * c.fee + c.slip + (marketExit ? c.slip : 0);
 }
+
+// Overnight financing (swap) per market, annual cost as a share of the position, from your MT5 broker's own symbol specifications
+// (viko-auto /financing; conversion in financing.ts). Empty until loaded: then nothing is charged, and that is shown as "unknown".
+let FINANCING: Record<string, number> = {};
+export function setFinancing(rates: Record<string, number | null>) { FINANCING = Object.fromEntries(Object.entries(rates).filter(([, v]) => typeof v === "number" && Number.isFinite(v))) as Record<string, number>; }
+export function financingFor(symbol: string): number | null { return symbol in FINANCING ? FINANCING[symbol]! : null; }
+/** Financing for holding a long `days` calendar days, as a share of the money in the trade (0 when the rate isn't known). */
+export function financingPct(symbol: string, days: number): number { const r = financingFor(symbol); return r == null ? 0 : (r * Math.max(0, days)) / 365; }

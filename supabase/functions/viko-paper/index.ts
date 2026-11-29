@@ -13,10 +13,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { nextPeak, trailStop } from "./trail.ts";
-import { costsFor, marketFill } from "./costs.ts";
+import { costsFor, financingPct, marketFill, setFinancing } from "./costs.ts";
 import { candles, quotes, sha256, type Candle, type Tf } from "./market.ts";
 // @ts-ignore engine bundle (scripts/build-functions.sh), pinned to a commit
-import { analyze, makeTip } from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@bd0a7980567a9f849b44b05c69b3fceeb3a1e61e/supabase/functions/viko-paper/engine.js";
+import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@bd0a7980567a9f849b44b05c69b3fceeb3a1e61e/supabase/functions/viko-paper/engine.js";
+const { analyze, makeTip } = ENGINE;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -127,7 +128,9 @@ async function closePart(db: DB, t: any, level: number, part: number, reason: st
   // Targets are limit orders and fill at the target. Stops, time limits and manual closes are market orders and slip.
   const cost = costsFor(String(t.symbol));
   const price = reason === "target1" || reason === "target2" ? level : marketFill(level, long ? "sell" : "buy", cost);
-  const fee = part * price * cost.fee;
+  // Overnight financing on the part closed, for the days it was held (only when your broker's rate is known).
+  const fin = t.dir === "long" && t.opened_at ? part * Number(t.entry) * financingPct(String(t.symbol), (Date.now() - Date.parse(t.opened_at)) / 86400000) : 0;
+  const fee = part * price * cost.fee + fin;
   const pnl = (long ? price - t.entry : t.entry - price) * part - fee;
   const qtyOpen = Math.max(0, t.qty_open - part);
   const done = qtyOpen <= t.qty * 1e-9;
@@ -444,6 +447,8 @@ async function editPending(db: DB, b: any) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Your broker's overnight financing (viko-auto /financing): charged on paper closes and used to exclude markets from approval.
+  await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle().then(({ data }: any) => { const v = data?.v ?? {}; setFinancing(Object.fromEntries(Object.entries(v.rates ?? {}).map(([k, x]: [string, any]) => [k, x?.annual ?? null]))); (ENGINE as any).setFinancingExcluded?.(v.excluded ?? {}); }, () => {});
   if (!(await authed(req, db))) return json({ error: "Your app key is missing or wrong. Add it in Settings." }, 401);
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
   try {

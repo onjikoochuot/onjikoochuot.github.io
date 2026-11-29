@@ -150,6 +150,7 @@ function Start({ appKey, onStarted }: { appKey: string; onStarted: () => void })
                     <div><dt>Min profit / full</dt><dd className="pos-c">{signed(t.profit1 * scale(t))} / {signed(t.profit2 * scale(t))}</dd></div>
                   </dl>
                   <p className="sub">{t.agree ? `${t.agree} other timeframe${t.agree > 1 ? "s" : ""} agree${t.agree > 1 ? "" : "s"}${t.against ? `, ${t.against} disagree` : ""}. ` : ""}Expected in roughly {hrs(t.hours[0])} to {hrs(t.hours[1])}.</p>
+                  {t.financingNote && <p className="sub">Overnight financing: {t.financing == null ? t.financingNote : `about ${signed(-t.financing)} over the expected hold (${t.financingNote})`}</p>}
                   {t.opinion && <p className="auto-opinion"><b>News view ({t.stance}):</b> {t.opinion}</p>}
                 </article>
               ))}

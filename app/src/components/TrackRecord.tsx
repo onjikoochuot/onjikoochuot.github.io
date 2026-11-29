@@ -169,6 +169,7 @@ const TF_CARD: [string, string, string, string, string, string][] = [
   ["1h", "454", "32%", "+0.03R", "−0.11R", "No edge"],
   ["4h", "153", "29%", "−0.07R", "−0.59R", "Loses, worst on recent data"],
   ["1d", "975", "43%", "+0.23R", "+0.30R", "Viko's tested edge"],
+  ["1d", "386", "42%", "+0.23R", "", "Recent performance: live-like replay, newest 30% of trades"],
   ["1w", "62", "33%", "−0.11R", "−0.31R", "No edge, few trades"],
   ["1M", "–", "–", "–", "–", "Can't be tested: too little monthly history"],
 ];
@@ -256,7 +257,7 @@ export function TrackRecord({ appKey, onNeedKey }: { appKey: string; onNeedKey: 
         <table className="tbl compact tr-table">
           <thead><tr><th>Timeframe</th><th className="r">Trades</th><th className="r">Won</th><th className="r">Average</th><th className="r">Recent</th><th>Verdict</th></tr></thead>
           <tbody>
-            {TF_CARD.map(([tf, n, w, a, rec, v]) => <tr key={tf}><td className="mono">{tf}</td><td className="r mono">{n}</td><td className="r mono">{w}</td><td className={`r mono ${String(a).startsWith("+") ? "bull" : String(a).startsWith("−") ? "bear" : ""}`}>{a}</td><td className={`r mono ${String(rec).startsWith("+") ? "bull" : String(rec).startsWith("−") ? "bear" : ""}`}>{rec}</td><td className="sub">{v}</td></tr>)}
+            {TF_CARD.map(([tf, n, w, a, rec, v]) => <tr key={`${tf}-${v}`}><td className="mono">{tf}</td><td className="r mono">{n}</td><td className="r mono">{w}</td><td className={`r mono ${String(a).startsWith("+") ? "bull" : String(a).startsWith("−") ? "bear" : ""}`}>{a}</td><td className={`r mono ${String(rec).startsWith("+") ? "bull" : String(rec).startsWith("−") ? "bear" : ""}`}>{rec}</td><td className="sub">{v}</td></tr>)}
           </tbody>
         </table>
         <p className="sub">Stress test of the daily rule (2,000 shuffled runs, 10% of winners removed, costs doubled): profitable in every run. At 0.5% risk per trade the worst 5% of runs fell 14% from a peak; at 1% risk, 27%. That's why Viko suggests risking 0.5% per trade. A machine-learning filter trained on the older data did not beat the rule on the newer data, so Viko doesn't use one yet.</p>

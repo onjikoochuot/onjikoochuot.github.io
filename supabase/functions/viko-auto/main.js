@@ -37,6 +37,88 @@ var nextPeak = (dir, peak, ...prices) => {
   return all.length ? dir === "long" ? Math.max(...all) : Math.min(...all) : NaN;
 };
 
+// supabase/functions/viko-auto/financing.ts
+var FIN_BASIS = {
+  "yahoo:AAPL": { n: 29, holdDays: 56, stopPct: 0.0723 },
+  "yahoo:ADBE": { n: 25, holdDays: 31, stopPct: 0.0594 },
+  "yahoo:AMD": { n: 23, holdDays: 27, stopPct: 0.1237 },
+  "yahoo:AMZN": { n: 36, holdDays: 58, stopPct: 0.0717 },
+  "yahoo:AVGO": { n: 25, holdDays: 59, stopPct: 0.0746 },
+  "yahoo:BAC": { n: 29, holdDays: 39, stopPct: 0.0671 },
+  "yahoo:BZ=F": { n: 20, holdDays: 34, stopPct: 0.0666 },
+  "yahoo:CL=F": { n: 19, holdDays: 35, stopPct: 0.0745 },
+  "yahoo:COST": { n: 30, holdDays: 59, stopPct: 0.0546 },
+  "yahoo:CRM": { n: 30, holdDays: 37, stopPct: 0.0756 },
+  "yahoo:GC=F": { n: 19, holdDays: 41, stopPct: 0.0426 },
+  "yahoo:GOOGL": { n: 30, holdDays: 38, stopPct: 0.0585 },
+  "yahoo:HD": { n: 26, holdDays: 63, stopPct: 0.0588 },
+  "yahoo:HG=F": { n: 23, holdDays: 16, stopPct: 0.0406 },
+  "yahoo:JNJ": { n: 25, holdDays: 43, stopPct: 0.0417 },
+  "yahoo:JPM": { n: 30, holdDays: 64, stopPct: 0.0533 },
+  "yahoo:KC=F": { n: 20, holdDays: 58, stopPct: 0.0949 },
+  "yahoo:KO": { n: 21, holdDays: 61, stopPct: 0.051 },
+  "yahoo:LLY": { n: 24, holdDays: 51, stopPct: 0.0554 },
+  "yahoo:META": { n: 33, holdDays: 45, stopPct: 0.0768 },
+  "yahoo:MSFT": { n: 32, holdDays: 50, stopPct: 0.0531 },
+  "yahoo:NFLX": { n: 29, holdDays: 45, stopPct: 0.0817 },
+  "yahoo:NG=F": { n: 22, holdDays: 42, stopPct: 0.1297 },
+  "yahoo:NVDA": { n: 29, holdDays: 39, stopPct: 0.0877 },
+  "yahoo:ORCL": { n: 28, holdDays: 43, stopPct: 0.0495 },
+  "yahoo:PA=F": { n: 22, holdDays: 43.4, stopPct: 0.0602 },
+  "yahoo:PEP": { n: 29, holdDays: 42, stopPct: 0.0444 },
+  "yahoo:PG": { n: 19, holdDays: 52, stopPct: 0.0402 },
+  "yahoo:PL=F": { n: 22, holdDays: 22, stopPct: 0.0482 },
+  "yahoo:SI=F": { n: 24, holdDays: 35, stopPct: 0.0594 },
+  "yahoo:TSLA": { n: 28, holdDays: 47, stopPct: 0.1302 },
+  "yahoo:UNH": { n: 27, holdDays: 52, stopPct: 0.0592 },
+  "yahoo:V": { n: 33, holdDays: 51, stopPct: 0.0562 },
+  "yahoo:WMT": { n: 28, holdDays: 48, stopPct: 0.0521 },
+  "yahoo:XOM": { n: 17, holdDays: 62, stopPct: 0.0571 },
+  "yahoo:ZC=F": { n: 19, holdDays: 55, stopPct: 0.0551 },
+  "yahoo:ZW=F": { n: 15, holdDays: 38, stopPct: 0.0721 },
+  "yahoo:^DJI": { n: 35, holdDays: 42, stopPct: 0.0298 },
+  "yahoo:^FTSE": { n: 27, holdDays: 40, stopPct: 0.0279 },
+  "yahoo:^GDAXI": { n: 26, holdDays: 63, stopPct: 0.0404 },
+  "yahoo:^GSPC": { n: 35, holdDays: 48, stopPct: 0.0318 },
+  "yahoo:^HSI": { n: 22, holdDays: 34, stopPct: 0.0344 },
+  "yahoo:^N225": { n: 31, holdDays: 29, stopPct: 0.0397 },
+  "yahoo:^NDX": { n: 29, holdDays: 47, stopPct: 0.0431 },
+  "yahoo:^NSEI": { n: 22, holdDays: 82, stopPct: 0.0458 },
+  "yahoo:^RUT": { n: 30, holdDays: 49, stopPct: 0.0378 },
+  "yahoo:^STOXX50E": { n: 32, holdDays: 32, stopPct: 0.0354 }
+};
+var FIN_DEFAULT = { holdDays: 42, stopPct: 0.0547 };
+var TYPE_EDGE_R = { "stock/index": 0.212, commod: 0.353 };
+function annualLongCost(spec, price, depositCurrency = "USD") {
+  const m = String(spec.swapMode ?? "").replace(/^SYMBOL_/, ""), v = Number(spec.swapLong ?? 0);
+  if (m === "SWAP_MODE_DISABLED") return 0;
+  if (!Number.isFinite(v)) return null;
+  if (v === 0) return 0;
+  if (!(price > 0)) return null;
+  let perNight = NaN;
+  if (m === "SWAP_MODE_POINTS" || m === "SWAP_MODE_REOPEN_CURRENT" || m === "SWAP_MODE_REOPEN_BID") perNight = v * Number(spec.point) / price;
+  else if (m === "SWAP_MODE_INTEREST_CURRENT" || m === "SWAP_MODE_INTEREST_OPEN") perNight = v / 100 / 360;
+  else {
+    const cur = m === "SWAP_MODE_CURRENCY_DEPOSIT" ? depositCurrency : m === "SWAP_MODE_CURRENCY_MARGIN" ? spec.marginCurrency : m === "SWAP_MODE_CURRENCY_SYMBOL" ? spec.baseCurrency : void 0;
+    if (cur && cur === spec.profitCurrency && Number(spec.contractSize) > 0) perNight = v / (Number(spec.contractSize) * price);
+  }
+  if (!Number.isFinite(perNight)) return null;
+  return -perNight * 365;
+}
+function netAfterFinancing(symbol, kind, annual) {
+  const b = FIN_BASIS[symbol] ?? FIN_DEFAULT;
+  return (TYPE_EDGE_R[kind] ?? TYPE_EDGE_R["stock/index"]) - annual * b.holdDays / 365 / b.stopPct;
+}
+function financingExclusions(rates, kindOf) {
+  const out = {};
+  for (const [sym, annual] of Object.entries(rates)) {
+    if (annual == null || !(annual > 0)) continue;
+    const net = netAfterFinancing(sym, kindOf(sym), annual), b = FIN_BASIS[sym] ?? FIN_DEFAULT;
+    if (net <= 0) out[sym] = `Your broker charges about ${(annual * 100).toFixed(1)}% a year to hold this overnight. Over a typical ${Math.round(b.holdDays)}-day hold that costs more than the tested edge earns (about ${net.toFixed(2)}R left per trade), so it is excluded.`;
+  }
+  return out;
+}
+
 // supabase/functions/viko-auto/index.ts
 var BROKERS = ["binance", "bybit", "mt5", "deriv"];
 var CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-viko-key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
@@ -822,14 +904,24 @@ async function preview(db, cfg, exclude, want, d) {
   }
   const L = await getLimits(db), u = await usage(db, cfg.mode, L);
   let ok = withinLimits(trades.filter((t) => !t.tooSmall), u, L, skipped);
-  const { count: openNow } = await db.from("viko_auto_positions").select("id", { count: "exact", head: true }).eq("status", "open").eq("mode", cfg.mode);
-  const room = Math.max(0, MAX_OPEN - (openNow ?? 0));
+  const { data: vikOpen } = await db.from("viko_auto_positions").select("broker,broker_symbol").eq("status", "open").eq("mode", cfg.mode);
+  const vikBn = new Set((vikOpen ?? []).filter((x) => x.broker === "binance").map((x) => String(x.broker_symbol)));
+  const manualBn = bnCreds(cfg.mode) ? (await bn(cfg.mode, "GET", "/fapi/v3/positionRisk").catch(() => [])).filter((x) => Number(x.positionAmt) !== 0 && !vikBn.has(String(x.symbol))).length : 0;
+  const openNow = (vikOpen ?? []).length + manualBn;
+  const room = Math.max(0, MAX_OPEN - openNow);
   if (ok.length > room) {
-    for (const t of ok.slice(room)) skipped.push(`${t.label}: Viko already holds ${openNow} open trade${openNow === 1 ? "" : "s"} (${cfg.mode}); the limit is ${MAX_OPEN} at once across all plans.`);
+    for (const t of ok.slice(room)) skipped.push(`${t.label}: ${openNow} position${openNow === 1 ? " is" : "s are"} already open (${cfg.mode}${manualBn ? `, ${manualBn} of them manual on Binance` : ""}); the limit is ${MAX_OPEN} at once across everything.`);
     ok = ok.slice(0, room);
   }
   skipped.push(...trades.filter((t) => t.tooSmall).map((t) => t.tooSmall));
   const pickH = cfg.picks ? pickHours(cfg.picks) : 0;
+  const { data: finRow } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle();
+  const finRates = finRow?.v?.rates ?? {};
+  for (const t of ok) {
+    const a = finRates[t.symbol]?.annual, days = (t.hours?.[1] ?? 0) / 24;
+    t.financing = t.broker === "mt5" && typeof a === "number" ? r2(t.money * t.leverage * a * days / 365) : null;
+    t.financingNote = t.broker !== "mt5" ? null : typeof a === "number" ? `about ${(a * 100).toFixed(1)}% a year on your MT5 broker` : "unknown: read your broker's rates on the Brokers page";
+  }
   const portfolio = await portfolioView(db, cfg.mode, ok);
   return { limits: u.applies ? { money: L.money, trades: L.trades, loss: u.lossLimit, lossPct: L.lossPct, used: u.money, count: u.trades, pnl: u.pnl, lossHit: u.lossHit } : null, maxOpen: MAX_OPEN, openNow: openNow ?? 0, portfolio, trades: ok, skipped, horizon: cfg.picks ? "until the targets or stop are hit" : HORIZONS[cfg.horizon].name, closeBy: cfg.picks ? Date.now() + pickH * 36e5 : null, total: totalOf(cfg), diag, venues: { binance: v.bn ? v.bn.size : null, deriv: v.dv ? v.dv.open.size : null } };
 }
@@ -1591,6 +1683,38 @@ Deno.serve(async (req) => {
         d?.close();
         if (rt !== "preview") await unlock(db, lockKey);
       }
+    }
+    if (rt === "financing") {
+      const { data: row } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle();
+      const stored = row?.v ?? { rates: {}, excluded: {}, at: null, mode: null };
+      if (!b.refresh) return json(stored);
+      const mode = mtCreds("live") ? "live" : "demo";
+      if (!mtCreds(mode)) throw new UserError("Connect an MT5 broker first (Brokers page): financing rates are read from your own broker account.");
+      const list = await mtSymbols(mode);
+      const acc = await mt(mode, "GET", "/account-information").catch(() => ({}));
+      const { data: picks } = await db.from("viko_picks").select("symbol").gt("scanned_at", new Date(Date.now() - 7 * 864e5).toISOString());
+      const universe = [...new Set((picks ?? []).map((p) => String(p.symbol)))].filter((s) => s.startsWith("yahoo:") && !s.endsWith("=X")).sort();
+      const rates = stored.mode === mode ? { ...stored.rates } : {};
+      const todo = universe.filter((s) => !rates[s] || Date.now() - Date.parse(rates[s].at ?? 0) > 864e5).slice(0, 25);
+      for (const s of todo) {
+        const m = mtSymbolFor(s, list);
+        if (!m) {
+          rates[s] = { annual: null, note: "not offered by your MT5 broker", at: (/* @__PURE__ */ new Date()).toISOString() };
+          continue;
+        }
+        try {
+          const [spec, price] = await Promise.all([mtSpec(mode, m.sym), mtPrice(mode, m.sym)]);
+          const annual = annualLongCost(spec, price, acc.currency ?? "USD");
+          rates[s] = { annual, brokerSymbol: m.sym, swapMode: spec.swapMode ?? null, swapLong: spec.swapLong ?? null, note: annual == null ? "swap units couldn't be converted; treated as unknown" : null, at: (/* @__PURE__ */ new Date()).toISOString() };
+        } catch (e) {
+          rates[s] = { annual: null, brokerSymbol: m.sym, note: `couldn't read: ${e.message}`.slice(0, 160), at: (/* @__PURE__ */ new Date()).toISOString() };
+        }
+      }
+      const annuals = Object.fromEntries(Object.entries(rates).map(([k, v2]) => [k, v2.annual]));
+      const excluded = financingExclusions(annuals, (s) => s.endsWith("=F") ? "commod" : "stock/index");
+      const v = { mode, at: (/* @__PURE__ */ new Date()).toISOString(), rates, excluded, remaining: universe.filter((s) => !rates[s]).length };
+      await db.from("viko_settings").upsert({ k: "financing", v, updated_at: (/* @__PURE__ */ new Date()).toISOString() });
+      return json(v);
     }
     if (rt === "close-check") {
       const q = db.from("viko_auto_positions").select("id,broker,mode,broker_symbol,label").eq("status", "open");

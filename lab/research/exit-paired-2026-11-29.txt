@@ -1,0 +1,22 @@
+# Paired exit test: 1229 baseline trades, same entries for every exit rule
+
+time limit 90 bars (vs 60) -> FAIL (paired improvement t<2 (old: 1.59); paired improvement t<2 (recent: 1.90))
+   older 70%: n=843 variant +0.195R (t 3.92), improvement on the same trades +0.024R (paired t 1.59)
+   newest 30%: n=386 variant +0.261R (t 3.24), improvement on the same trades +0.036R (paired t 1.90)
+   by type, improvement: stock/index +0.024R (t 1.81), commod +0.044R (t 1.65)
+
+three legs: 1/3 T1, 1/3 T2, 1/3 trailed -> FAIL (paired improvement t<2 (old: 1.18); paired improvement t<2 (recent: 1.61))
+   older 70%: n=843 variant +0.177R (t 3.65), improvement on the same trades +0.006R (paired t 1.18)
+   newest 30%: n=386 variant +0.239R (t 3.04), improvement on the same trades +0.015R (paired t 1.61)
+   by type, improvement: stock/index +0.011R (t 2.17), commod +0.000R (t 0.03)
+
+single take-profit at T2 (nothing at T1) -> PASS
+   older 70%: n=843 variant +0.191R (t 3.79), improvement on the same trades +0.020R (paired t 2.47)
+   newest 30%: n=386 variant +0.255R (t 3.10), improvement on the same trades +0.031R (paired t 2.35)
+   by type, improvement: stock/index +0.020R (t 2.85), commod +0.040R (t 1.83)
+
+no trailing, break-even after T1 (experimental flag) -> FAIL (paired improvement t<2 (old: 0.98); paired improvement t<2 (recent: 0.11); not better in commod)
+   older 70%: n=843 variant +0.186R (t 3.71), improvement on the same trades +0.016R (paired t 0.98)
+   newest 30%: n=386 variant +0.227R (t 2.80), improvement on the same trades +0.003R (paired t 0.11)
+   by type, improvement: stock/index +0.015R (t 0.95), commod -0.001R (t -0.05)
+

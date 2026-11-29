@@ -249,7 +249,7 @@ export type AutoPick = { symbol: string; label: string; market: string; tf: stri
   /** Optional, for "When to open": the live price, Viko's entry trigger level and whether it has fired. */
   price?: number; entryLevel?: number; triggered?: boolean };
 export type AutoCfg = { broker: "binance" | "deriv" | "bybit" | "mt5" | "both"; mode: "demo" | "live"; amount: number; count: number; horizon: "24h" | "48h" | "72h" | "1w" | "1m" | "2m"; strict: number; risk: "careful" | "balanced" | "bold" | "max"; alloc: AutoAlloc; custom?: Record<string, number> | null; fallback: boolean; picks?: AutoPick[] };
-export type AutoPreviewTrade = { symbol: string; label: string; market: string; tf: string; dir: "long" | "short"; score: number; agree: number; against: number; opinion: string; stance: string; setup: string; broker: "binance" | "deriv"; brokerSymbol: string; below: boolean; entry: number; stop: number; target1: number; target2: number; money: number; leverage: number; loss: number; profit1: number; profit2: number; hours: [number, number]; newsAgainst?: boolean };
+export type AutoPreviewTrade = { symbol: string; label: string; market: string; tf: string; dir: "long" | "short"; score: number; agree: number; against: number; opinion: string; stance: string; setup: string; broker: "binance" | "deriv"; brokerSymbol: string; below: boolean; entry: number; stop: number; target1: number; target2: number; money: number; leverage: number; loss: number; profit1: number; profit2: number; hours: [number, number]; newsAgainst?: boolean; financing?: number | null; financingNote?: string | null };
 export type Limits = { on: boolean; money: number | null; trades: number | null; loss: number | null; lossPct: number | null; closeOnLoss: boolean; applies: "live" | "all"; tz: string };
 export type LimitUsage = { applies: boolean; money: number; trades: number; pnl: number; lossHit: boolean; lossLimit?: number | null; account?: number | null; moneyLeft: number | null; tradesLeft: number | null };
 export type AutoDiag = { quality: number; time: number; broker: number; news: number; opinionDropped: number; near: number; examples: string[] };
@@ -260,6 +260,7 @@ export type AutoPlan = { id: string; created_at: string; broker: string; mode: s
 export type AutoPosition = { id: string; plan_id: string; broker: string; mode: string; symbol: string; label: string; tf: string; dir: string; setup: string; score: number; opinion: string | null; stake: number; leverage: number; entry: number; stop: number; initial_stop: number; target1: number; target2: number; t1_hit: boolean; status: string; opened_at: string; closed_at: string | null; pnl: number | null; close_reason: string | null; last_price: number | null; last_pnl: number | null };
 export type AutoEvent = { id: number; at: string; plan_id: string | null; message: string };
 export type AutoHistory = { id: string; plan_id: string; broker: string; mode: string; symbol: string; label: string; tf: string; dir: string; stake: number; leverage: number; entry: number; pnl: number; close_reason: string; opened_at: string; closed_at: string; score: number };
+export type FinancingResult = { mode: "live" | "demo" | null; at: string | null; rates: Record<string, { annual: number | null; brokerSymbol?: string; swapMode?: string | null; swapLong?: number | null; note?: string | null; at: string }>; excluded: Record<string, string>; remaining?: number };
 async function afetch(key: string, route: string, body?: unknown, query = "") {
   const r = await fetch(`${AUTO}/${route}?forceFunctionRegion=ap-south-1${query}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", "x-viko-key": key }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -267,6 +268,7 @@ async function afetch(key: string, route: string, body?: unknown, query = "") {
   return j;
 }
 export const auto = {
+  financing: (key: string, refresh = false): Promise<FinancingResult> => afetch(key, "financing", refresh ? { refresh: true } : {}),
   preview: (key: string, c: AutoCfg): Promise<AutoPreview> => afetch(key, "preview", c),
   start: (key: string, c: AutoCfg): Promise<{ ok: true; plan_id: string; placed: number; skipped: string[] }> => afetch(key, "start", c),
   state: (key: string, refresh = false): Promise<{ plans: AutoPlan[]; positions: AutoPosition[]; events: AutoEvent[]; now: number }> => afetch(key, "state", undefined, refresh ? "&refresh=1" : ""),

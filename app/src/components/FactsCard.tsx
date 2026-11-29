@@ -57,7 +57,7 @@ export function FactsCard({ analysis, setup, symbol, tf, candles }: { analysis: 
     rows.push(["This setup", `Stop ${Number.isFinite(stopAtr) ? stopAtr.toFixed(1) : "–"}× ATR away; reward:risk ${setup.rr1.toFixed(2)} to T1, ${setup.rr2.toFixed(2)} to T2; invalidation ${fmt(setup.invalidation)}`]);
   }
   const evidence = setup?.edge.ok
-    ? `Tested: ${EDGE.trades} past trades like this, ${Math.round(EDGE.winRate * 100)}% won, average +${EDGE.avgR.toFixed(2)}R after costs (${EDGE.run})`
+    ? `Tested: ${EDGE.trades} past trades like this, ${Math.round(EDGE.winRate * 100)}% won, average +${EDGE.avgR.toFixed(2)}R after costs (${EDGE.run}). ${EDGE.recent.label}: ${EDGE.recent.trades} trades, +${EDGE.recent.avgR.toFixed(2)}R`
     : labLine(tf, symbol, setup);
   rows.push(["Evidence", evidence]);
 

@@ -163,6 +163,7 @@ function Row({ t, now }: { t: AutoPreviewTrade; now: number }) {
         <div><dt>If stopped</dt><dd className="neg">{signed(-t.loss)}</dd></div>
       </dl>
       <p className="sub">Target 1 likely in {span(t.hours[0])} to {span(t.hours[1])} (around {when(now + t.hours[0] * 3600000)}).</p>
+      {t.financingNote && <p className="sub">Overnight financing: {t.financing == null ? t.financingNote : `about ${signed(-t.financing)} over the expected hold (${t.financingNote})`}</p>}
     </li>
   );
 }

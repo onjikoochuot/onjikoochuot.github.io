@@ -14,6 +14,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { nextPeak, trailStop } from "./trail.ts";
+import { annualLongCost, financingExclusions } from "./financing.ts";
 
 type DB = ReturnType<typeof createClient>;
 type Mode = "demo" | "live";
@@ -603,11 +604,23 @@ async function preview(db: DB, cfg: Cfg, exclude: Set<string>, want: number, d: 
   const L = await getLimits(db), u = await usage(db, cfg.mode, L);
   let ok = withinLimits(trades.filter((t) => !t.tooSmall), u, L, skipped);
   // One combined cap on open positions across every plan (stacked plans included), per account mode.
-  const { count: openNow } = await db.from("viko_auto_positions").select("id", { count: "exact", head: true }).eq("status", "open").eq("mode", cfg.mode);
-  const room = Math.max(0, MAX_OPEN - (openNow ?? 0));
-  if (ok.length > room) { for (const t of ok.slice(room)) skipped.push(`${t.label}: Viko already holds ${openNow} open trade${openNow === 1 ? "" : "s"} (${cfg.mode}); the limit is ${MAX_OPEN} at once across all plans.`); ok = ok.slice(0, room); }
+  // Manual Binance positions (the Binance ticket, or opened outside Viko) count toward the same cap.
+  const { data: vikOpen } = await db.from("viko_auto_positions").select("broker,broker_symbol").eq("status", "open").eq("mode", cfg.mode);
+  const vikBn = new Set((vikOpen ?? []).filter((x: any) => x.broker === "binance").map((x: any) => String(x.broker_symbol)));
+  const manualBn = bnCreds(cfg.mode) ? ((await bn(cfg.mode, "GET", "/fapi/v3/positionRisk").catch(() => [])) as any[]).filter((x) => Number(x.positionAmt) !== 0 && !vikBn.has(String(x.symbol))).length : 0;
+  const openNow = (vikOpen ?? []).length + manualBn;
+  const room = Math.max(0, MAX_OPEN - openNow);
+  if (ok.length > room) { for (const t of ok.slice(room)) skipped.push(`${t.label}: ${openNow} position${openNow === 1 ? " is" : "s are"} already open (${cfg.mode}${manualBn ? `, ${manualBn} of them manual on Binance` : ""}); the limit is ${MAX_OPEN} at once across everything.`); ok = ok.slice(0, room); }
   skipped.push(...trades.filter((t) => t.tooSmall).map((t) => t.tooSmall));
   const pickH = cfg.picks ? pickHours(cfg.picks) : 0;
+  // Overnight financing from your broker's own rates (financing route), over the expected hold. Information only.
+  const { data: finRow } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle();
+  const finRates: Record<string, any> = (finRow?.v as any)?.rates ?? {};
+  for (const t of ok) {
+    const a = finRates[t.symbol]?.annual, days = (t.hours?.[1] ?? 0) / 24;
+    t.financing = t.broker === "mt5" && typeof a === "number" ? r2(t.money * t.leverage * a * days / 365) : null;
+    t.financingNote = t.broker !== "mt5" ? null : typeof a === "number" ? `about ${(a * 100).toFixed(1)}% a year on your MT5 broker` : "unknown: read your broker's rates on the Brokers page";
+  }
   const portfolio = await portfolioView(db, cfg.mode, ok);
   return { limits: u.applies ? { money: L.money, trades: L.trades, loss: u.lossLimit, lossPct: L.lossPct, used: u.money, count: u.trades, pnl: u.pnl, lossHit: u.lossHit } : null, maxOpen: MAX_OPEN, openNow: openNow ?? 0, portfolio, trades: ok, skipped, horizon: cfg.picks ? "until the targets or stop are hit" : HORIZONS[cfg.horizon].name, closeBy: cfg.picks ? Date.now() + pickH * 3600000 : null, total: totalOf(cfg), diag, venues: { binance: v.bn ? v.bn.size : null, deriv: v.dv ? v.dv.open.size : null } };
 }
@@ -1257,6 +1270,35 @@ Deno.serve(async (req) => {
         if (placed < cfg.count && !cfg.picks) await event(db, plan!.id, null, `${placed ? `${placed} placed now.` : "Nothing qualifies right now."} Viko keeps checking every 5 minutes and fills the rest until ${new Date(Date.parse(plan!.enter_until)).toUTCString().slice(0, 22)} UTC.`);
         return json({ ok: true, plan_id: plan!.id, placed, skipped: pv.skipped });
       } finally { d?.close(); if (rt !== "preview") await unlock(db, lockKey); }
+    }
+    if (rt === "financing") {
+      // Your MT5 broker's real overnight financing per market (swapMode/swapLong from its symbol specifications), converted to an
+      // annual cost, and the markets it pushes out of the tested edge. POST {} = stored result; POST {refresh:true} = read the next batch.
+      const { data: row } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle();
+      const stored: any = row?.v ?? { rates: {}, excluded: {}, at: null, mode: null };
+      if (!b.refresh) return json(stored);
+      const mode: Mode = mtCreds("live") ? "live" : "demo";
+      if (!mtCreds(mode)) throw new UserError("Connect an MT5 broker first (Brokers page): financing rates are read from your own broker account.");
+      const list = await mtSymbols(mode);
+      const acc = await mt(mode, "GET", "/account-information").catch(() => ({} as any));
+      const { data: picks } = await db.from("viko_picks").select("symbol").gt("scanned_at", new Date(Date.now() - 7 * 86400000).toISOString());
+      const universe = [...new Set<string>((picks ?? []).map((p: any) => String(p.symbol)))].filter((s) => s.startsWith("yahoo:") && !s.endsWith("=X")).sort();
+      const rates: Record<string, any> = stored.mode === mode ? { ...stored.rates } : {};
+      const todo = universe.filter((s) => !rates[s] || Date.now() - Date.parse(rates[s].at ?? 0) > 86400000).slice(0, 25); // a batch per call keeps within the time limit
+      for (const s of todo) {
+        const m = mtSymbolFor(s, list);
+        if (!m) { rates[s] = { annual: null, note: "not offered by your MT5 broker", at: new Date().toISOString() }; continue; }
+        try {
+          const [spec, price] = await Promise.all([mtSpec(mode, m.sym), mtPrice(mode, m.sym)]);
+          const annual = annualLongCost(spec, price, acc.currency ?? "USD");
+          rates[s] = { annual, brokerSymbol: m.sym, swapMode: spec.swapMode ?? null, swapLong: spec.swapLong ?? null, note: annual == null ? "swap units couldn't be converted; treated as unknown" : null, at: new Date().toISOString() };
+        } catch (e) { rates[s] = { annual: null, brokerSymbol: m.sym, note: `couldn't read: ${(e as Error).message}`.slice(0, 160), at: new Date().toISOString() }; }
+      }
+      const annuals = Object.fromEntries(Object.entries(rates).map(([k, v]: [string, any]) => [k, v.annual]));
+      const excluded = financingExclusions(annuals, (s) => (s.endsWith("=F") ? "commod" : "stock/index"));
+      const v = { mode, at: new Date().toISOString(), rates, excluded, remaining: universe.filter((s) => !rates[s]).length };
+      await db.from("viko_settings").upsert({ k: "financing", v, updated_at: new Date().toISOString() });
+      return json(v);
     }
     if (rt === "close-check") {
       // Closing on Binance/Bybit closes the whole position in that market. Find markets where the broker holds more than Viko opened
