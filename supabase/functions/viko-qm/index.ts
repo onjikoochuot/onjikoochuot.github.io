@@ -87,11 +87,25 @@ async function callClaude(system: string, msgs: { role: string; content: string 
   return { text, brain: "claude" };
 }
 
-async function callFreeAI(system: string, msgs: { role: string; content: string }[]): Promise<{ text: string; brain: "free" }> {
+// The free AI (pollinations.ai) caps replies to 1 per 45s per caller IP — shared across
+// everything this server sends it, so back-to-back chat messages hit it easily when no
+// ANTHROPIC_API_KEY is configured. On that specific rate-limit response, wait out the
+// time it tells us and retry once instead of failing immediately.
+async function callFreeAI(system: string, msgs: { role: string; content: string }[], allowWaitRetry = true): Promise<{ text: string; brain: "free" }> {
   const r = await withTimeout("https://text.pollinations.ai/openai", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ model: "openai", messages: [{ role: "system", content: system }, ...msgs] }),
   });
+  if (r.status === 402) {
+    const body = await r.json().catch(() => null as any);
+    const m = /retry after (\d+)s/i.exec(String(body?.error?.message ?? ""));
+    const waitS = m ? Math.min(30, parseInt(m[1], 10)) : 0;
+    if (allowWaitRetry && waitS > 0) {
+      await new Promise((res) => setTimeout(res, (waitS + 1) * 1000));
+      return callFreeAI(system, msgs, false);
+    }
+    throw new Error("the free AI's shared rate limit is in use (1 reply per 45s) — try again shortly, or add an ANTHROPIC_API_KEY secret for unlimited replies");
+  }
   if (!r.ok) throw new Error(`Free AI ${r.status} ${(await r.text()).slice(0, 300)}`);
   const j = await r.json();
   return { text: String(j?.choices?.[0]?.message?.content ?? ""), brain: "free" };
