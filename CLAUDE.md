@@ -20,10 +20,14 @@ Daily chart, buy only, wave-3 entry, close above EMA200, stop ≥ 1.5× ATR, sto
 - The verdict must never contradict itself: the chart page explains that the verdict is about a NEW entry; an open trade follows its own plan (`components/OpenTradeNote.tsx`).
 - Live execution keeps: daily loss limits, max open positions, stop-loss on every order, trailing stops that only move in the trade's favour.
 
-## Working efficiently
-- Cheap checks first; stop when there's nothing to fix.
-- Hand bulky mechanical work (test suites, long reading, web reading) to smaller models with a precise brief and a short required report; keep decisions yourself. Don't delegate small tasks.
-- Plain language for the owner: say what changed, with numbers, and what needs their decision.
+## Working efficiently: lead architect and orchestrator
+The main (most capable) model plans, decides and verifies; cheaper models do the bulk work.
+- **Protect the main context.** Don't read huge files, run verbose test suites or search broadly yourself when a subagent can do it and return a short summary.
+- **Delegate:** Haiku for searching, mapping code, reading docs and summarising logs. Sonnet for routine implementation from a clear spec, refactors, test runs and bug hunts. Give each a precise brief: files it may touch, acceptance checks, and a required report of at most 10 lines. Tell parallel agents which files are theirs and never to commit with `git add -A`.
+- **Keep for yourself:** architecture and trade-offs, root-cause debugging that a smaller model couldn't solve, trading-rule decisions, final review, integration, safety and edge cases, commits and deploys.
+- **Don't delegate small tasks.** A subagent starts from zero, so a quick edit is cheaper done directly.
+- **Loop:** plan (small tasks with acceptance criteria) → dispatch → verify (tsc, tests, browser check) → short summary for the owner.
+- Cheap checks first; stop when there's nothing to fix. Plain language for the owner: say what changed, with numbers, and what needs their decision.
 
 ## Where things are
 - App: `app/` (React + Vite + TypeScript). Checks: `npx tsc --noEmit -p tsconfig.app.json`, `npx vitest run`, browser tests `app/tests/*.mjs`.
