@@ -132,8 +132,12 @@ async function order(mode: Mode, b: any, db: ReturnType<typeof createClient>) {
   try {
     await call(mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: r.sym, side: exit, type: "STOP_MARKET", triggerPrice: roundTo(stop, r.tick), closePosition: true, workingType: "MARK_PRICE", priceProtect: true });
   } catch (e) {
-    await call(mode, "POST", "/fapi/v1/order", { symbol: r.sym, side: exit, type: "MARKET", quantity: qty, reduceOnly: true }).catch(() => {});
-    await log(db, mode, { symbol: r.sym, dir, qty, entry, lev, margin, stop, t1, t2, status: "aborted", note: (e as Error).message, label: b.label, setup: b.setup, score: b.score });
+    const closed = await call(mode, "POST", "/fapi/v1/order", { symbol: r.sym, side: exit, type: "MARKET", quantity: qty, reduceOnly: true }).then(() => true, () => false);
+    await log(db, mode, { symbol: r.sym, dir, qty, entry, lev, margin, stop, t1, t2, status: "aborted", note: `${closed ? "" : "NO STOP-LOSS, emergency close failed. "}${(e as Error).message}`, label: b.label, setup: b.setup, score: b.score });
+    if (!closed) {
+      await db.from("viko_alerts").insert({ kind: "open", mode, title: `${mode === "live" ? "Real money" : "Demo"}: URGENT, ${r.sym} has no stop-loss`, body: `Binance refused the stop-loss and Viko's emergency close also failed. ${r.sym} is OPEN WITHOUT A STOP-LOSS. Close it on Binance now.`, pnl: null }).then(() => {}, () => {});
+      throw new BinanceError(0, `Binance refused the stop-loss AND the emergency close failed: ${r.sym} is OPEN WITHOUT A STOP-LOSS. Close it on Binance now. ${(e as Error).message}`);
+    }
     throw new BinanceError(0, `Binance would not accept the stop-loss, so Viko closed the position again right away. ${(e as Error).message}`);
   }
   const half = floorTo(Number(qty) / 2, r.step);

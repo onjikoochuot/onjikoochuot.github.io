@@ -28,7 +28,7 @@ async function authed(req: Request, db: DB) {
 }
 
 const LAB = `Lab facts (from the research lab, after realistic costs):
-- Tested edge: DAILY chart, wave-3 BUY entries above the EMA200, stop 1.5 to 7 x ATR, on stocks, funds, indices and commodities. 997 trades, 43% won, +0.26R average after costs, median hold about 31 trading days.
+- Tested edge: DAILY chart, wave-3 BUY entries above the EMA200, stop 1.5 to 7 x ATR, on stocks, funds, indices and commodities. 975 trades, 43% won, +0.23R average after costs, median hold about 31 trading days.
 - No proven edge on 15m (-0.08R), 1h (-0.04R), 4h, weekly, forex or crypto.
 - RSI-2 short-hold idea was tested and rejected.`;
 
