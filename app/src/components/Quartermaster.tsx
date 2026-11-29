@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { fmt } from "../engine/analyze";
 import { costsFor, roundTripPct } from "../engine/costs";
-import { TF_HOURS } from "../engine/layman";
-import type { Setup, Tf } from "../engine/types";
-import { getPicks, paper, store, save, type AutoPick, type PickRow } from "../lib/api";
+import type { Setup } from "../engine/types";
+import { getPicks, paper, qm, store, save, type AutoPick, type PickRow, type QmAction, type QmNote } from "../lib/api";
 import { parseCommand } from "../lib/qmParse";
 import { isTested } from "../lib/tested";
 import { isFresh, pickOf } from "./Picks";
 
-/* Viko Quartermaster: a no-AI command helper. It only calls functions the app already has. It never places real-money orders. */
+/* Viko Quartermaster: AI assistant (server: viko-qm) plus a few instant commands. It only calls functions the app already has. It never places real-money orders. */
 
-type Msg = { id: number; who: "me" | "qm"; text: string };
+type Msg = { id: number; who: "me" | "qm"; text: string; brain?: "claude" | "free" };
 type Pending = { kind: "open"; pick: AutoPick; entry: number; amount: number } | { kind: "close"; ids: string[]; labels: string[] };
 type Props = { view: string; go: (v: string) => void; appKey: string; onNeedKey: () => void; account: number; riskPct: number; market?: { id: string; label: string; tf: string }; setup?: Setup | null; onOpenMarket: (id: string, tf?: string) => void };
 
@@ -31,21 +30,53 @@ const VIEW_LABEL: Record<string, [string, string]> = {
   journal: ["Journal", "your saved analyses and notes."],
   rules: ["How it decides", "the rules behind each verdict."],
 };
-const HELP = `I understand:
-- where am I / explain this page
-- best trades / what should I trade / scan
-- I have $500, take profit in 3 days
+const HELP = `Ask me anything in plain words: what to trade, why a setup is or is not approved, how your paper trades are doing, what the lab proved. I reason over your account, today's picks and what I remember about you.
+Instant commands:
 - paper buy TM 2000  (asks you to confirm)
 - close TM  (paper, asks you to confirm)
-- show my trades / how am I doing
+- show my trades
 - go to paper / picks / record ...
-- quick money
+- yes / no (to confirm)
+Tell me a preference or correction and I will remember it ("What I remember" below).
 Real-money orders are never placed from here.`;
+
+const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
+/** Only short, command-shaped messages are answered instantly without the AI. */
+function isLocal(intent: string, raw: string, hasPending: boolean): boolean {
+  const n = words(raw);
+  switch (intent) {
+    case "yes": case "no": return hasPending;
+    case "help": return n <= 3;
+    case "go": return n <= 6;
+    case "trades": return n <= 5;
+    case "close": return n <= 5;
+    case "paperOpen": return n <= 8;
+    default: return false;
+  }
+}
+
+/** Minimal markdown: **bold**, "- " and "1. " lists, line breaks. Built as React nodes, so nothing is injected as HTML. */
+function inline(t: string): ReactNode[] {
+  return t.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (/^\*\*[^*]+\*\*$/.test(part) ? <strong key={i}>{part.slice(2, -2)}</strong> : part));
+}
+function Md({ text }: { text: string }) {
+  const out: ReactNode[] = [];
+  let list: { ordered: boolean; items: ReactNode[][] } | null = null;
+  const flush = () => { if (list) { const L = list; out.push(L.ordered ? <ol key={out.length}>{L.items.map((it, i) => <li key={i}>{it}</li>)}</ol> : <ul key={out.length}>{L.items.map((it, i) => <li key={i}>{it}</li>)}</ul>); list = null; } };
+  for (const line of text.split("\n")) {
+    const b = line.match(/^\s*(?:[-*\u2022])\s+(.*)$/), o = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (b || o) { const ordered = !!o; if (!list || list.ordered !== ordered) { flush(); list = { ordered, items: [] }; } list.items.push(inline((b ?? o)![1]!)); continue; }
+    flush();
+    const h = line.match(/^\s*#{1,4}\s+(.*)$/);
+    if (h) out.push(<p key={out.length}><strong>{inline(h[1]!)}</strong></p>);
+    else if (line.trim()) out.push(<p key={out.length}>{inline(line)}</p>);
+  }
+  flush();
+  return <>{out}</>;
+}
 
 const usd = (x: number) => `${x < -0.004 ? "-" : ""}$${Math.abs(x).toFixed(2)}`;
 const move = (from: number, to: number) => Math.abs(to - from) / from;
-const dur = (h: number) => (h < 48 ? `${Math.max(1, Math.round(h))} h` : `${Math.round(h / 24)} days`);
-const tfH = (tf: string) => TF_HOURS[tf as Tf] ?? 1;
 const tested = isTested;
 
 /** Same figures PaperTicket shows: half closes at target 1, costs included. */
@@ -73,7 +104,6 @@ const isLoose = (r: { symbol: string; label: string }, s: string) => { const S =
 /** Exact matches win; substring matching is only a fallback when nothing matches exactly. */
 const matchRows = <T extends { symbol: string; label: string }>(rows: T[], s: string): T[] => { const ex = rows.filter((r) => isExact(r, s)); return ex.length ? ex : rows.filter((r) => isLoose(r, s)); };
 const matchSym = (r: { symbol: string; label: string }, s: string) => matchRows([r], s).length > 0;
-const tag = (r: PickRow) => (tested(r) ? "TESTED EDGE" : r.verdict === "APPROVED" ? "approved, not tested" : "practice only");
 
 export default function Quartermaster(p: Props) {
   const [open, setOpen] = useState(false);
@@ -81,67 +111,29 @@ export default function Quartermaster(p: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [big, setBig] = useState(false);
+  const [showMem, setShowMem] = useState(false);
+  const [notes, setNotes] = useState<QmNote[] | null>(null);
+  const [vh, setVh] = useState<number | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(Date.now());
   const props = useRef(p); props.current = p;
 
   useEffect(() => { try { save("qm", msgs.slice(-30)); } catch { /* ignore */ } endRef.current?.scrollIntoView?.({ block: "end" }); }, [msgs, pending]);
   useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
+  // On phones the keyboard shrinks the visual viewport; follow it so the input stays visible.
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!open || !v) { setVh(null); return; }
+    const f = () => { setVh(Math.round(v.height)); endRef.current?.scrollIntoView?.({ block: "end" }); };
+    f(); v.addEventListener("resize", f);
+    return () => v.removeEventListener("resize", f);
+  }, [open]);
+  const grow = () => { const el = inputRef.current; if (!el) return; el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 5 * 22 + 16)}px`; };
+  useEffect(grow, [text]);
 
-  const say = useCallback((who: Msg["who"], t: string) => setMsgs((m) => [...m, { id: ++nextId.current, who, text: t }].slice(-30)), []);
-
-  const where = (): string => {
-    const [name, blurb] = VIEW_LABEL[p.view] ?? [p.view, "a page of the app."];
-    let t = `You are on "${name}": ${blurb}`;
-    if (p.market) {
-      t += `\nOpen market: ${p.market.label}, ${p.market.tf} chart.`;
-      const s = p.setup;
-      if (s) t += `\nVerdict: ${s.verdict} (${s.dir === "long" ? "buy" : "sell"}, ${s.name}, score ${s.score}%).\nEntry ${fmt(s.entry)}, stop ${fmt(s.stop)}, target 1 ${fmt(s.target1)}, target 2 ${fmt(s.target2)}.\nReward:risk ${s.rr1.toFixed(1)} to target 1, ${s.rr2.toFixed(1)} to target 2.\nTested edge: ${s.edge?.ok ? "yes" : "no"}. ${s.edge?.why ?? ""}`;
-      else t += "\nNo setup is showing for it right now.";
-    }
-    return t;
-  };
-
-  const best = async (): Promise<string> => {
-    const list = usable(await loadRows()).sort(rank).slice(0, 5);
-    if (!list.length) return "No usable setups in today's scan right now. Viko keeps its bar high; it checks again every 15 minutes.";
-    const lines = list.map((r, i) => {
-      const s = r.setup!, price = r.price, stake = Math.min(p.account, (p.account * p.riskPct / 100) / Math.max(move(price, s.stop), 0.002));
-      const f = figures(r.symbol, price, s.stop, s.target1, s.target2, stake);
-      return `${i + 1}. ${r.label} ${r.tf}, ${s.dir === "long" ? "buy" : "sell"} [${tag(r)}]\n   entry ${fmt(price)}, stop ${fmt(s.stop)}, T1 ${fmt(s.target1)}. Stake ${usd(stake)}: loses ${usd(f.loss)} at the stop, gains ${usd(f.p1)} if half closes at T1 (rest at break-even).`;
-    });
-    return `Top ${list.length} from today's scan (stake sized to risk ${p.riskPct}% of ${usd(p.account)}):\n${lines.join("\n")}\nTargets, not promises.`;
-  };
-
-  const plan = async (amount: number | undefined, hours: number | undefined): Promise<string> => {
-    if (!amount) return "How much money do you have? e.g. \"I have $500, take profit in 3 days\".";
-    const rows = usable(await loadRows()).sort(rank);
-    const fits = (r: PickRow) => hours == null || (r.setup!.expectBars ?? 3) * tfH(r.tf) <= hours;
-    const horizon = hours == null ? "any time" : dur(hours);
-    const good = rows.filter((r) => tested(r) && fits(r)).slice(0, 3);
-    const mk = (list: PickRow[]) => {
-      const n = list.length, cap = amount / n;
-      let tl = 0, tp = 0;
-      const lines = list.map((r) => {
-        const s = r.setup!, sp = Math.max(move(r.price, s.stop), 0.002);
-        const stake = Math.min(cap, (p.account * p.riskPct / 100) / sp);
-        const f = figures(r.symbol, r.price, s.stop, s.target1, s.target2, stake);
-        tl += f.loss; tp += f.p1;
-        return `- ${r.label} ${r.tf} ${s.dir === "long" ? "buy" : "sell"}: stake ${usd(stake)}, entry ${fmt(r.price)}, stop ${fmt(s.stop)}, T1 ${fmt(s.target1)} (about ${dur((s.expectBars ?? 3) * tfH(r.tf))}). Loses ${usd(f.loss)} at the stop, gains ${usd(f.p1)} if half closes at T1 (rest at break-even).`;
-      });
-      return { lines, tl, tp };
-    };
-    if (good.length) {
-      const { lines, tl, tp } = mk(good);
-      return `With ${usd(amount)} and ${horizon}, tested-edge setups that should reach T1 in time:\n${lines.join("\n")}\nIf every stop hit: ${usd(-tl)}. If every one reaches T1: ${usd(tp)}. Targets, not promises; any single trade can lose.`;
-    }
-    const prac = rows.filter(fits).slice(0, 3);
-    const why = hours != null && hours < 24 * 7 ? " The tested edge is on daily charts and those usually take weeks." : "";
-    if (!prac.length) return `Honest answer: nothing tested fits ${horizon} right now, and no practice setup does either.${why} Waiting is a valid choice. You could widen the time, or ask "best trades".`;
-    const { lines, tl, tp } = mk(prac);
-    return `Honest answer: nothing with a tested edge fits ${horizon} right now.${why} These are practice-only (no proven edge), so use PAPER money:\n${lines.join("\n")}\nIf every stop hit: ${usd(-tl)}; if all reach T1: ${usd(tp)}. To practise, say e.g. "paper buy ${prac[0]!.label.split(" ")[0]} ${Math.round(amount / prac.length)}".`;
-  };
+  const say = useCallback((who: Msg["who"], t: string, brain?: Msg["brain"]) => setMsgs((m) => [...m, { id: ++nextId.current, who, text: t, brain }].slice(-30)), []);
 
   const askOpen = async (symbol: string | undefined, amount: number | undefined): Promise<string> => {
     if (!symbol) return "Which market? e.g. \"paper buy TM 2000\".";
@@ -183,6 +175,36 @@ export default function Quartermaster(p: Props) {
     return `Paper account: balance ${usd(Number(st.account.balance))}.\nOpen trades (${st.open.length}), unrealised ${usd(openPnl)}:${open.length ? "\n" + open.join("\n") : " none"}\nClosed: ${st.closed.length}${st.closed.length ? `, ${wins} winners, total ${usd(total)}` : ""}.`;
   };
 
+  const askAi = async (history: Msg[]) => {
+    if (!p.appKey) { p.onNeedKey(); say("qm", "I need your app key to think with the AI. Add it in Settings, then ask again."); return; }
+    const s = p.setup;
+    const context = {
+      view: p.view,
+      market: p.market ?? null,
+      setup: s ? { dir: s.dir, verdict: s.verdict, score: s.score, name: s.name, entry: s.entry, stop: s.stop, target1: s.target1, target2: s.target2, rr1: s.rr1, expectBars: s.expectBars ?? null, edgeOk: s.edge?.ok ?? false, edgeWhy: s.edge?.why ?? "" } : null,
+      account: p.account, riskPct: p.riskPct,
+    };
+    const messages = history.slice(-20).map((m) => ({ role: (m.who === "me" ? "user" : "assistant") as "user" | "assistant", content: m.text }));
+    const a = await qm.ask(p.appKey, messages, context);
+    say("qm", a.reply, a.brain);
+    for (const act of a.actions ?? []) await doAction(act);
+  };
+
+  const doAction = async (act: QmAction) => {
+    if (act.type === "go") { if (VIEW_LABEL[act.page]) { p.go(act.page); say("qm", `Opening ${VIEW_LABEL[act.page]![0]}.`); } return; }
+    if (act.type === "paper_open") { say("qm", await askOpen(act.symbol.split(":").pop() ?? act.symbol, act.amount)); return; }
+    if (act.type === "paper_close") {
+      const st = await paper.state(p.appKey);
+      const t = st.open.find((x) => x.id === act.id);
+      if (!t) { say("qm", "I could not find that open paper trade any more."); return; }
+      setPending({ kind: "close", ids: [t.id], labels: [t.label] });
+      say("qm", `Close PAPER trade: ${t.label} (${t.dir === "long" ? "buy" : "sell"}, entry ${fmt(t.entry)}) at the market price?\nReply "yes" or "no".`);
+    }
+  };
+
+  const loadNotes = async () => { if (!p.appKey) { p.onNeedKey(); return; } try { setNotes(await qm.memory(p.appKey)); } catch (e) { say("qm", `Could not load my notes: ${(e as Error).message}`); } };
+  const forget = async (id: string) => { try { await qm.forget(p.appKey, id); setNotes((n) => (n ? n.filter((x) => x.id !== id) : n)); } catch (e) { say("qm", `Could not forget that: ${(e as Error).message}`); } };
+
   const confirm = async (yes: boolean) => {
     const pd = pending; setPending(null);
     if (!pd) { say("qm", "Nothing is waiting for confirmation."); return; }
@@ -202,49 +224,72 @@ export default function Quartermaster(p: Props) {
     setBusy(false);
   };
 
-  const run = async (raw: string) => {
+  const run = async (raw: string, history: Msg[]) => {
     const c = parseCommand(raw);
-    if (c.intent === "yes") return confirm(true);
-    if (c.intent === "no") return confirm(false);
+    const local = isLocal(c.intent, raw, !!pending);
+    if (local && c.intent === "yes") return confirm(true);
+    if (local && c.intent === "no") return confirm(false);
     setPending(null);
     setBusy(true);
     try {
+      if (!local) { await askAi(history); setBusy(false); return; }
       let r = "";
       switch (c.intent) {
         case "help": r = HELP; break;
-        case "where": r = where(); break;
-        case "best": r = await best(); break;
-        case "plan": r = await plan(c.amount, c.hours); break;
         case "paperOpen": r = await askOpen(c.symbol, c.amount); break;
         case "close": r = await askClose(c.symbol); break;
         case "trades": r = await trades(); break;
         case "go": if (c.page && VIEW_LABEL[c.page]) { p.go(c.page); r = `Opening ${VIEW_LABEL[c.page]![0]}.`; } else r = "I don't know that page."; break;
-        case "quick": r = "Honest answer: Viko's lab found no proven edge for quick trades. On 15m charts the average was -0.08R over 1,280 setups, on 1h -0.04R over 3,359, and forex lost -0.08R to -0.25R. Only the daily-chart wave-3 buy on stocks, funds, indices and commodities tested positive, and it takes weeks.\nIf you want to practise intraday anyway, I can open PAPER trades only: say \"best trades\", then \"paper buy <symbol> <amount>\"."; break;
-        case "real": p.go("picks"); r = "I never place real-money orders from chat. I've opened Today's picks: tick a setup and use the real-money button there (or My trades / Brokers). Real orders always need your own confirmation on that page. For practice, say \"paper buy <symbol> <amount>\"."; break;
-        default: r = "I didn't get that. Closest commands: \"best trades\", \"I have $500, take profit in 3 days\", \"paper buy TM 2000\", \"show my trades\", \"where am I\", \"go to paper\". Say \"help\" for all.";
+        default: r = "I could not read that as a command."; break;
       }
       say("qm", r);
     } catch (e) { say("qm", `Sorry, that failed: ${(e as Error).message}`); }
     setBusy(false);
   };
 
-  const send = () => { const t = text.trim(); if (!t || busy) return; setText(""); say("me", t); void run(t); };
+  const send = () => {
+    const t = text.trim(); if (!t || busy) return;
+    setText("");
+    const mine: Msg = { id: ++nextId.current, who: "me", text: t };
+    setMsgs((m) => [...m, mine].slice(-30));
+    void run(t, [...msgs, mine]);
+  };
 
   return (
     <>
-      <button type="button" className="qm-fab" title="Viko Quartermaster" aria-label="Viko Quartermaster: open command chat" aria-expanded={open} onClick={() => setOpen((o) => !o)}>QM</button>
+      {!(open && vh !== null && window.innerWidth <= 700) && <button type="button" className="qm-fab" title="Viko Quartermaster" aria-label="Viko Quartermaster: open assistant" aria-expanded={open} onClick={() => setOpen((o) => !o)}>QM</button>}
       {open && (
-        <div className="qm-panel" role="dialog" aria-label="Viko Quartermaster chat" onKeyDown={(e) => { if (e.key === "Escape") { setOpen(false); } }}>
-          <div className="qm-head"><b>Viko Quartermaster</b><button type="button" className="qm-x" aria-label="Close Quartermaster" onClick={() => setOpen(false)}>x</button></div>
+        <div className={`qm-panel${big ? " big" : ""}`} style={vh && window.innerWidth <= 700 ? { height: vh } : undefined} role="dialog" aria-label="Viko Quartermaster chat" onKeyDown={(e) => { if (e.key === "Escape") { setOpen(false); } }}>
+          <div className="qm-head">
+            <b>Viko Quartermaster</b>
+            <span className="qm-head-btns">
+              <button type="button" className="qm-x qm-expand" aria-label={big ? "Make smaller" : "Full screen"} onClick={() => setBig((b) => !b)}>{big ? "\u2921" : "\u2922"}</button>
+              <button type="button" className="qm-x" aria-label="Close Quartermaster" onClick={() => setOpen(false)}>{"\u2715"}</button>
+            </span>
+          </div>
           <div className="qm-list" role="log" aria-live="polite" aria-label="Messages">
-            {msgs.length === 0 && <p className="qm-msg qm">Hi, I'm the Quartermaster. Type "help" to see what I can do. I never place real-money orders.</p>}
-            {msgs.map((m) => <p key={m.id} className={`qm-msg ${m.who}`}>{m.text}</p>)}
+            {msgs.length === 0 && <div className="qm-msg qm"><p>Hi, I'm the Quartermaster. Ask me anything about your trades, today's picks or what the lab proved. I never place real-money orders.</p></div>}
+            {msgs.map((m) => (
+              <div key={m.id} className={`qm-msg ${m.who}`}>
+                {m.who === "qm" ? <Md text={m.text} /> : <p>{m.text}</p>}
+                {m.brain && <span className="qm-badge">{m.brain === "claude" ? "Claude" : "Free AI"}</span>}
+              </div>
+            ))}
             {pending && <div className="qm-actions"><button type="button" className="btn primary" disabled={busy} onClick={() => void confirm(true)}>Confirm</button><button type="button" className="btn" disabled={busy} onClick={() => void confirm(false)}>Cancel</button></div>}
-            {busy && <p className="qm-msg qm">Working...</p>}
+            {busy && <div className="qm-msg qm qm-think"><p>thinking{"\u2026"}</p></div>}
             <div ref={endRef} />
           </div>
+          {showMem && (
+            <div className="qm-mem">
+              <b>What I remember</b>
+              {notes === null ? <p>Loading{"\u2026"}</p> : notes.length === 0 ? <p>Nothing yet. Tell me a preference and I will keep it.</p> : (
+                <ul>{notes.map((n) => <li key={n.id}><span>{n.note}</span><button type="button" className="btn" aria-label={`Forget: ${n.note}`} onClick={() => void forget(n.id)}>Forget</button></li>)}</ul>
+              )}
+            </div>
+          )}
+          <div className="qm-foot"><button type="button" className="qm-link" onClick={() => { const v = !showMem; setShowMem(v); if (v) void loadNotes(); }}>{showMem ? "Hide what I remember" : "What I remember"}</button></div>
           <form className="qm-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
-            <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} aria-label="Type a command" placeholder='Try "best trades"' autoComplete="off" />
+            <textarea ref={inputRef} rows={1} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} aria-label="Message the Quartermaster" placeholder="Ask anything, or try paper buy TM 2000" autoComplete="off" />
             <button type="submit" className="btn primary" disabled={busy || !text.trim()} aria-label="Send">Send</button>
           </form>
         </div>

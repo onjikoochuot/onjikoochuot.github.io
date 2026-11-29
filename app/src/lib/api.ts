@@ -202,6 +202,23 @@ export async function getPicks(): Promise<{ rows: PickRow[]; now: number }> {
   return r.json();
 }
 
+// ---------- Quartermaster AI assistant ----------
+export const QM = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-qm";
+export type QmAction = { type: "paper_open"; symbol: string; amount: number } | { type: "paper_close"; id: string } | { type: "go"; page: string };
+export type QmAnswer = { reply: string; actions: QmAction[]; brain: "claude" | "free" };
+export type QmNote = { id: string; at: string; kind: string; note: string };
+async function qfetch(key: string, body?: unknown, query = "") {
+  const r = await fetch(`${QM}${query}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", "x-viko-key": key }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? `Quartermaster request failed (${r.status}).`);
+  return j;
+}
+export const qm = {
+  ask: (key: string, messages: { role: "user" | "assistant"; content: string }[], context: Record<string, unknown>): Promise<QmAnswer> => qfetch(key, { messages: messages.slice(-20), context }),
+  memory: async (key: string): Promise<QmNote[]> => (await qfetch(key, undefined, "?route=memory")).notes ?? [],
+  forget: (key: string, id: string) => qfetch(key, { route: "forget", id }),
+};
+
 // ---------- Binance USD-M futures (real or demo orders, keys stay on the server) ----------
 export const BINANCE = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-binance";
 export type BnMode = "demo" | "live";

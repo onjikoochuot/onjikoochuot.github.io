@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { fmt } from "../engine/analyze";
 import { duration, TF_HOURS } from "../engine/layman";
 import { costsFor, roundTripPct } from "../engine/costs";
-import { getPicks, type PickRow } from "../lib/api";
+import { getPicks, paper, type PickRow } from "../lib/api";
+import ConfirmButton from "./Confirm";
 import { isTested } from "../lib/tested";
 import { isFresh } from "./Picks";
 
@@ -39,7 +40,27 @@ function clockHours(symbol: string, tf: string, bars: number, now: number): numb
   return (t - now) / 3600000;
 }
 
-export default function PlanDay({ onOpen }: { appKey: string; onNeedKey: () => void; account: number; onOpen: (id: string, tf: string) => void }) {
+const keyOf = (x: { r: PickRow }) => x.r.symbol + "|" + x.r.tf;
+const pct = (x: number) => `${(Math.abs(x) * 100).toFixed(1)}%`;
+
+export default function PlanDay({ appKey, onNeedKey, onOpen }: { appKey: string; onNeedKey: () => void; account: number; onOpen: (id: string, tf: string) => void }) {
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [total, setTotal] = useState(2000);
+  const [split, setSplit] = useState<"equal" | "risk">("equal");
+  const [balance, setBalance] = useState<number | null>(null);
+  const [riskPct, setRiskPct] = useState(0.5);
+  const [openSyms, setOpenSyms] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!appKey) return;
+    paper.state(appKey).then((st) => {
+      const b = Number(st.account?.balance);
+      setBalance(Number.isFinite(b) ? b : null);
+      if (Number(st.account?.risk_pct) > 0) setRiskPct(Number(st.account.risk_pct));
+      setOpenSyms((st.open ?? []).map((t) => t.symbol));
+    }).catch(() => {});
+  }, [appKey]);
   const [rows, setRows] = useState<PickRow[]>([]);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
@@ -79,13 +100,53 @@ export default function PlanDay({ onOpen }: { appKey: string; onNeedKey: () => v
     return `${tested.length} tested setup${tested.length === 1 ? "" : "s"} expected to reach target 1 within ${TABS.find((t) => t[0] === tab)![1]}${practice.length ? `, plus ${practice.length} practice-only` : ""}. Tested means the setup type had a positive average after costs in past data; any single trade can still lose.`;
   })();
 
-  const line = ({ r, hours, loss, gain }: Row) => {
-    const s = r.setup!;
+  const shown = [...tested, ...practice.slice(0, 30)];
+  const chosen = shown.filter((x) => sel.has(keyOf(x)));
+  const toggle = (k: string) => setSel((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const allOn = shown.length > 0 && shown.every((x) => sel.has(keyOf(x)));
+  const selectAll = () => setSel((p) => { const n = new Set(p); shown.forEach((x) => (allOn ? n.delete(keyOf(x)) : n.add(keyOf(x)))); return n; });
+  // Loss and gain per $1 staked, so any amount scales linearly.
+  const weights = chosen.map((x) => (split === "risk" ? 1 / (x.loss / STAKE) : 1));
+  const wsum = weights.reduce((a, b) => a + b, 0);
+  const plan = chosen.map((x, i) => {
+    const amt = wsum > 0 && total > 0 ? (total * weights[i]!) / wsum : 0;
+    return { x, amt, loss: (amt * x.loss) / STAKE, gain: (amt * x.gain) / STAKE };
+  });
+  const sumLoss = plan.reduce((a, p) => a + p.loss, 0), sumGain = plan.reduce((a, p) => a + p.gain, 0), sumAmt = plan.reduce((a, p) => a + p.amt, 0);
+  const budget = balance != null ? (balance * riskPct / 100) * chosen.length : null;
+  const overBudget = budget != null && sumLoss > budget * 1.0001;
+  const symCount = new Map<string, number>();
+  chosen.forEach((x) => symCount.set(x.r.symbol, (symCount.get(x.r.symbol) ?? 0) + 1));
+  const sameSel = [...symCount.entries()].filter(([, n]) => n > 1).map(([k]) => chosen.find((x) => x.r.symbol === k)!.r.label);
+  const alreadyOpen = chosen.filter((x) => openSyms.includes(x.r.symbol)).map((x) => x.r.label);
+
+  const openAll = async () => {
+    if (!appKey) { onNeedKey(); return; }
+    setBusy(true); setResults({});
+    for (const { x, amt } of plan) {
+      const r = x.r, s = r.setup!;
+      let msg = "Opened";
+      try {
+        await paper.open(appKey, { symbol: r.symbol, label: r.label, tf: r.tf, dir: s.dir, stop: s.stop, target1: s.target1, target2: s.target2, setup: `${s.name}, ${r.tf}`, score: r.score ?? 0, tip: "", source: "manual", amount: Math.round(amt * 100) / 100 });
+      } catch (e) { msg = `Failed: ${(e as Error).message}`; }
+      setResults((p) => ({ ...p, [keyOf(x)]: msg }));
+    }
+    setBusy(false);
+    paper.state(appKey).then((st) => setOpenSyms((st.open ?? []).map((t) => t.symbol))).catch(() => {});
+  };
+
+  const line = (x: Row) => {
+    const { r, hours, loss, gain } = x, s = r.setup!, k = keyOf(x);
     return (
-      <div className="pd-row" key={r.symbol + r.tf}>
-        <div><b>{r.label}</b> <span className="sub">{r.tf} · {s.dir === "long" ? "Buy" : "Sell"} · {s.name}</span></div>
+      <div className="pd-row" key={k}>
+        <label className="pd-check"><input type="checkbox" checked={sel.has(k)} onChange={() => toggle(k)} aria-label={`Select ${r.label}`} /></label>
+        <div><b>{r.label}</b> <span className="sub">{r.tf} · {s.dir === "long" ? "Buy" : "Sell"} · {s.name}</span>
+          <span className="sub pd-rule">Rules agree: {r.score != null ? `${Math.round(r.score)}%` : "n/a"} · Verdict: {r.verdict ?? "n/a"} · {x.tested ? "Tested edge" : "Practice only"}</span>
+          {results[k] && <span className={results[k]!.startsWith("Failed") ? "err" : "ok-msg"}>{results[k]}</span>}
+        </div>
         <div className="mono">
           Entry {fmt(s.entry)} · Stop {fmt(s.stop)} · T1 {fmt(s.target1)}
+          <span className="sub">{pct(mv(s.dir, r.price, s.stop))} to stop · {pct(mv(s.dir, r.price, s.target1))} to T1 (from live {fmt(r.price)})</span>
           <span className="sub">About {duration(hours)} to T1 · on {usd(STAKE)}, no leverage: <span className="neg">lose ~{usd(loss)}</span> at stop, <span className="pos-c">gain ~{usd(gain)} if half closes at T1</span> (rest at break-even, after costs)</span>
         </div>
         <button className="btn" onClick={() => onOpen(r.symbol, r.tf)}>Open</button>
@@ -103,6 +164,28 @@ export default function PlanDay({ onOpen }: { appKey: string; onNeedKey: () => v
       {loading ? <p className="muted">Loading the latest scan…</p> : (
         <>
           <p className="muted">{head}</p>
+          {shown.length > 0 && (
+            <div className="card pd-multi">
+              <label className="pd-all"><input type="checkbox" checked={allOn} onChange={selectAll} /> Select all in this tab ({shown.length})</label>
+              <label className="pd-field">Total cash $<input type="number" min={1} step="any" inputMode="decimal" value={total || ""} onChange={(e) => setTotal(Math.max(0, Number(e.target.value)))} aria-label="Total cash" /></label>
+              <div className="seg" role="radiogroup" aria-label="Split">{([["equal", "Equal"], ["risk", "By risk"]] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={split === v} className={split === v ? "on" : ""} onClick={() => setSplit(v)}>{l}</button>)}</div>
+              <span className="sub">{split === "risk" ? "Each trade loses the same dollars at its stop; amounts add up to the total cash." : "The same amount in each trade."} {chosen.length} selected.</span>
+              {chosen.length > 0 && (
+                <>
+                  <div className="pd-table-wrap"><table className="pd-table mono">
+                    <thead><tr><th>Trade</th><th>Amount</th><th>Loss at stop</th><th>Gain at T1 (half)</th></tr></thead>
+                    <tbody>{plan.map(({ x, amt, loss, gain }) => <tr key={keyOf(x)}><td>{x.r.label} <span className="sub">{x.r.tf}</span></td><td>{usd(amt)}</td><td className="neg">-{usd(loss)}</td><td className="pos-c">+{usd(gain)}</td></tr>)}</tbody>
+                    <tfoot><tr><td>Total</td><td>{usd(sumAmt)}</td><td className="neg">-{usd(sumLoss)}</td><td className="pos-c">+{usd(sumGain)}</td></tr></tfoot>
+                  </table></div>
+                  {overBudget && <p className="err">Warning: total loss at stops ({usd(sumLoss)}) is above your risk budget ({usd(budget!)} = balance x {riskPct}% x {chosen.length} trades). You can still go ahead.</p>}
+                  {sameSel.length > 0 && <p className="err">Warning: more than one selected trade is in the same market: {sameSel.join(", ")}.</p>}
+                  {alreadyOpen.length > 0 && <p className="err">Warning: you already have an open paper trade in {alreadyOpen.join(", ")}.</p>}
+                  <ConfirmButton className="btn primary" label={busy ? "Opening…" : `Open ${chosen.length} paper trade${chosen.length === 1 ? "" : "s"}`} question={`Open ${chosen.length} paper trade${chosen.length === 1 ? "" : "s"} for ${usd(sumAmt)}?`} yes="Yes, open" onConfirm={openAll} disabled={!(total > 0)} busy={busy} />
+                </>
+              )}
+              <p className="sub">Real-money orders: open each from Today's picks (needs your confirmation per trade).</p>
+            </div>
+          )}
           {fit.length === 0 && tab !== "168" && <p className="muted">Try the 7 days tab.</p>}
           {tested.length > 0 && <div className="card">{tested.map(line)}</div>}
           {practice.length > 0 && (

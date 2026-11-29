@@ -23,14 +23,15 @@ await pg.route(/supabase\.co/, (route) => {
   const json = (x) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(x) });
   if (u.pathname.endsWith("viko-picks/list")) return json({ rows, now });
   if (u.pathname.endsWith("viko-paper/state")) return json({ account: { balance: 10123.45, risk_pct: 1, watchlist: [], auto_level: "approved" }, open: [], closed: [], events: [], now });
+  if (u.pathname.includes("viko-qm")) return json({ reply: "**HD** is the tested setup. Want a $2,000 paper trade?", actions: [{ type: "paper_open", symbol: "HD", amount: 2000 }], brain: "free" });
   if (u.pathname.endsWith("viko-paper/open")) { const b = JSON.parse(route.request().postData()); opened.push(`${b.label}:${b.amount}`); return json({ trade: { id: "x" } }); }
   return json({ ok: true, rows: [], quotes: {}, candles: [] });
 });
 await pg.goto("http://localhost:4329/#plan"); await pg.waitForTimeout(1500);
 console.log("plan:", (await pg.locator("main").innerText()).slice(0, 600).replace(/\n+/g, " | "));
 await pg.screenshot({ path: "/tmp/plan.png" });
-await pg.getByRole("button", { name: /Quartermaster/i }).first().click(); await pg.waitForTimeout(300);
-const inp = pg.locator(".qm-form input");
-for (const m of ["help", "best trades", "I have $500, take profit in 3 days", "paper buy HD 2000", "yes", "quick money", "go to paper"]) { await pg.locator(".qm-form input").fill(m); await pg.locator(".qm-form input").press("Enter"); await pg.waitForTimeout(700); if (m === "quick money") { await pg.screenshot({ path: "/tmp/qm.png" }); console.log("chat:", (await pg.locator(".qm-list").innerText()).replace(/\n+/g, " | ").slice(0, 3000)); } }
+await pg.locator(".qm-fab").click(); await pg.waitForTimeout(300);
+const inp = pg.locator(".qm-form textarea");
+for (const m of ["help", "what is the best trade for 3 days with $500?", "yes", "paper buy HD 2000", "yes", "quick money", "go to paper"]) { await pg.locator(".qm-form textarea").fill(m); await pg.locator(".qm-form textarea").press("Enter"); await pg.waitForTimeout(700); if (m === "quick money") { await pg.screenshot({ path: "/tmp/qm.png" }); console.log("chat:", (await pg.locator(".qm-list").innerText()).replace(/\n+/g, " | ").slice(0, 3000)); } }
 console.log("opened:", opened, "url:", pg.url(), "errors:", errs);
 await b.close(); srv.close();
