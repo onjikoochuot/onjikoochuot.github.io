@@ -13,6 +13,7 @@ Viko is a rules-based trading app (Elliott Wave per Glenn Neely + Wyckoff) with 
 
 ## Current approval rule (read `testedEdge()` in `app/src/engine/analyze.ts` for the truth)
 Daily chart, buy only, wave-3 entry, close above EMA200, stop ≥ 1.5× ATR, stocks/funds/indices/commodities only (not crypto, not forex); plus trigger fired, no must-pass rule broken, reward ≥ 1.5R. Nov 29 2026 re-run with gap-aware stop fills: 975 trades, 43% wins, +0.23R after costs, +0.30R on the newest 30% (old stop-price fills showed 997 trades, +0.26R). Default risk 0.5% per trade.
+Exit (owner decision Nov 30 2026): nothing closes at target 1; the whole position takes profit at target 2 or exits on the trailing stop (`SPLIT_AT_T1` in viko-auto and viko-paper).
 
 ## Safety (never break these)
 - Never place real-money trades, change broker keys or real-money settings, delete user data, turn on the paper autopilot, or loosen daily limits on your own. Propose instead.
