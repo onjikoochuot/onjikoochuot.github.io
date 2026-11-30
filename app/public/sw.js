@@ -1,5 +1,5 @@
 // Viko service worker: app shell offline, network-first for pages, cache-first for built assets. Market data is never cached here.
-const CACHE = "viko-v1.10.1";
+const CACHE = "viko-v1.10.2";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./index.html", "./manifest.webmanifest", "./icon-192.png"]))); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
@@ -15,6 +15,19 @@ self.addEventListener("push", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || "./#auto";
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => { const c = cs.find((x) => "focus" in x); if (c) { c.navigate(url).catch(() => {}); return c.focus(); } return self.clients.openWindow(url); }));
+  // Absolute URL inside the app's scope, so the installed app (not a browser tab) opens it.
+  const url = new URL((e.notification.data && e.notification.data.url) || "./#auto", self.registration.scope).href;
+  const hash = new URL(url).hash;
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    // Prefer a window that is already showing Viko; focus can be refused on some phones, so always fall back to opening.
+    for (const c of cs.filter((x) => x.url.startsWith(self.registration.scope))) {
+      try {
+        const f = await c.focus();
+        if (hash) f.postMessage({ type: "viko-go", hash });
+        return;
+      } catch { /* try the next window, then open a fresh one */ }
+    }
+    try { await self.clients.openWindow(url); } catch { /* nothing else we can do */ }
+  })());
 });
