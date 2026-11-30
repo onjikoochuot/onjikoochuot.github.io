@@ -1,0 +1,2 @@
+# Viko lab: 16829 setups, 207 market-timeframe series
+ALL                                n=16829  win= 42.7%  avgR=-0.026  t= -2.7  totalR=  -429.3
