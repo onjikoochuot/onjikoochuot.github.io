@@ -43,7 +43,8 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
     const h = (p.expectBars ?? 3) * (TF_HOURS[p.tf as Tf] ?? 1);
     // Estimated fees and slippage (see Track record): a target exit is a limit order, a stop-loss exit is a market order.
     const c = costsFor(p.symbol), costWin = per * roundTripPct(c, false), costLoss = per * roundTripPct(c, true);
-    return { p, cost: costLoss, loss: per * move(p.stop) + costLoss, p1: (per / 2) * move(p.target1) - costWin, p2: (per / 2) * move(p.target1) + (per / 2) * move(p.target2) - costWin, h0: h * 0.6, h1: h * 1.6 };
+    return { p, cost: costLoss, loss: per * move(p.stop) + costLoss, p1: per * 0.5 * move(p.target1) - costLoss, p2: per * move(p.target2) - costWin, // p1: reaches target 1 then turns back (trailing stop locks in half the gain); p2: whole position closes at target 2
+    h0: h * 0.6, h1: h * 1.6 };
   });
   const tot = rows.reduce((a, r) => ({ money: a.money + per, cost: a.cost + r.cost, loss: a.loss + r.loss, p1: a.p1 + r.p1, p2: a.p2 + r.p2, h0: Math.max(a.h0, r.h0), h1: Math.max(a.h1, r.h1) }), { money: 0, cost: 0, loss: 0, p1: 0, p2: 0, h0: 0, h1: 0 });
   const riskBudget = balance != null && Number.isFinite(balance) ? balance * riskPct / 100 : null;
@@ -111,7 +112,7 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
                       <div><dt>{!many && wait.mode === "price" && wait.level ? "Opens at" : "Price now"}</dt><dd>{fmt(!many && wait.mode === "price" && wait.level ? wait.level : p.entry)}</dd></div>
                       <div><dt>Stop-loss</dt><dd className="neg">{fmt(p.stop)} ({pc(Math.abs(p.stop - p.entry) / p.entry)})</dd></div>
                       <div><dt>Target 1 / 2</dt><dd className="pos-c">{fmt(p.target1)} / {fmt(p.target2)}</dd></div>
-                      <div><dt>Profit</dt><dd className="pos-c">{usd(p1)} to {usd(p2)}</dd></div>
+                      <div><dt>Profit</dt><dd className="pos-c">{usd(p1)} if it turns back after target 1, {usd(p2)} at target 2</dd></div>
                       <div><dt>If stopped</dt><dd className="neg">{usd(-loss)}</dd></div>
                     </dl>
                     <p className="sub">Target 1 likely in {Math.round(h0) < 48 ? `${Math.max(1, Math.round(h0))}–${Math.round(h1)} hours` : `${Math.round(h0 / 24)}–${Math.round(h1 / 24)} days`} (around {when(h0)}).</p>
@@ -119,8 +120,8 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
                 ))}</ul>
                 <div className="day-sum card">
                   <div><span className="sub">Paper money going in</span><b className="mono">${tot.money.toFixed(2)}</b></div>
-                  <div><span className="sub">Expected profit (target 1)</span><b className="pos-c mono">{usd(tot.p1)}</b></div>
-                  <div><span className="sub">If it runs to target 2</span><b className="pos-c mono">{usd(tot.p2)}</b></div>
+                  <div><span className="sub">If it reaches target 1, then turns back</span><b className="pos-c mono">{usd(tot.p1)}</b></div>
+                  <div><span className="sub">If it reaches target 2</span><b className="pos-c mono">{usd(tot.p2)}</b></div>
                   <div><span className="sub">If the stop-loss is hit</span><b className="neg mono">{usd(-tot.loss)}</b></div>
                 </div>
                 <p className="sub">These figures are after estimated fees and slippage of up to ${tot.cost.toFixed(2)}, like a real broker would charge.</p>

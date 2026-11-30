@@ -26,7 +26,7 @@ export default function OpenTradeNote({ appKey, symbol }: { appKey: string; symb
       {open.map((t, i) => (
         <p key={i}>
           <b>You have an open {t.kind.toLowerCase()} {t.dir === "long" ? "buy" : "sell"} here</b> ({t.tf}, opened {new Date(t.opened).toLocaleDateString()} at {fmt(t.entry)}).
-          {" "}It follows its own plan: stop-loss now {fmt(t.stop)}{t.t1 ? ", target 1 already reached and half taken as profit" : `, target 1 ${fmt(t.target1)}`}, trailing stop on. Manage it under {t.kind === "Paper" ? "Paper" : "My trades"}.
+          {" "}It follows its own plan: stop-loss now {fmt(t.stop)}{t.t1 ? ", target 1 already reached (the stop now locks in profit)" : `, target 1 ${fmt(t.target1)}`}, trailing stop on. Manage it under {t.kind === "Paper" ? "Paper" : "My trades"}.
         </p>
       ))}
       <p className="sub">The verdict below only answers "should I open a <i>new</i> trade right now?". A setup is approved on the day its entry signal fires; after that day it shows as "don't enter now" even when the trade you already took is fine. That isn't a reason to close your trade: only its stop-loss, targets or time limit should do that.</p>

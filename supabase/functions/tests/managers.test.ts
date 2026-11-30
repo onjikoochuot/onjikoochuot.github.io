@@ -188,7 +188,7 @@ Deno.test("Deriv: stop amount tightens, break-even, then Viko closes when price 
 });
 
 // ---------------------------------------------------------------- Paper (hourly candles)
-Deno.test("Paper: stop trails on 15-minute candles, half closes at target 1, the rest at the trailing stop", async () => {
+Deno.test("Paper: stop trails on 15-minute candles, target 1 is noted (nothing closed), the whole trade exits at the trailing stop", async () => {
   const open = Math.floor(Date.now() / 900e3) * 900 - 10 * 900 - 37; // opened mid-candle
   const first = Math.ceil(open / 900) * 900;
   const bars = [[99, 98, 99], [105, 101, 104.5], [108, 103, 107.5], [111, 106, 110.5], [116, 110.5, 115.5], [114, 109, 109.5]].map(([h, l, c], i) => [(first - 900 + i * 900) * 1000, l, h, l, c, 1000].map(String)); // the first candle started before the trade opened and must be skipped
@@ -199,13 +199,25 @@ Deno.test("Paper: stop trails on 15-minute candles, half closes at target 1, the
   const stops = db.writes.filter((x: any) => x.table === "viko_paper_trades" && x.op === "update" && x.value.stop !== undefined && x.value.peak !== undefined).map((x: any) => x.value.stop);
   assertEquals(stops.slice(0, 4), [97.5, 100, 105.5, 110]);
   const closes = db.writes.filter((x: any) => x.table === "viko_paper_events" && x.op === "insert").map((x: any) => x.value.kind);
-  assert(closes.includes("target1"), "half closed at target 1");
-  assert(closes.includes("trailing"), "rest closed by the trailing stop");
+  assert(closes.includes("target1"), "target 1 noted");
+  assert(closes.includes("trailing"), "whole position closed by the trailing stop");
   assertEquals(t.status, "closed");
-  // Half at the 110 target (limit, no slippage) and half at the 110 stop (market order: 0.08% slippage), each minus the 0.05% fee.
+  // Nothing closes at target 1 (owner decision Nov 30 2026): all 5 units exit at the 110 stop (market order: 0.08% slippage), minus the 0.05% fee.
   const stopFill = 110 * (1 - 0.0008);
-  assertAlmostEquals(Number(t.realized), 2.5 * 10 - 2.5 * 110 * 0.0005 + 2.5 * (stopFill - 100) - 2.5 * stopFill * 0.0005, 1e-9);
+  assertAlmostEquals(Number(t.realized), 5 * (stopFill - 100) - 5 * stopFill * 0.0005, 1e-9);
   assert(Number(t.fees) > 0, "fees recorded");
+});
+
+Deno.test("Binance: with no half-close, target 1 is detected by price, the position stays whole and the target-2 order stays", async () => {
+  const { w } = binance("stop");
+  w.algos = w.algos.filter((a: any) => a.orderType !== "TAKE_PROFIT"); // no T1 order is placed any more
+  const db = fakeDb(), p: any = { ...base(), broker: "binance", broker_symbol: "TESTUSDT", refs: { scale: 1, tick: 0.01 } };
+  w.mark = 109; await auto.manageBinance(db, p, false); apply(db, p);
+  assert(!p.t1_hit, "not at target 1 yet");
+  w.mark = 111; await auto.manageBinance(db, p, false); apply(db, p);
+  assert(p.t1_hit, "target 1 reached by price");
+  assertEquals(w.amt, 10, "nothing was closed");
+  assert(w.algos.some((a: any) => a.orderType === "TAKE_PROFIT_MARKET"), "target-2 order must stay");
 });
 
 Deno.test("Shorts mirror exactly (Binance)", async () => {

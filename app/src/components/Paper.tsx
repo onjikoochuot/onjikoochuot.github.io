@@ -69,7 +69,7 @@ export default function Paper({ appKey, onNeedKey, watchlist, onOpenMarket }: { 
   return (
     <section className="view paper">
       <header className="view-head">
-        <div><h2>Paper trading</h2><p>Pretend money, real live prices. The stop-loss trails each 15-minute candle's best price exactly like real trades (risk halved, then break-even, then profit locked), and half of each trade closes at target 1.</p></div>
+        <div><h2>Paper trading</h2><p>Pretend money, real live prices. The stop-loss trails each 15-minute candle's best price exactly like real trades (risk halved, then break-even, then profit locked); nothing closes at target 1: the whole trade takes profit at target 2 or exits on the trailing stop.</p></div>
       </header>
       {err && <p className="err">{err}</p>}
       <WaitingOrders appKey={appKey} kind="paper" />
@@ -134,7 +134,7 @@ export default function Paper({ appKey, onNeedKey, watchlist, onOpenMarket }: { 
                 <div><dt>Stop{t.t1_hit ? " (moved)" : ""}</dt><dd className="bear">{fmt(t.stop)}</dd></div>
                 <div><dt>{t.t1_hit ? "Target 2" : "Target 1"}</dt><dd className="bull">{fmt(t.t1_hit ? t.target2 : t.target1)}</dd></div>
               </dl>
-              <p className="pos-meta">{t.setup} on {t.tf}, opened {new Date(t.opened_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}{t.t1_hit ? ". Half already banked at target 1." : "."}{t.close_by ? ` Closes by ${new Date(t.close_by).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} at the latest.` : ""}</p>
+              <p className="pos-meta">{t.setup} on {t.tf}, opened {new Date(t.opened_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}{t.t1_hit ? ". Target 1 reached; the stop now locks in profit." : "."}{t.close_by ? ` Closes by ${new Date(t.close_by).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} at the latest.` : ""}</p>
               {t.tip && <details className="pos-tip"><summary>The tip behind this trade</summary><p>{t.tip}</p></details>}
               <ConfirmButton className="btn ghost" busy={busy === t.id} label={busy === t.id ? "Closing…" : "Close at market price"} question={`Close ${t.label} now at the market price?`} yes="Yes, close it" onConfirm={() => close(t.id)} />
             </li>

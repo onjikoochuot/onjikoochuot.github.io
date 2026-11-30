@@ -56,7 +56,7 @@ export default function OrderTicket({ side: initial, label, price, atr, setup, b
         <label>Paper money to put in ($)<input type="number" min={1} step="any" inputMode="decimal" value={amount || ""} onChange={(e) => { const v = Math.max(0, Number(e.target.value)); setAmount(v); save("paperAmount", v); }} /></label>
         <label>Stop-loss<input type="number" inputMode="decimal" step="any" value={stop === "" ? defaults.stop : stop} onChange={(e) => setStop(e.target.value)} /></label>
         <label>Take-profit (target 1)<input type="number" inputMode="decimal" step="any" value={t1 === "" ? defaults.t1 : t1} onChange={(e) => setT1(e.target.value)} /></label>
-        <p className="ctx-note">{useSetup ? "Pre-filled from Viko's wave setup." : "Pre-filled from recent volatility: stop 1.5× the average bar range away, target twice as far."} Half closes at target 1; the rest runs to {fmt(t2)}.</p>
+        <p className="ctx-note">{useSetup ? "Pre-filled from Viko's wave setup." : "Pre-filled from recent volatility: stop 1.5× the average bar range away, target twice as far."} Nothing closes at target 1; the whole trade takes profit at {fmt(t2)}, or exits on the trailing stop.</p>
         <dl className="levels">
           <div><dt>Risk to stop</dt><dd className="mono bear">{((risk / price) * 100).toFixed(2)}%</dd></div>
           <div><dt>Reward : risk</dt><dd className={`mono ${rr >= 2 ? "bull" : ""}`}>{rr.toFixed(2)}</dd></div>

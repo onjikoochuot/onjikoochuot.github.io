@@ -25,10 +25,11 @@ export async function yahooRaw(sym: string, interval: "1d" | "60m", range: strin
 export const kindOf = (s: string) => { const l = costsFor(s).label; return l.startsWith("major") ? "major" : l.startsWith("smaller") ? "alt" : l.startsWith("currency") ? "fx" : l.startsWith("commodity") ? "commod" : "stock/index"; };
 
 /**
- * Viko's real management, candle by candle: half at target 1, trailing stop on the rest, target 2, time limit. Returns R after costs.
+ * Viko's real management, candle by candle: target 1 noted (half closed there only if splitAtT1), trailing stop, target 2, time limit. Returns R after costs.
+ * splitAtT1=false is the live rule since Nov 30 2026 (owner decision after lab/exit-paired.mjs); true reproduces the older lab runs.
  * gap=true: a stop gapped through fills at the bar's open (the worse of stop and open), then slippage. gap=false: the old fill at the stop.
  */
-export function manage(c: Candle[], i: number, s: { dir: "long" | "short"; stop: number; target1: number; target2: number }, sym: string, maxHold: number, gap = true) {
+export function manage(c: Candle[], i: number, s: { dir: "long" | "short"; stop: number; target1: number; target2: number }, sym: string, maxHold: number, gap = true, splitAtT1 = false) {
   const long = s.dir === "long", cost = costsFor(sym);
   const entry = marketFill(c[i].c, long ? "buy" : "sell", cost);
   const risk = Math.abs(entry - s.stop);
@@ -41,7 +42,7 @@ export function manage(c: Candle[], i: number, s: { dir: "long" | "short"; stop:
     const b = c[k];
     const stopHit = long ? b.l <= stop : b.h >= stop;
     if (stopHit) { close(gap ? (long ? Math.min(stop, b.o) : Math.max(stop, b.o)) : stop, left, true); exitI = k; how = stop === s.stop ? "stop" : (long ? stop > entry : stop < entry) ? "trail-profit" : "trail"; if (t1First === null) t1First = false; break; }
-    if (!half && (long ? b.h >= s.target1 : b.l <= s.target1)) { close(s.target1, 0.5, false); half = true; if (t1First === null) t1First = true; }
+    if (!half && (long ? b.h >= s.target1 : b.l <= s.target1)) { if (splitAtT1) close(s.target1, 0.5, false); half = true; if (t1First === null) t1First = true; }
     if (half && (long ? b.h >= s.target2 : b.l <= s.target2)) { close(s.target2, left, false); exitI = k; how = "t2"; break; }
     peak = long ? Math.max(peak, b.h) : Math.min(peak, b.l);
     const tr = trailStop({ dir: s.dir, entry, initialStop: s.stop, stop, target1: s.target1, target2: s.target2, peak, price: b.c, t1Hit: half });

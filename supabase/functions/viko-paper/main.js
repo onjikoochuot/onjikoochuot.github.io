@@ -236,6 +236,7 @@ async function alert(db, kind, title, body, pnl = null, mode = "paper") {
   });
 }
 var fmt = (x) => Math.abs(x) >= 1e3 ? x.toFixed(2) : Math.abs(x) >= 1 ? x.toFixed(4) : x.toFixed(6);
+var SPLIT_AT_T1 = false;
 async function openTrade(db, accIn, b, livePrice) {
   const { data: fresh } = await db.from("viko_paper_account").select("*").eq("id", "main").single();
   const acc = fresh ?? accIn;
@@ -330,8 +331,10 @@ async function manage(db, open) {
           break;
         }
         if (!t.t1_hit && (long ? k.h >= t.target1 : k.l <= t.target1)) {
-          await closePart(db, t, t.target1, t.qty / 2, "target1");
-          if (t.status !== "open") break;
+          if (SPLIT_AT_T1) {
+            await closePart(db, t, t.target1, t.qty / 2, "target1");
+            if (t.status !== "open") break;
+          } else await log(db, t.id, "target1", `${t.label}: target 1 reached at ${fmt(t.target1)}; the whole position stays open for target 2, stop moved to at least the entry`);
           t.t1_hit = true;
           t.stop = long ? Math.max(t.stop, t.entry) : Math.min(t.stop, t.entry);
           await db.from("viko_paper_trades").update({ t1_hit: true, stop: t.stop }).eq("id", t.id);

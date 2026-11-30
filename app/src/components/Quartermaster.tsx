@@ -80,13 +80,13 @@ const usd = (x: number) => `${x < -0.004 ? "-" : ""}$${Math.abs(x).toFixed(2)}`;
 const move = (from: number, to: number) => Math.abs(to - from) / from;
 const tested = isTested;
 
-/** Same figures PaperTicket shows: half closes at target 1, costs included. */
+/** Same figures PaperTicket shows: the whole position closes at target 2 (or turns back after target 1 and exits on the trailing stop), costs included. */
 function figures(symbol: string, entry: number, stop: number, t1: number, t2: number, money: number) {
   const c = costsFor(symbol);
   return {
     loss: money * move(entry, stop) + money * roundTripPct(c, true),
-    p1: (money / 2) * move(entry, t1) - money * roundTripPct(c, false),
-    p2: (money / 2) * move(entry, t1) + (money / 2) * move(entry, t2) - money * roundTripPct(c, false),
+    p1: money * 0.5 * move(entry, t1) - money * roundTripPct(c, true), // reaches T1, turns back: trailing stop locks in half the gain
+    p2: money * move(entry, t2) - money * roundTripPct(c, false), // whole position closes at T2
   };
 }
 
@@ -153,7 +153,7 @@ export default function Quartermaster(p: Props) {
     if (f.loss > budget * 1.05) warn += `\nRisk warning: that loss is more than your ${p.riskPct}% risk setting (about ${usd(budget)}). About ${usd(money * budget / f.loss)} would keep it within it.`;
     if (move(entry, pick.stop) > 0.15) warn += "\nVery wide stop (over 15% away): treat this as practice.";
     try { const st = p.appKey ? await paper.state(p.appKey) : null; if (st?.open?.some((t: { symbol: string }) => t.symbol === pick!.symbol)) warn += `\nYou already have an open paper trade in ${pick.label}; this would double your exposure.`; } catch { /* ignore */ }
-    return `PAPER ${pick.dir === "long" ? "buy" : "sell"} ${pick.label}, ${pick.tf} chart${amount ? "" : " (amount sized to your risk)"}:\nMoney ${usd(money)} at about ${fmt(entry)}. Stop ${fmt(pick.stop)}, T1 ${fmt(pick.target1)}, T2 ${fmt(pick.target2)}.\nLoses ${usd(f.loss)} at the stop; gains ${usd(f.p1)} if half closes at T1 and the rest at break-even, or ${usd(f.p2)} if half reaches T1 and half T2. Practice money only.${warn}\nReply "yes" to open it, or "no".`;
+    return `PAPER ${pick.dir === "long" ? "buy" : "sell"} ${pick.label}, ${pick.tf} chart${amount ? "" : " (amount sized to your risk)"}:\nMoney ${usd(money)} at about ${fmt(entry)}. Stop ${fmt(pick.stop)}, T1 ${fmt(pick.target1)}, T2 ${fmt(pick.target2)}.\nLoses ${usd(f.loss)} at the stop; gains ${usd(f.p2)} if it reaches T2 (the whole position closes there), or about ${usd(f.p1)} if it reaches T1 and then turns back (the trailing stop locks in about half the gain). Practice money only.${warn}\nReply "yes" to open it, or "no".`;
   };
 
   const askClose = async (symbol: string | undefined): Promise<string> => {

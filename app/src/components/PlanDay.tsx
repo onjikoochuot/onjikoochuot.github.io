@@ -24,7 +24,7 @@ const mv = (dir: string, from: number, to: number) => (dir === "long" ? to - fro
 const sgn = (x: number) => `${x < 0 ? "-" : "+"}$${Math.abs(x).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 const usd = (x: number) => `$${Math.abs(x).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
-/** loss, g1 (half at T1, rest break-even), g2 (half T1, half T2) are per $1 staked, after costs. */
+/** loss, g1 (reaches T1 then turns back: trailing stop locks in half the gain to T1), g2 (whole position closes at T2) are per $1 staked, after costs. */
 type Row = { r: PickRow; hours: number; tdays: number; tested: boolean; loss: number; g1: number; g2: number | null; rr: number; bad: boolean };
 
 const DAY = 86400000;
@@ -95,7 +95,7 @@ export default function PlanDay({ appKey, onNeedKey, onOpen }: { appKey: string;
         const s = r.setup!, c = costsFor(r.symbol);
         const hours = clockHours(r.symbol, r.tf, s.expectBars, now), tdays = tradingDays(r.tf, s.expectBars);
         if (hours == null || tdays == null || !(r.price > 0)) return null;
-        // Half closes at T1, the rest at break-even (or T2), minus round-trip costs; entry is the live price.
+        // Nothing closes at T1: the whole position takes profit at T2, or exits on the trailing stop (about half the gain to T1 once T1 is reached), minus round-trip costs; entry is the live price.
         const dir = s.dir, p = r.price, cs = roundTripPct(c, true), cn = roundTripPct(c, false);
         const long = dir === "long";
         const finished = long ? p >= s.target1 || p <= s.stop : p <= s.target1 || p >= s.stop;
@@ -104,7 +104,7 @@ export default function PlanDay({ appKey, onNeedKey, onOpen }: { appKey: string;
         const rr = risk > 0 && reward > 0 ? (reward - cn) / (risk + cs) : NaN;
         const bad = finished || wrongSide || !Number.isFinite(rr) || rr < MIN_RR;
         const t2ok = s.target2 > 0 && (long ? s.target2 > s.target1 : s.target2 < s.target1);
-        return { r, hours, tdays, tested: isTested(r), loss: Math.abs(risk) + cs, g1: 0.5 * reward - cn, g2: t2ok ? 0.5 * reward + 0.5 * mv(dir, p, s.target2) - cn : null, rr, bad };
+        return { r, hours, tdays, tested: isTested(r), loss: Math.abs(risk) + cs, g1: 0.5 * reward - cs, g2: t2ok ? mv(dir, p, s.target2) - cn : null, rr, bad };
       })
       .filter((x): x is Row => x != null);
   }, [rows]);
@@ -174,8 +174,8 @@ export default function PlanDay({ appKey, onNeedKey, onOpen }: { appKey: string;
           <span className="sub">{pct(mv(s.dir, r.price, s.stop))} to stop · {pct(mv(s.dir, r.price, s.target1))} to T1 (from live {fmtPrice(r.price)})</span>
           <span className="sub"><b>Reward per $1 risked: {x.rr.toFixed(1)}</b> (after costs) · About {duration(hours)} to T1</span>
           <span className="sub">On {usd(amount)}, no leverage, after costs: <span className="neg">lose ~{usd(x.loss * amount)}</span> at stop</span>
-          <span className="sub"><span className="pos-c">{sgn(x.g1 * amount)}</span> if half closes at T1 and the rest at break-even</span>
-          {x.g2 != null && <span className="sub"><span className="pos-c">{sgn(x.g2 * amount)}</span> if half closes at T1 and half at T2</span>}
+          <span className="sub"><span className="pos-c">{sgn(x.g1 * amount)}</span> if it reaches T1 and then turns back (trailing stop locks in about half the gain)</span>
+          {x.g2 != null && <span className="sub"><span className="pos-c">{sgn(x.g2 * amount)}</span> if it reaches T2 (whole position closes)</span>}
         </div>
         <button className="btn" onClick={() => onOpen(r.symbol, r.tf)}>Open</button>
       </div>
@@ -203,7 +203,7 @@ export default function PlanDay({ appKey, onNeedKey, onOpen }: { appKey: string;
               {chosen.length > 0 && (
                 <>
                   <div className="pd-table-wrap"><table className="pd-table mono">
-                    <thead><tr><th>Trade</th><th>Amount</th><th>Loss at stop</th><th>Gain at T1 (half)</th><th>Gain T1 + T2</th></tr></thead>
+                    <thead><tr><th>Trade</th><th>Amount</th><th>Loss at stop</th><th>Gain if it turns back after T1</th><th>Gain at T2</th></tr></thead>
                     <tbody>{plan.map(({ x, amt, loss, gain, gain2 }) => <tr key={keyOf(x)}><td>{x.r.label} <span className="sub">{x.r.tf}</span></td><td>{usd(amt)}</td><td className="neg">-{usd(loss)}</td><td className="pos-c">{sgn(gain)}</td><td className="pos-c">{gain2 == null ? "n/a" : sgn(gain2)}</td></tr>)}</tbody>
                     <tfoot><tr><td>Total</td><td>{usd(sumAmt)}</td><td className="neg">-{usd(sumLoss)}</td><td className="pos-c">{sgn(sumGain)}</td><td className="pos-c">{sgn(sumGain2)}</td></tr></tfoot>
                   </table></div>

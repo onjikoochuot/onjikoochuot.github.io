@@ -26,7 +26,7 @@ export default function Brokers({ appKey, onNeedKey }: { appKey: string; onNeedK
       </div>
       {tab === "binance" && <BinanceView appKey={appKey} onNeedKey={onNeedKey} embedded />}
       {tab === "deriv" && <DerivPanel appKey={appKey} onNeedKey={onNeedKey} />}
-      {tab === "bybit" && <KeyBroker appKey={appKey} onNeedKey={onNeedKey} broker="bybit" intro="Bybit USDT perpetual futures: Bitcoin, Ether and hundreds of other coins with leverage. Viko places a market order with the stop-loss attached, then take-profit orders for half at target 1 and the rest at target 2." steps={[
+      {tab === "bybit" && <KeyBroker appKey={appKey} onNeedKey={onNeedKey} broker="bybit" intro="Bybit USDT perpetual futures: Bitcoin, Ether and hundreds of other coins with leverage. Viko places a market order with the stop-loss attached, then a take-profit order for the whole position at target 2 (nothing closes at target 1; the trailing stop can exit it earlier)." steps={[
         <><b>Start with the demo.</b> Sign in at <a href="https://www.bybit.com" target="_blank" rel="noreferrer">bybit.com</a>, open your profile menu and switch to <b>Demo Trading</b>. It comes with practice USDT.</>,
         <>While in Demo Trading: profile → <b>API</b> → <b>Create New Key</b> → <b>System-generated</b>. Permissions: <b>Contract → Orders and Positions</b> (Read-Write). Don't tick withdrawals. Copy the key and the secret.</>,
         <>On your <a href={SECRETS} target="_blank" rel="noreferrer">Supabase secrets page</a> add <code>BYBIT_DEMO_KEY</code> and <code>BYBIT_DEMO_SECRET</code>.</>,
@@ -40,7 +40,7 @@ export default function Brokers({ appKey, onNeedKey }: { appKey: string; onNeedK
         <>In MetaApi: <b>API access</b> → generate an <b>auth token</b> and copy it.</>,
         <>On your <a href={SECRETS} target="_blank" rel="noreferrer">Supabase secrets page</a> add <code>METAAPI_TOKEN</code>, <code>METAAPI_ACCOUNT_DEMO</code> (the account ID) and, if the region isn't new-york, <code>METAAPI_REGION</code>. Then tap <b>Test connection</b>.</>,
         <><b>Real money:</b> add your real MT5 account in MetaApi the same way and save its ID as <code>METAAPI_ACCOUNT_LIVE</code>.</>,
-      ]} note="Viko finds your broker's own symbol names (EURUSDm, XAUUSD, US500, USTEC…) and sizes trades in lots. It opens two half positions, each with a stop-loss, so half can close at target 1 and the rest at target 2. MT5 can't withdraw money, but MetaApi does hold your trading password, so only use an account you're comfortable connecting." />}
+      ]} note="Viko finds your broker's own symbol names (EURUSDm, XAUUSD, US500, USTEC…) and sizes trades in lots. It opens the position with a stop-loss and takes profit on the whole position at target 2 (nothing closes at target 1; the trailing stop can exit it earlier). MT5 can't withdraw money, but MetaApi does hold your trading password, so only use an account you're comfortable connecting." />}
       {tab === "mt5" && <Financing appKey={appKey} />}
       {tab === "other" && <OtherBrokers />}
     </section>
@@ -95,7 +95,7 @@ function DerivPanel({ appKey, onNeedKey }: { appKey: string; onNeedKey: () => vo
       {st?.connected && (
         <>
           <h3 className="pick-sec">Open multiplier contracts</h3>
-          {!st.contracts?.length ? <p className="muted">None open. Auto-trade places Deriv trades as two half-size contracts (one per target).</p> : (
+          {!st.contracts?.length ? <p className="muted">None open. Auto-trade places Deriv trades as one contract that takes profit at target 2.</p> : (
             <table className="tbl">
               <thead><tr><th>Market</th><th>Type</th><th className="r">Stake</th><th className="r">Entry / now</th><th className="r">Profit/loss</th><th /></tr></thead>
               <tbody>{st.contracts.map((c) => (

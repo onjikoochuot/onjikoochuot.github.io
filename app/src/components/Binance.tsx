@@ -25,7 +25,7 @@ export function BinanceTicket({ idea, appKey, onClose, onNeedKey }: { idea: BnTr
   const live = prefs.mode === "live";
   const size = margin * lev;
   const g = (to: number) => Math.abs(to - idea.entry) / idea.entry;
-  const loss = size * stopFrac, p1 = size / 2 * g(idea.target1), p2 = p1 + size / 2 * g(idea.target2);
+  const loss = size * stopFrac, p1 = size * 0.5 * g(idea.target1), p2 = size * g(idea.target2); // p1: reaches target 1 then turns back (trailing stop keeps about half the gain); p2: whole position at target 2
   const long = idea.dir === "long";
 
   const place = async () => {
@@ -46,7 +46,7 @@ export function BinanceTicket({ idea, appKey, onClose, onNeedKey }: { idea: BnTr
             <p className="ok-msg">Order filled: {done.qty} {done.symbol} at {fmt(done.entry)}, {done.leverage}x.</p>
             <dl className="levels">
               <div><dt>Stop-loss</dt><dd className="mono bear">{fmt(done.stop)}</dd></div>
-              <div><dt>Target 1 (half)</dt><dd className="mono bull">{fmt(done.target1)}</dd></div>
+              <div><dt>Target 1</dt><dd className="mono bull">{fmt(done.target1)}</dd></div>
               <div><dt>Target 2 (rest)</dt><dd className="mono bull">{fmt(done.target2)}</dd></div>
               <div><dt>Margin used</dt><dd className="mono">{done.margin} USDT</dd></div>
             </dl>
@@ -69,7 +69,7 @@ export function BinanceTicket({ idea, appKey, onClose, onNeedKey }: { idea: BnTr
               <div><dt>Position size</dt><dd className="mono">{size.toFixed(2)} USDT</dd></div>
               <div><dt>Entry, about</dt><dd className="mono">{fmt(idea.entry)}</dd></div>
               <div><dt>If the stop-loss is hit</dt><dd className="mono bear">−{loss.toFixed(2)} USDT ({Math.round(stopFrac * lev * 100)}% of margin)</dd></div>
-              <div><dt>At target 1 (half)</dt><dd className="mono bull">+{p1.toFixed(2)} USDT</dd></div>
+              <div><dt>If it turns back after target 1</dt><dd className="mono bull">+{p1.toFixed(2)} USDT</dd></div>
               <div><dt>Both targets</dt><dd className="mono bull">+{p2.toFixed(2)} USDT</dd></div>
               <div><dt>Stop / targets</dt><dd className="mono">{fmt(idea.stop)} / {fmt(idea.target1)} / {fmt(idea.target2)}</dd></div>
             </dl>

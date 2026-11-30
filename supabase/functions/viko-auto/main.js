@@ -270,6 +270,10 @@ var dec = (x) => {
 var floorTo = (x, step) => (Math.floor(x / step + 1e-9) * step).toFixed(dec(step));
 var roundTo = (x, tick) => (Math.round(x / tick) * tick).toFixed(dec(tick));
 var bnMark = async (mode, sym) => Number((await bn(mode, "GET", "/fapi/v1/premiumIndex", { symbol: sym }, false)).markPrice);
+var SPLIT_AT_T1 = false;
+var t1ByPrice = (p, price) => Number.isFinite(price) && price > 0 && (p.dir === "short" ? price <= Number(p.target1) : price >= Number(p.target1));
+var T1_MSG = SPLIT_AT_T1 ? "half taken as profit" : "reached; the whole position stays open for target 2";
+var T1_ALERT = SPLIT_AT_T1 ? "Half taken as profit" : "Target 1 reached; the whole position stays open for target 2";
 async function bnProtect(mode, sym, long, stop, t2, tick) {
   const exit = long ? "SELL" : "BUY";
   await bn(mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym, side: exit, type: "STOP_MARKET", triggerPrice: roundTo(stop, tick), closePosition: true, workingType: "MARK_PRICE", priceProtect: true });
@@ -1076,7 +1080,7 @@ async function place(db, cfg, plan_id, t, d) {
       throw new UserError(`${t.label}: ${await noStopClose(db, cfg.mode, t.label, sym2, "Binance", () => bnClose(cfg.mode, sym2))} ${e.message}`);
     }
     const half = floorTo(Number(qty) / 2, rules.step), exit = long ? "SELL" : "BUY";
-    if (Number(half) >= rules.minQty) await bn(cfg.mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym2, side: exit, type: "TAKE_PROFIT_MARKET", triggerPrice: roundTo(t.target1, rules.tick), quantity: half, reduceOnly: true, workingType: "MARK_PRICE" }).catch(() => {
+    if (SPLIT_AT_T1 && Number(half) >= rules.minQty) await bn(cfg.mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym2, side: exit, type: "TAKE_PROFIT_MARKET", triggerPrice: roundTo(t.target1, rules.tick), quantity: half, reduceOnly: true, workingType: "MARK_PRICE" }).catch(() => {
     });
     await bn(cfg.mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym2, side: exit, type: "TAKE_PROFIT_MARKET", triggerPrice: roundTo(t.target2, rules.tick), closePosition: true, workingType: "MARK_PRICE" }).catch(() => {
     });
@@ -1107,7 +1111,7 @@ async function place(db, cfg, plan_id, t, d) {
     const half = floorTo(size2 / 2, rules.step), rest = floorTo(size2 - Number(half), rules.step);
     const tp = (price, q) => by(cfg.mode, "POST", "/v5/order/create", { category: "linear", symbol: sym2, side: exit, orderType: "Limit", price: roundTo(price, rules.tick), qty: q, reduceOnly: true, timeInForce: "GTC", positionIdx: 0 }).catch(() => {
     });
-    if (Number(half) >= rules.minQty && Number(rest) >= rules.minQty) {
+    if (SPLIT_AT_T1 && Number(half) >= rules.minQty && Number(rest) >= rules.minQty) {
       await tp(t.target1, half);
       await tp(t.target2, rest);
     } else await tp(t.target2, String(size2));
@@ -1119,7 +1123,7 @@ async function place(db, cfg, plan_id, t, d) {
   if (t.broker === "mt5") {
     const sym2 = t.brokerSymbol, { vol, step, minV, digits } = t._mt;
     const half = Number(floorTo(vol / 2, step)), rest = Number(floorTo(vol - half, step));
-    const legs = half >= minV && rest >= minV ? [{ role: "t1", vol: half, tp: t.target1 }, { role: "t2", vol: rest, tp: t.target2 }] : [{ role: "t2", vol, tp: t.target2 }];
+    const legs = SPLIT_AT_T1 && half >= minV && rest >= minV ? [{ role: "t1", vol: half, tp: t.target1 }, { role: "t2", vol: rest, tp: t.target2 }] : [{ role: "t2", vol, tp: t.target2 }];
     const refs2 = [];
     for (const l of legs) {
       try {
@@ -1140,7 +1144,7 @@ async function place(db, cfg, plan_id, t, d) {
   }
   const { sym, stopPct, t1Pct, t2Pct } = t._z;
   const ctype = long ? "MULTUP" : "MULTDOWN";
-  const parts = t.money >= 2 ? [{ role: "t1", stake: r2(t.money / 2), tp: t1Pct }, { role: "t2", stake: r2(t.money - r2(t.money / 2)), tp: t2Pct }] : [{ role: "t1", stake: t.money, tp: t1Pct }];
+  const parts = !SPLIT_AT_T1 ? [{ role: "t2", stake: t.money, tp: t2Pct }] : t.money >= 2 ? [{ role: "t1", stake: r2(t.money / 2), tp: t1Pct }, { role: "t2", stake: r2(t.money - r2(t.money / 2)), tp: t2Pct }] : [{ role: "t1", stake: t.money, tp: t1Pct }];
   const refs = [];
   for (const p of parts) {
     const sl = Math.min(r2(p.stake * t.leverage * stopPct), r2(p.stake * 0.95));
@@ -1251,11 +1255,11 @@ async function manageBinance(db, p, endNow, why = "time") {
   const patch = { last_price: mark, last_pnl: r2(Number(pos.unRealizedProfit) + realized), updated_at: (/* @__PURE__ */ new Date()).toISOString() };
   const algos = await bn(mode, "GET", "/fapi/v1/openAlgoOrders", { symbol: sym }).catch(() => []);
   const hasStop = algos.some((o) => o.orderType === "STOP_MARKET");
-  const t1Now = !p.t1_hit && amt <= p.qty * 0.75;
+  const t1Now = !p.t1_hit && (amt <= p.qty * 0.75 || t1ByPrice(p, mark));
   if (t1Now) {
     patch.t1_hit = true;
-    await event(db, p.plan_id, p.id, `${p.label}: target 1 hit, half taken as profit.`);
-    await alert(db, "t1", p.mode, `${acct(p.mode)}: ${p.label} hit target 1`, `Half taken as profit. Viko now trails the stop to lock in more as the price moves. Result so far ${sgn(patch.last_pnl)} USDT.`, patch.last_pnl);
+    await event(db, p.plan_id, p.id, `${p.label}: target 1 ${T1_MSG}.`);
+    await alert(db, "t1", p.mode, `${acct(p.mode)}: ${p.label} hit target 1`, `${T1_ALERT}. Viko now trails the stop to lock in more as the price moves. Result so far ${sgn(patch.last_pnl)} USDT.`, patch.last_pnl);
   }
   const { peak, t } = trailFor(p, mark, p.t1_hit || t1Now);
   patch.peak = peak;
@@ -1304,11 +1308,11 @@ async function manageDeriv(db, p, d, endNow, why = "time") {
   }
   const patch = { last_price: spot, last_pnl: r2(total), updated_at: (/* @__PURE__ */ new Date()).toISOString() };
   const t1 = states.find((x) => x.c.role === "t1");
-  const t1Now = !p.t1_hit && !!t1?.s?.is_sold && Number(t1.s.profit) > 0;
+  const t1Now = !p.t1_hit && (!!t1?.s?.is_sold && Number(t1.s.profit) > 0 || !allSold && t1ByPrice(p, spot));
   if (t1Now) {
     patch.t1_hit = true;
-    await event(db, p.plan_id, p.id, `${p.label}: target 1 hit, half taken as profit.`);
-    await alert(db, "t1", p.mode, `${acct(p.mode)}: ${p.label} hit target 1`, `Half taken as profit on Deriv. Viko now trails the stop to lock in more. Result so far ${sgn(total)} USD.`, r2(total));
+    await event(db, p.plan_id, p.id, `${p.label}: target 1 ${T1_MSG}.`);
+    await alert(db, "t1", p.mode, `${acct(p.mode)}: ${p.label} hit target 1`, `${T1_ALERT} (Deriv). Viko now trails the stop to lock in more. Result so far ${sgn(total)} USD.`, r2(total));
   }
   if (!allSold) {
     const { peak, t } = trailFor(p, spot, p.t1_hit || t1Now);
@@ -1356,11 +1360,11 @@ async function manageBybit(db, p, endNow, why = "time") {
   const size2 = Number(pos.size), mark = Number(pos.markPrice);
   const realized = p.t1_hit ? await byRealized(mode, sym, since).catch(() => 0) : 0;
   const patch = { last_price: mark, last_pnl: r2(Number(pos.unrealisedPnl) + realized), updated_at: (/* @__PURE__ */ new Date()).toISOString() };
-  const t1Now = !p.t1_hit && size2 <= p.qty * 0.75;
+  const t1Now = !p.t1_hit && (size2 <= p.qty * 0.75 || t1ByPrice(p, mark));
   if (t1Now) {
     patch.t1_hit = true;
-    await event(db, p.plan_id, p.id, `${p.label}: target 1 hit, half taken as profit.`);
-    await alert(db, "t1", p.mode, `${acct(p.mode)}: ${p.label} hit target 1`, `Half taken as profit on Bybit. Viko now trails the stop to lock in more. Result so far ${sgn(patch.last_pnl)} USDT.`, patch.last_pnl);
+    await event(db, p.plan_id, p.id, `${p.label}: target 1 ${T1_MSG}.`);
+    await alert(db, "t1", p.mode, `${acct(p.mode)}: ${p.label} hit target 1`, `${T1_ALERT} (Bybit). Viko now trails the stop to lock in more. Result so far ${sgn(patch.last_pnl)} USDT.`, patch.last_pnl);
   }
   const { peak, t } = trailFor(p, mark, p.t1_hit || t1Now);
   patch.peak = peak;
@@ -1396,11 +1400,11 @@ async function manageMt5(db, p, endNow, why = "time") {
   const spot = Number(stillOpen[0]?.currentPrice ?? p.last_price);
   const patch = { last_price: spot, last_pnl: r2(openPnl + realized), refs: { ...p.refs, done, exits }, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
   const t1 = legs.find((l) => l.role === "t1"), t2open = stillOpen.find((x) => legs.some((l) => l.role === "t2" && l.id === String(x.id)));
-  const t1Now = !p.t1_hit && !!t1 && t1.id in done && done[t1.id] > 0 && !!t2open;
+  const t1Now = !p.t1_hit && (!!t1 && t1.id in done && done[t1.id] > 0 && !!t2open || stillOpen.length > 0 && t1ByPrice(p, spot));
   if (t1Now) {
     patch.t1_hit = true;
-    await event(db, p.plan_id, p.id, `${p.label}: target 1 hit, half taken as profit.`);
-    await alert(db, "t1", p.mode, `${acct(p.mode)}: ${p.label} hit target 1`, `Half taken as profit on MT5. Viko now trails the stop to lock in more. Result so far ${sgn(patch.last_pnl)}.`, patch.last_pnl);
+    await event(db, p.plan_id, p.id, `${p.label}: target 1 ${T1_MSG}.`);
+    await alert(db, "t1", p.mode, `${acct(p.mode)}: ${p.label} hit target 1`, `${T1_ALERT} (MT5). Viko now trails the stop to lock in more. Result so far ${sgn(patch.last_pnl)}.`, patch.last_pnl);
   }
   if (stillOpen.length) {
     const { peak, t } = trailFor(p, spot, p.t1_hit || t1Now);

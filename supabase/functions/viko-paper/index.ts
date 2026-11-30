@@ -78,6 +78,9 @@ async function alert(db: DB, kind: string, title: string, body: string, pnl: num
   await db.from("viko_alerts").insert({ kind, mode, title, body, pnl }).then(() => {}, () => {});
 }
 const fmt = (x: number) => (Math.abs(x) >= 1000 ? x.toFixed(2) : Math.abs(x) >= 1 ? x.toFixed(4) : x.toFixed(6));
+/** Exit plan (owner decision Nov 30 2026, lab exit-paired test): nothing closes at target 1; the whole trade takes profit
+ *  at target 2 or exits on the trailing stop. Must match SPLIT_AT_T1 in viko-auto. */
+const SPLIT_AT_T1 = false;
 
 async function openTrade(db: DB, accIn: any, b: any, livePrice: number) {
   // Re-read the account: the same request may already have closed or opened trades (stale balance bug).
@@ -163,8 +166,10 @@ async function manage(db: DB, open: any[]) {
         const hitStop = long ? k.l <= t.stop : k.h >= t.stop;
         if (hitStop) { const locked = long ? t.stop > t.entry : t.stop < t.entry; await closePart(db, t, t.stop, t.qty_open, locked ? "trailing" : "stop"); break; }
         if (!t.t1_hit && (long ? k.h >= t.target1 : k.l <= t.target1)) {
-          await closePart(db, t, t.target1, t.qty / 2, "target1");
-          if (t.status !== "open") break; // another check handled this trade
+          if (SPLIT_AT_T1) {
+            await closePart(db, t, t.target1, t.qty / 2, "target1");
+            if (t.status !== "open") break; // another check handled this trade
+          } else await log(db, t.id, "target1", `${t.label}: target 1 reached at ${fmt(t.target1)}; the whole position stays open for target 2, stop moved to at least the entry`);
           t.t1_hit = true; t.stop = long ? Math.max(t.stop, t.entry) : Math.min(t.stop, t.entry);
           await db.from("viko_paper_trades").update({ t1_hit: true, stop: t.stop }).eq("id", t.id);
         }
@@ -443,6 +448,7 @@ async function editPending(db: DB, b: any) {
   const { data } = await db.from("viko_pending").update(patch).eq("id", r.id).select().single();
   return data;
 }
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });

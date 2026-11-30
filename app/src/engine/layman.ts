@@ -63,8 +63,8 @@ export function makeTip(s: Setup | null, name: string, tf: Tf, now: number, acco
       steps: [...extra,
         `${verb} at about ${fmt(s.entry)}, today's price${shortNote}.`,
         `Set your stop-loss at ${fmt(s.stop)}. If the price ${buy ? "falls" : "rises"} there, the trade closes automatically and you lose about ${lossPct.toFixed(1)}%.`,
-        `Take profit in two steps: half at ${fmt(s.target1)} (${chg(s.entry, s.target1)}), the rest at ${fmt(s.target2)} (${chg(s.entry, s.target2)}).`,
-        `When the first target is hit, move your stop to your entry price, so the rest of the trade can't lose.`,
+        `Take profit on the whole position at ${fmt(s.target2)} (${chg(s.entry, s.target2)}). Nothing is sold at the first target, ${fmt(s.target1)} (${chg(s.entry, s.target1)}).`,
+        `Once the price reaches the first target, keep holding and raise your stop to lock in about half the gain so far, then keep raising it as the price rises.`,
         s.edge?.ok ? `Give it time: in testing, half of these trades took over a month, so don't set a short time limit (Viko lets them run up to 2 months). Risking ${riskPct}% of ${fmt(account)} means a worst case of about ${fmt(riskMoney)}.` : `Expect it to take roughly ${holdLo} to ${holdHi}. Risking ${riskPct}% of ${fmt(account)} means a worst case of about ${fmt(riskMoney)}.`,
       ],
     };

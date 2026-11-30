@@ -17,7 +17,7 @@ for (const raw of list.split(",")) {
     const a = analyze(c.slice(Math.max(0, i + 1 - 900), i + 1), "1d", undefined, sym);
     const s = a.setups.find((x) => x.triggered && !x.hardFail && x.verdict !== "NO TRADE" && x.rr1 >= 1.5);
     if (!s) continue;
-    const m0 = manage(c, i, s, sym, 60, false), m1 = manage(c, i, s, sym, 60, true);
+    const m0 = manage(c, i, s, sym, 60, false, true), m1 = manage(c, i, s, sym, 60, true, true); // old half-at-T1 exits, to reproduce the published figures
     if (!m0 || !m1) continue;
     const atr = a.ind.atr[a.ind.atr.length - 1];
     const stopAtr = atr ? Math.abs(c[i].c - s.stop) / atr : 0;
