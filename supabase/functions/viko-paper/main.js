@@ -173,7 +173,7 @@ async function sha256(s) {
 }
 
 // supabase/functions/viko-paper/index.ts
-import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@454b31b31c87bea18dde7106d145cb7aac3e41bb/supabase/functions/viko-paper/engine.js";
+import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@220e67bb476fa6ddc8b6b14db96860898a2160b7/supabase/functions/viko-paper/engine.js";
 var { analyze, makeTip } = ENGINE;
 var CORS = {
   "Access-Control-Allow-Origin": "*",
