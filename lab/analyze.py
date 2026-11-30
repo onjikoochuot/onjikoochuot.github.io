@@ -8,6 +8,8 @@ rows = []
 for f in glob.glob(sys.argv[1] + "/**/*.jsonl", recursive=True):
     for line in open(f):
         if line.strip(): rows.append(json.loads(line))
+# experimental variant records (minute degree, rsi2, w5div...) are analysed by their own sprint scripts
+rows = [r for r in rows if r.get("variant", "main") == "main"]
 if not rows: sys.exit("no rows")
 
 # time split per market+timeframe: first 70% = train, last 30% = test

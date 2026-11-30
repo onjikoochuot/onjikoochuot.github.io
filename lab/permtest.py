@@ -16,7 +16,9 @@ import json, math, random, statistics as st, sys
 from collections import defaultdict
 
 N_PERM = 5000
-rows = [json.loads(l) for l in open(sys.argv[1])]
+rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+# main records only: variant records (e.g. minute degree) also carry an edge flag but are not the approved rule
+rows = [r for r in rows if r.get("variant", "main") == "main"]
 edge_rows = [r for r in rows if r.get("edge") is True]
 if not edge_rows:
     print("No rows with edge==true in this file."); sys.exit(1)

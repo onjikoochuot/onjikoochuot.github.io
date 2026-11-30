@@ -1,0 +1,221 @@
+# Viko lab: 9610 setups, 207 market-timeframe series
+ALL                                n= 9610  win= 33.9%  avgR=-0.036  t= -2.5  totalR=  -344.9
+  verdict APPROVED                 n=  975  win= 43.2%  avgR=+0.234  t= +5.1  totalR=  +228.2
+  verdict WATCH                    n= 8635  win= 32.9%  avgR=-0.066  t= -4.4  totalR=  -573.1
+
+## By score band
+80-89                              n= 1917  win= 32.8%  avgR=-0.018  t= -0.5  totalR=   -33.6
+70-79                              n= 3741  win= 33.9%  avgR=-0.030  t= -1.3  totalR=  -110.7
+60-69                              n= 2726  win= 35.4%  avgR=-0.035  t= -1.4  totalR=   -96.7
+<60                                n=  906  win= 34.2%  avgR=-0.071  t= -1.6  totalR=   -64.2
+90+                                n=  320  win= 27.5%  avgR=-0.124  t= -1.5  totalR=   -39.6
+
+## By market type
+major                              n=  731  win= 35.7%  avgR=+0.065  t= +1.2  totalR=   +47.5
+stock/index                        n= 2824  win= 36.4%  avgR=+0.004  t= +0.1  totalR=   +11.1
+alt                                n= 1686  win= 35.3%  avgR=-0.014  t= -0.4  totalR=   -24.1
+commod                             n= 1661  win= 32.7%  avgR=-0.019  t= -0.5  totalR=   -31.1
+fx                                 n= 2708  win= 30.8%  avgR=-0.129  t= -4.9  totalR=  -348.3
+
+## By timeframe
+1d                                 n= 3576  win= 37.5%  avgR=+0.021  t= +1.0  totalR=   +76.3
+4h                                 n= 1419  win= 34.0%  avgR=-0.036  t= -1.0  totalR=   -50.8
+1h                                 n= 3358  win= 31.3%  avgR=-0.071  t= -2.8  totalR=  -238.7
+15m                                n= 1257  win= 30.6%  avgR=-0.105  t= -2.4  totalR=  -131.7
+
+## By market type x timeframe
+major 15m                          n=  151  win= 36.4%  avgR=+0.162  t= +1.3  totalR=   +24.5
+major 4h                           n=  216  win= 38.9%  avgR=+0.133  t= +1.4  totalR=   +28.7
+commod 15m                         n=  198  win= 31.3%  avgR=+0.092  t= +0.8  totalR=   +18.1
+major 1d                           n=  179  win= 38.0%  avgR=+0.090  t= +0.8  totalR=   +16.2
+stock/index 4h                     n=  224  win= 36.2%  avgR=+0.046  t= +0.5  totalR=   +10.3
+stock/index 1d                     n= 1777  win= 38.3%  avgR=+0.041  t= +1.3  totalR=   +73.2
+alt 1h                             n=  307  win= 36.2%  avgR=+0.038  t= +0.5  totalR=   +11.6
+fx 1d                              n=  328  win= 37.8%  avgR=+0.003  t= +0.1  totalR=    +1.1
+alt 1d                             n=  722  win= 36.8%  avgR=-0.009  t= -0.2  totalR=    -6.6
+commod 1d                          n=  570  win= 35.3%  avgR=-0.013  t= -0.2  totalR=    -7.6
+alt 15m                            n=  284  win= 31.3%  avgR=-0.044  t= -0.5  totalR=   -12.4
+alt 4h                             n=  373  win= 34.6%  avgR=-0.045  t= -0.7  totalR=   -16.7
+commod 1h                          n=  688  win= 30.8%  avgR=-0.046  t= -0.8  totalR=   -31.7
+commod 4h                          n=  205  win= 33.2%  avgR=-0.048  t= -0.5  totalR=    -9.9
+stock/index 1h                     n=  662  win= 33.2%  avgR=-0.057  t= -0.9  totalR=   -37.9
+fx 1h                              n= 1516  win= 30.0%  avgR=-0.105  t= -2.9  totalR=  -158.7
+major 1h                           n=  185  win= 29.2%  avgR=-0.119  t= -1.2  totalR=   -22.0
+fx 4h                              n=  401  win= 29.9%  avgR=-0.158  t= -2.5  totalR=   -63.2
+stock/index 15m                    n=  161  win= 28.0%  avgR=-0.215  t= -1.5  totalR=   -34.6
+fx 15m                             n=  463  win= 28.9%  avgR=-0.275  t= -4.2  totalR=  -127.4
+
+## By setup
+Correction complete, rejoin the trend n=  389  win= 38.3%  avgR=-0.012  t= -0.2  totalR=    -4.6
+Wave 5 entry                       n= 1545  win= 39.6%  avgR=-0.018  t= -0.5  totalR=   -27.1
+Wave 3 entry                       n= 7541  win= 32.6%  avgR=-0.039  t= -2.3  totalR=  -290.8
+Impulse complete, reversal         n=  135  win= 31.1%  avgR=-0.166  t= -1.3  totalR=   -22.4
+
+## By direction
+long                               n= 5051  win= 34.8%  avgR=-0.006  t= -0.3  totalR=   -31.4
+short                              n= 4559  win= 32.9%  avgR=-0.069  t= -3.3  totalR=  -313.5
+
+## By higher-timeframe trend agreement
+HTF unclear                        n= 2247  win= 35.1%  avgR=-0.014  t= -0.5  totalR=   -32.3
+with HTF                           n= 5278  win= 33.9%  avgR=-0.041  t= -2.1  totalR=  -215.5
+against HTF                        n= 2085  win= 32.7%  avgR=-0.047  t= -1.5  totalR=   -97.1
+
+## By Wyckoff phase
+accumulation E                     n= 1205  win= 35.7%  avgR=+0.006  t= +0.1  totalR=    +7.3
+accumulation D                     n=  842  win= 36.2%  avgR=-0.004  t= -0.1  totalR=    -3.4
+accumulation B                     n= 1007  win= 35.4%  avgR=-0.026  t= -0.6  totalR=   -26.5
+distribution A                     n= 1967  win= 32.0%  avgR=-0.034  t= -1.0  totalR=   -67.8
+distribution B                     n= 1100  win= 33.5%  avgR=-0.043  t= -1.1  totalR=   -47.4
+accumulation A                     n= 1819  win= 33.6%  avgR=-0.044  t= -1.3  totalR=   -80.0
+None None                          n= 1151  win= 33.4%  avgR=-0.075  t= -1.9  totalR=   -85.8
+accumulation C                     n=  519  win= 33.1%  avgR=-0.079  t= -1.4  totalR=   -41.2
+
+## By exit
+t2                                 n=  500  win=100.0%  avgR=+2.792  t=+66.6  totalR= +1396.2
+trail-profit                       n= 1688  win= 99.8%  avgR=+1.743  t=+95.2  totalR= +2942.3
+time                               n= 1391  win= 77.1%  avgR=+0.760  t=+26.7  totalR= +1057.0
+trail                              n= 1334  win=  0.1%  avgR=-0.453  t=-53.3  totalR=  -604.6
+stop                               n= 4697  win=  0.0%  avgR=-1.093  t=-351.6  totalR= -5135.8
+
+## By symbol
+yahoo:AMD                          n=   53  win= 47.2%  avgR=+0.410  t= +1.8  totalR=   +21.8
+yahoo:V                            n=   40  win= 45.0%  avgR=+0.331  t= +1.4  totalR=   +13.2
+yahoo:^HSI                         n=   63  win= 50.8%  avgR=+0.324  t= +1.8  totalR=   +20.4
+yahoo:BAC                          n=   48  win= 47.9%  avgR=+0.318  t= +1.5  totalR=   +15.3
+yahoo:ADBE                         n=   43  win= 51.2%  avgR=+0.304  t= +1.4  totalR=   +13.1
+yahoo:COST                         n=   50  win= 42.0%  avgR=+0.269  t= +1.3  totalR=   +13.4
+yahoo:BZ=F                         n=   47  win= 48.9%  avgR=+0.263  t= +1.5  totalR=   +12.4
+yahoo:TSLA                         n=  125  win= 39.2%  avgR=+0.173  t= +1.2  totalR=   +21.6
+yahoo:AVGO                         n=   52  win= 40.4%  avgR=+0.155  t= +0.8  totalR=    +8.0
+crypto:ETHUSDT                     n=  144  win= 41.0%  avgR=+0.152  t= +1.3  totalR=   +21.9
+yahoo:LLY                          n=   44  win= 40.9%  avgR=+0.144  t= +0.7  totalR=    +6.4
+yahoo:GC=F                         n=  248  win= 36.7%  avgR=+0.141  t= +1.4  totalR=   +34.9
+yahoo:ORCL                         n=   49  win= 38.8%  avgR=+0.129  t= +0.6  totalR=    +6.3
+crypto:DOGEUSDT                    n=  135  win= 40.7%  avgR=+0.119  t= +1.0  totalR=   +16.0
+yahoo:^NDX                         n=  127  win= 40.9%  avgR=+0.117  t= +0.9  totalR=   +14.9
+yahoo:XOM                          n=   45  win= 44.4%  avgR=+0.116  t= +0.6  totalR=    +5.2
+crypto:SOLUSDT                     n=  143  win= 34.3%  avgR=+0.116  t= +0.9  totalR=   +16.6
+yahoo:GOOGL                        n=   52  win= 44.2%  avgR=+0.110  t= +0.7  totalR=    +5.7
+yahoo:NFLX                         n=   56  win= 33.9%  avgR=+0.097  t= +0.4  totalR=    +5.4
+yahoo:CL=F                         n=  271  win= 33.2%  avgR=+0.064  t= +0.7  totalR=   +17.3
+crypto:BNBUSDT                     n=  151  win= 35.8%  avgR=+0.059  t= +0.5  totalR=    +9.0
+yahoo:WMT                          n=   49  win= 42.9%  avgR=+0.049  t= +0.3  totalR=    +2.4
+yahoo:^GDAXI                       n=  161  win= 37.9%  avgR=+0.048  t= +0.4  totalR=    +7.7
+crypto:BTCUSDT                     n=  150  win= 36.0%  avgR=+0.044  t= +0.3  totalR=    +6.6
+yahoo:HD                           n=   40  win= 37.5%  avgR=+0.026  t= +0.1  totalR=    +1.0
+crypto:ATOMUSDT                    n=  156  win= 35.3%  avgR=+0.017  t= +0.2  totalR=    +2.7
+crypto:AVAXUSDT                    n=  154  win= 35.1%  avgR=+0.014  t= +0.1  totalR=    +2.1
+crypto:NEARUSDT                    n=  151  win= 31.8%  avgR=+0.013  t= +0.1  totalR=    +2.0
+yahoo:JNJ                          n=   51  win= 35.3%  avgR=+0.011  t= +0.1  totalR=    +0.6
+yahoo:CRM                          n=   48  win= 41.7%  avgR=+0.010  t= +0.0  totalR=    +0.5
+crypto:ADAUSDT                     n=  154  win= 33.8%  avgR=+0.005  t= +0.0  totalR=    +0.7
+yahoo:AMZN                         n=  137  win= 32.1%  avgR=+0.002  t= +0.0  totalR=    +0.3
+yahoo:^N225                        n=  143  win= 30.1%  avgR=-0.005  t= -0.0  totalR=    -0.7
+yahoo:^RUT                         n=   58  win= 31.0%  avgR=-0.006  t= -0.0  totalR=    -0.3
+crypto:DOTUSDT                     n=  141  win= 37.6%  avgR=-0.029  t= -0.3  totalR=    -4.2
+yahoo:KC=F                         n=   53  win= 35.8%  avgR=-0.036  t= -0.2  totalR=    -1.9
+yahoo:USDCAD=X                     n=  280  win= 35.0%  avgR=-0.037  t= -0.4  totalR=   -10.4
+crypto:XRPUSDT                     n=  143  win= 31.5%  avgR=-0.046  t= -0.4  totalR=    -6.6
+yahoo:PA=F                         n=   58  win= 31.0%  avgR=-0.055  t= -0.3  totalR=    -3.2
+yahoo:^GSPC                        n=  144  win= 33.3%  avgR=-0.062  t= -0.5  totalR=    -8.9
+yahoo:SI=F                         n=  257  win= 30.7%  avgR=-0.063  t= -0.7  totalR=   -16.1
+yahoo:USDCHF=X                     n=  339  win= 31.9%  avgR=-0.072  t= -1.0  totalR=   -24.5
+yahoo:^NSEI                        n=   48  win= 37.5%  avgR=-0.074  t= -0.4  totalR=    -3.6
+yahoo:ZC=F                         n=   45  win= 33.3%  avgR=-0.076  t= -0.4  totalR=    -3.4
+yahoo:^DJI                         n=  140  win= 35.0%  avgR=-0.077  t= -0.7  totalR=   -10.8
+crypto:LINKUSDT                    n=  176  win= 30.1%  avgR=-0.078  t= -0.7  totalR=   -13.8
+yahoo:GBPUSD=X                     n=  352  win= 33.0%  avgR=-0.081  t= -1.0  totalR=   -28.6
+yahoo:PG                           n=   47  win= 38.3%  avgR=-0.086  t= -0.5  totalR=    -4.0
+yahoo:AAPL                         n=  121  win= 35.5%  avgR=-0.090  t= -0.6  totalR=   -10.8
+yahoo:ZW=F                         n=   49  win= 32.7%  avgR=-0.090  t= -0.5  totalR=    -4.4
+yahoo:META                         n=  130  win= 34.6%  avgR=-0.091  t= -0.6  totalR=   -11.8
+yahoo:MSFT                         n=  120  win= 33.3%  avgR=-0.098  t= -0.8  totalR=   -11.8
+yahoo:NG=F                         n=  271  win= 31.0%  avgR=-0.099  t= -1.2  totalR=   -26.9
+yahoo:HG=F                         n=  297  win= 30.3%  avgR=-0.101  t= -1.3  totalR=   -30.1
+yahoo:NZDUSD=X                     n=  375  win= 30.1%  avgR=-0.102  t= -1.4  totalR=   -38.2
+yahoo:AUDUSD=X                     n=  360  win= 30.6%  avgR=-0.110  t= -1.5  totalR=   -39.6
+yahoo:NVDA                         n=  124  win= 30.6%  avgR=-0.120  t= -1.0  totalR=   -14.9
+crypto:LTCUSDT                     n=  144  win= 33.3%  avgR=-0.125  t= -1.2  totalR=   -18.0
+yahoo:UNH                          n=   45  win= 35.6%  avgR=-0.145  t= -0.8  totalR=    -6.5
+yahoo:PL=F                         n=   65  win= 27.7%  avgR=-0.149  t= -0.8  totalR=    -9.7
+yahoo:^STOXX50E                    n=   54  win= 33.3%  avgR=-0.157  t= -1.1  totalR=    -8.5
+yahoo:JPM                          n=   46  win= 32.6%  avgR=-0.168  t= -1.1  totalR=    -7.7
+yahoo:EURJPY=X                     n=  326  win= 30.1%  avgR=-0.182  t= -2.6  totalR=   -59.5
+yahoo:EURUSD=X                     n=  354  win= 28.2%  avgR=-0.192  t= -2.7  totalR=   -68.0
+yahoo:PEP                          n=   51  win= 33.3%  avgR=-0.219  t= -1.5  totalR=   -11.2
+yahoo:USDJPY=X                     n=  322  win= 28.0%  avgR=-0.246  t= -3.6  totalR=   -79.4
+yahoo:^FTSE                        n=  181  win= 27.1%  avgR=-0.265  t= -2.7  totalR=   -47.9
+
+## Each check: avgR when it passes vs fails (all data)
+c-depth      pass n=  255 avgR=+0.107 | fail n=  134 avgR=-0.238 | diff +0.346
+i-macd       pass n= 8609 avgR=-0.027 | fail n= 1001 avgR=-0.111 | diff +0.084
+i-rsi        pass n= 8871 avgR=-0.031 | fail n=  739 avgR=-0.100 | diff +0.069
+w-sigbar     pass n=  325 avgR=-0.001 | fail n=   64 avgR=-0.069 | diff +0.068
+i-ema200     pass n= 7325 avgR=-0.022 | fail n= 2285 avgR=-0.081 | diff +0.059
+wy-context   pass n= 2566 avgR=-0.015 | fail n= 7044 avgR=-0.044 | diff +0.029
+c-ret        pass n= 5234 avgR=-0.033 | fail n= 2307 avgR=-0.051 | diff +0.018
+rr           pass n= 5700 avgR=-0.032 | fail n= 3910 avgR=-0.042 | diff +0.010
+w-choch      pass n= 6416 avgR=-0.038 | fail n= 1125 avgR=-0.041 | diff +0.003
+htf          pass n= 4155 avgR=-0.035 | fail n= 5455 avgR=-0.037 | diff +0.002
+i-ema2050    pass n= 6881 avgR=-0.036 | fail n= 2729 avgR=-0.035 | diff -0.001
+e-ovl        pass n=  442 avgR=-0.031 | fail n= 1238 avgR=-0.029 | diff -0.002
+c-alt12      pass n= 5175 avgR=-0.045 | fail n= 2366 avgR=-0.024 | diff -0.021
+effort       pass n= 4077 avgR=-0.010 | fail n= 2180 avgR=+0.025 | diff -0.035
+c-talt       pass n=  248 avgR=-0.033 | fail n=  141 avgR=+0.025 | diff -0.058
+i-bb         pass n= 8316 avgR=-0.044 | fail n= 1294 avgR=+0.015 | diff -0.059
+test         pass n= 1223 avgR=-0.070 | fail n= 5034 avgR=+0.020 | diff -0.090
+
+## Reward:risk to target 1 in 5 buckets (edges 1.69, 1.99, 2.37, 3.04)
+bucket 1                           n= 1973  win= 38.2%  avgR=-0.035  t= -1.4  totalR=   -69.5
+bucket 2                           n= 1912  win= 35.5%  avgR=-0.046  t= -1.7  totalR=   -88.4
+bucket 3                           n= 1910  win= 35.0%  avgR=-0.004  t= -0.1  totalR=    -7.2
+bucket 4                           n= 1903  win= 33.0%  avgR=-0.019  t= -0.6  totalR=   -37.1
+bucket 5                           n= 1912  win= 27.8%  avgR=-0.075  t= -1.8  totalR=  -142.7
+
+## Stop distance in ATR in 5 buckets (edges 2.09, 2.54, 3.16, 4.05)
+bucket 1                           n= 1948  win= 28.3%  avgR=-0.104  t= -2.9  totalR=  -201.9
+bucket 2                           n= 1944  win= 30.1%  avgR=-0.074  t= -2.3  totalR=  -143.7
+bucket 3                           n= 1889  win= 33.0%  avgR=-0.039  t= -1.2  totalR=   -73.9
+bucket 4                           n= 1919  win= 36.6%  avgR=+0.016  t= +0.5  totalR=   +30.7
+bucket 5                           n= 1910  win= 41.6%  avgR=+0.023  t= +0.8  totalR=   +43.9
+
+## Stop distance % of price in 5 buckets (edges 0.538, 1.62, 3.55, 7.58)
+bucket 1                           n= 1923  win= 29.3%  avgR=-0.137  t= -4.0  totalR=  -262.5
+bucket 2                           n= 1922  win= 30.8%  avgR=-0.073  t= -2.1  totalR=  -140.3
+bucket 3                           n= 1923  win= 32.4%  avgR=-0.023  t= -0.7  totalR=   -44.2
+bucket 4                           n= 1921  win= 35.5%  avgR=+0.004  t= +0.1  totalR=    +7.8
+bucket 5                           n= 1921  win= 41.6%  avgR=+0.049  t= +1.7  totalR=   +94.3
+
+## Score in 5 buckets (edges 63, 70, 74, 80)
+bucket 1                           n= 2315  win= 34.3%  avgR=-0.070  t= -2.6  totalR=  -161.1
+bucket 2                           n= 2541  win= 35.4%  avgR=-0.016  t= -0.6  totalR=   -39.8
+bucket 3                           n= 1240  win= 33.4%  avgR=-0.052  t= -1.3  totalR=   -64.6
+bucket 4                           n= 1775  win= 33.9%  avgR=-0.006  t= -0.2  totalR=   -10.8
+bucket 5                           n= 1739  win= 31.7%  avgR=-0.039  t= -1.1  totalR=   -68.5
+
+## Filter search: found on the first 70% of time, checked on the last 30%
+tf=1d & long                             TRAIN n=1394 avgR=+0.176 win=41.1% | TEST n= 624 avgR=+0.065 win=38.8%
+kind=stock/index & long                  TRAIN n=1192 avgR=+0.184 win=42.9% | TEST n= 512 avgR=-0.002 win=37.3%
+tf=1d & htf=pass                         TRAIN n=1322 avgR=+0.095 win=38.6% | TEST n= 526 avgR=+0.114 win=41.8%
+tf=1d & i-ema200=pass                    TRAIN n=1869 avgR=+0.080 win=39.3% | TEST n= 859 avgR=+0.016 win=39.5%
+kind=major & wy-context=pass             TRAIN n= 155 avgR=+0.276 win=41.9% | TEST n=  46 avgR=-0.199 win=30.4%
+tf=1d & stopAtr>=3.0                     TRAIN n= 999 avgR=+0.098 win=44.1% | TEST n= 502 avgR=-0.013 win=44.2%
+tf=1d & score>=80                        TRAIN n= 593 avgR=+0.118 win=38.8% | TEST n= 270 avgR=+0.107 win=39.6%
+long & stopAtr>=3.0                      TRAIN n=1590 avgR=+0.070 win=39.9% | TEST n= 678 avgR=-0.104 win=36.0%
+long & e-alt=pass                        TRAIN n= 624 avgR=+0.111 win=42.8% | TEST n= 300 avgR=-0.183 win=33.7%
+long & e-w3=pass                         TRAIN n= 624 avgR=+0.111 win=42.8% | TEST n= 300 avgR=-0.183 win=33.7%
+long & e-w4=pass                         TRAIN n= 624 avgR=+0.111 win=42.8% | TEST n= 300 avgR=-0.183 win=33.7%
+kind=stock/index & score>=80             TRAIN n= 557 avgR=+0.117 win=39.0% | TEST n= 213 avgR=+0.001 win=36.6%
+kind=commod & long                       TRAIN n= 598 avgR=+0.108 win=36.1% | TEST n= 245 avgR=+0.070 win=33.5%
+long & e-24=pass                         TRAIN n= 576 avgR=+0.105 win=42.9% | TEST n= 273 avgR=-0.165 win=34.8%
+kind=stock/index & tf=4h                 TRAIN n= 153 avgR=+0.204 win=39.2% | TEST n=  71 avgR=-0.294 win=29.6%
+kind=stock/index & htf=pass              TRAIN n=1274 avgR=+0.070 win=38.1% | TEST n= 466 avgR=-0.040 win=36.5%
+kind=stock/index & stopAtr>=3.0          TRAIN n= 887 avgR=+0.084 win=43.0% | TEST n= 421 avgR=-0.076 win=37.8%
+kind=stock/index & tf=1d                 TRAIN n=1228 avgR=+0.067 win=38.6% | TEST n= 549 avgR=-0.018 win=37.7%
+tf=1d & stopAtr>=2.0                     TRAIN n=2008 avgR=+0.051 win=39.1% | TEST n= 918 avgR=+0.000 win=39.4%
+long & e-ovl=pass                        TRAIN n= 162 avgR=+0.177 win=42.6% | TEST n=  87 avgR=-0.198 win=29.9%
+kind=stock/index & rr=pass               TRAIN n=1077 avgR=+0.068 win=36.1% | TEST n= 501 avgR=-0.042 win=33.7%
+c-depth=pass & rr1<=3                    TRAIN n= 156 avgR=+0.179 win=43.6% | TEST n=  66 avgR=+0.167 win=43.9%
+kind=stock/index & i-ema200=pass         TRAIN n=1511 avgR=+0.054 win=38.5% | TEST n= 685 avgR=-0.058 win=35.8%
+tf=1d & e-alt=pass                       TRAIN n= 404 avgR=+0.104 win=43.1% | TEST n= 222 avgR=-0.098 win=38.7%
+tf=1d & e-w3=pass                        TRAIN n= 404 avgR=+0.104 win=43.1% | TEST n= 222 avgR=-0.098 win=38.7%
