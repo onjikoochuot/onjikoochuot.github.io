@@ -1,0 +1,73 @@
+# Sprint 6: 1513 edge trades, 47 markets, years 2013-2026
+Baseline all  n=1513 avgR=+0.236 t=+6.29
+
+## 1. Year by year (calendar year of entry)
+2013: n= 114 avgR=+0.113 t=+0.87  
+2014: n= 138 avgR=-0.002 t=-0.02  LOSS
+2015: n=  93 avgR=-0.314 t=-2.54  LOSS
+2016: n=  97 avgR=+0.379 t=+2.40  
+2017: n= 131 avgR=+0.581 t=+4.23  
+2018: n=  90 avgR=-0.001 t=-0.01  LOSS
+2019: n= 110 avgR=+0.256 t=+1.95  
+2020: n= 116 avgR=+0.257 t=+1.83  
+2021: n= 135 avgR=+0.287 t=+2.32  
+2022: n=  56 avgR=-0.177 t=-1.04  LOSS
+2023: n= 103 avgR=+0.448 t=+2.82  
+2024: n= 135 avgR=+0.592 t=+4.37  
+2025: n= 112 avgR=+0.539 t=+3.38  
+2026: n=  83 avgR=-0.148 t=-1.35  LOSS
+
+Rolling 3-year windows:
+2013-2015: n= 345 avgR=-0.048 t=-0.71
+2014-2016: n= 328 avgR=+0.022 t=+0.30
+2015-2017: n= 321 avgR=+0.261 t=+3.09
+2016-2018: n= 318 avgR=+0.355 t=+4.17
+2017-2019: n= 331 avgR=+0.315 t=+3.91
+2018-2020: n= 316 avgR=+0.183 t=+2.30
+2019-2021: n= 361 avgR=+0.268 t=+3.53
+2020-2022: n= 307 avgR=+0.191 t=+2.31
+2021-2023: n= 294 avgR=+0.255 t=+2.94
+2022-2024: n= 294 avgR=+0.395 t=+4.33
+2023-2025: n= 350 avgR=+0.533 t=+6.13
+2024-2026: n= 330 avgR=+0.388 t=+4.61
+
+## 2. Walk-forward: train on everything before year Y, judge year Y (the rule is fixed, so this checks whether the edge kept showing up out of sample)
+2014: prior n= 114 avgR=+0.113 t=+0.87 | year n= 138 avgR=-0.002 t=-0.02 perm-p=0.509
+2015: prior n= 252 avgR=+0.050 t=+0.61 | year n=  93 avgR=-0.314 t=-2.54 perm-p=0.994
+2016: prior n= 345 avgR=-0.048 t=-0.71 | year n=  97 avgR=+0.379 t=+2.40 perm-p=0.009
+2017: prior n= 442 avgR=+0.045 t=+0.71 | year n= 131 avgR=+0.581 t=+4.23 perm-p=0.000
+2018: prior n= 573 avgR=+0.168 t=+2.83 | year n=  90 avgR=-0.001 t=-0.01 perm-p=0.498
+2019: prior n= 663 avgR=+0.145 t=+2.65 | year n= 110 avgR=+0.256 t=+1.95 perm-p=0.026
+2020: prior n= 773 avgR=+0.161 t=+3.18 | year n= 116 avgR=+0.257 t=+1.83 perm-p=0.031
+2021: prior n= 889 avgR=+0.173 t=+3.64 | year n= 135 avgR=+0.287 t=+2.32 perm-p=0.010
+2022: prior n=1024 avgR=+0.188 t=+4.23 | year n=  56 avgR=-0.177 t=-1.04 perm-p=0.838
+2023: prior n=1080 avgR=+0.169 t=+3.92 | year n= 103 avgR=+0.448 t=+2.82 perm-p=0.002
+2024: prior n=1183 avgR=+0.194 t=+4.63 | year n= 135 avgR=+0.592 t=+4.37 perm-p=0.000
+2025: prior n=1318 avgR=+0.234 t=+5.84 | year n= 112 avgR=+0.539 t=+3.38 perm-p=0.001
+2026: prior n=1430 avgR=+0.258 t=+6.60 | year n=  83 avgR=-0.148 t=-1.35 perm-p=0.906
+Pooled out-of-sample years: n=1399 avgR=+0.246 t=+6.28 perm-p=0.0000
+
+## 3. Entry filters not tested before (bar: CLAUDE.md + improvement t>=2 in the older half)
+- reward to target 1 >= 2R               older n= 511 avgR=+0.237 t=+3.38 | newest n= 233 avgR=+0.395 t=+3.39 | stk +0.226 com +0.603 |  49% of trades | impr t +0.93 -> weak pass (improvement t<2: likely luck)
+- reward to target 1 >= 2.5R             older n= 287 avgR=+0.281 t=+2.68 | newest n= 116 avgR=+0.484 t=+2.52 | stk +0.323 com +0.449 |  27% of trades | impr t +1.04 -> weak pass (improvement t<2: likely luck)
+- reward to target 2 >= 4R               older n= 297 avgR=+0.323 t=+3.52 | newest n= 136 avgR=+0.568 t=+3.71 | stk +0.338 com +0.697 |  29% of trades | impr t +1.72 -> weak pass (improvement t<2: likely luck)
+- RSI check passes                       older n= 638 avgR=+0.239 t=+4.36 | newest n= 302 avgR=+0.305 t=+3.56 | stk +0.237 com +0.382 |  62% of trades | impr t +1.25 -> FAIL: not better in both halves
+- MACD check passes                      older n= 612 avgR=+0.235 t=+4.25 | newest n= 282 avgR=+0.267 t=+2.97 | stk +0.221 com +0.367 |  59% of trades | impr t +1.07 -> FAIL: not better in both halves
+- Bollinger check passes                 older n= 616 avgR=+0.244 t=+4.26 | newest n= 280 avgR=+0.329 t=+3.62 | stk +0.244 com +0.407 |  59% of trades | impr t +1.35 -> weak pass (improvement t<2: likely luck)
+- EMA20 > EMA50 check passes             older n= 552 avgR=+0.258 t=+4.19 | newest n= 264 avgR=+0.341 t=+3.66 | stk +0.257 com +0.421 |  54% of trades | impr t +1.54 -> weak pass (improvement t<2: likely luck)
+- Wyckoff context check passes           older n= 168 avgR=+0.104 t=+1.04 | newest n=  84 avgR=+0.201 t=+1.41 | stk +0.165 com -0.043 |  17% of trades | impr t -0.96 -> FAIL: <100 in a half; t<2 in a half; not better in both halves; not better in both market types
+- Wyckoff effort/result check passes     older n= 332 avgR=+0.215 t=+2.82 | newest n= 172 avgR=+0.241 t=+2.13 | stk +0.256 com -0.004 |  33% of trades | impr t +0.32 -> FAIL: not better in both halves; not better in both market types
+- score >= 80                            older n= 507 avgR=+0.198 t=+3.02 | newest n= 233 avgR=+0.405 t=+3.81 | stk +0.234 com +0.436 |  49% of trades | impr t +0.08 -> weak pass (improvement t<2: likely luck)
+- stop <= 8% of price                    older n= 504 avgR=+0.199 t=+3.14 | newest n= 202 avgR=+0.359 t=+3.15 | stk +0.196 com +0.547 |  47% of trades | impr t +0.11 -> FAIL: not better in both market types
+- stop <= 6% of price                    older n= 395 avgR=+0.131 t=+1.81 | newest n= 149 avgR=+0.442 t=+3.15 | stk +0.156 com +0.631 |  36% of trades | impr t -1.12 -> FAIL: t<2 in a half; not better in both halves; not better in both market types
+- higher timeframe long                  older n= 554 avgR=+0.249 t=+4.29 | newest n= 258 avgR=+0.318 t=+3.43 | stk +0.242 com +0.453 |  54% of trades | impr t +1.32 -> FAIL: not better in both halves
+- Wyckoff read = accumulation            older n= 260 avgR=+0.171 t=+2.23 | newest n= 126 avgR=+0.176 t=+1.57 | stk +0.211 com -0.049 |  26% of trades | impr t -0.33 -> FAIL: t<2 in a half; not better in both halves; not better in both market types
+- not in Wyckoff distribution            older n= 710 avgR=+0.143 t=+2.76 | newest n= 323 avgR=+0.279 t=+3.50 | stk +0.185 com +0.186 |  68% of trades | impr t -1.65 -> FAIL: not better in both halves; not better in both market types
+- wave 1 started at the 3-month low      older n= 452 avgR=+0.252 t=+3.98 | newest n= 216 avgR=+0.292 t=+3.00 | stk +0.285 com +0.139 |  44% of trades | impr t +1.15 -> FAIL: not better in both halves; not better in both market types
+- all degrees agree                      older n= 676 avgR=+0.239 t=+4.48 | newest n= 320 avgR=+0.294 t=+3.54 | stk +0.240 com +0.344 |  66% of trades | impr t +1.35 -> FAIL: not better in both halves
+- wave 2 took <= 1x wave 1's time        older n= 602 avgR=+0.237 t=+4.15 | newest n= 279 avgR=+0.265 t=+3.06 | stk +0.227 com +0.345 |  58% of trades | impr t +1.12 -> FAIL: not better in both halves
+- wave 2 retraced <= 0.618               older n= 497 avgR=+0.267 t=+4.19 | newest n= 229 avgR=+0.280 t=+2.87 | stk +0.253 com +0.379 |  48% of trades | impr t +1.58 -> FAIL: not better in both halves
+- Intermediate or Primary degree         older n= 673 avgR=+0.195 t=+3.65 | newest n= 311 avgR=+0.321 t=+3.97 | stk +0.241 com +0.201 |  65% of trades | impr t +0.01 -> FAIL: not better in both halves; not better in both market types
+
+Baseline older n=1036 avgR=+0.194 t=+4.37 | newest n= 477 avgR=+0.326 t=+4.69 | stk +0.217 com +0.336
+20 filters tried; 6 met the letter of the bar: ['reward to target 1 >= 2R', 'reward to target 1 >= 2.5R', 'reward to target 2 >= 4R', 'Bollinger check passes', 'EMA20 > EMA50 check passes', 'score >= 80']
