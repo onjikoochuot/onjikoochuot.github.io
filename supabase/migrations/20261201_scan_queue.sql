@@ -1,6 +1,6 @@
 -- Scanner redesign (Dec 1 2026). Before: every minute, 96 fixed slices x 9 timeframes -> ~37 viko-picks calls/min
 -- (~53,000/day, 1.6M/month; free plan allows 500k). After: the database picks the charts that are due, skipping
--- closed markets, and sends up to 24 per call (~1,500-2,500 calls/day).
+-- closed markets, and sends up to 20 per call (~1,500-2,500 calls/day).
 -- The cron key is read from Vault (secret 'viko_cron_key'); it is never written in this file.
 
 create table if not exists public.viko_scan_queue (
@@ -14,13 +14,13 @@ alter table public.viko_scan_queue enable row level security; -- no policies: on
 
 -- Is the market open now (plus a grace period after the close, so the final candle of the day gets read)?
 -- Regular sessions only; exchange holidays count as open (a few wasted scans, no harm).
-create or replace function viko_private.mkt_open(sym text, at timestamptz default now(), grace interval default interval '45 minutes')
+create or replace function viko_private.mkt_open(sym text, ts timestamptz default now(), grace interval default interval '45 minutes')
 returns boolean language plpgsql stable set search_path = '' as $$
 declare s text := split_part(sym, ':', 2); tz text; o time; c time; lt timestamp; dow int;
 begin
   if sym like 'crypto:%' then return true; end if;
   if s like '%=X' or s like '%=F' then -- forex and futures: Sunday 17:00 to Friday 17:00 New York time
-    lt := at at time zone 'America/New_York'; dow := extract(isodow from lt);
+    lt := ts at time zone 'America/New_York'; dow := extract(isodow from lt);
     return not ((dow = 5 and lt::time >= time '17:00' + grace) or dow = 6 or (dow = 7 and lt::time < time '17:00'));
   end if;
   case
@@ -37,7 +37,7 @@ begin
     when s = '^BVSP' then tz := 'America/Sao_Paulo'; o := '10:00'; c := '17:00';
     else tz := 'America/New_York'; o := '09:30'; c := '16:00'; -- US stocks, funds and indices
   end case;
-  lt := at at time zone tz; dow := extract(isodow from lt);
+  lt := ts at time zone tz; dow := extract(isodow from lt);
   return dow <= 5 and lt::time >= o and lt::time <= c + grace;
 end $$;
 
@@ -63,29 +63,32 @@ $$;
 create or replace function viko_private.scan_minute()
 returns integer language plpgsql security definer set search_path = 'public', 'extensions' as $$
 declare
-  per int := 24;        -- charts per call (MAX_PAIRS in viko-picks)
+  per int := 20;        -- charts per call (MAX_PAIRS in viko-picks)
   max_calls int := 6;   -- hard cap: 6/min = 8,640/day even if everything were due at once
-  key text; batches jsonb; b jsonb; fired int := 0;
+  key text; picked jsonb; n int; worst numeric; b jsonb; fired int := 0;
 begin
   select decrypted_secret into key from vault.decrypted_secrets where name = 'viko_cron_key';
   if key is null then raise warning 'scan_minute: vault secret viko_cron_key missing'; return 0; end if;
   with o as (
-      select symbol, viko_private.mkt_open(symbol) op from (select distinct symbol from public.viko_scan_queue) s
-    ), due as (
-      select q.symbol, q.tf from public.viko_scan_queue q join o using (symbol)
-      cross join lateral (select viko_private.scan_period(q.tf, q.market, o.op) p) x
-      where x.p is not null and (q.last_try is null or q.last_try < now() - make_interval(mins => x.p) + interval '30 seconds')
-      order by (q.tf = '1d' and q.market in ('Stocks', 'Indices', 'Commodities')) desc, q.last_try nulls first
-      limit per * max_calls
-    ), claimed as (
-      update public.viko_scan_queue q set last_try = now() from due
-      where q.symbol = due.symbol and q.tf = due.tf returning q.symbol, q.tf
-    ), numbered as (
-      select symbol, tf, (row_number() over (order by symbol, tf) - 1) / per as batch from claimed
-    )
-  select coalesce(jsonb_agg(pairs), '[]'::jsonb) into batches
-  from (select jsonb_agg(jsonb_build_array(symbol, tf)) pairs from numbered group by batch) t;
-  for b in select value from jsonb_array_elements(batches) loop
+    select symbol, viko_private.mkt_open(symbol) op from (select distinct symbol from public.viko_scan_queue) s
+  ), due as (
+    select q.symbol, q.tf,
+      coalesce(extract(epoch from now() - q.last_try) / 60 - x.p, 1e9) late   -- minutes past due (never scanned = very late)
+    from public.viko_scan_queue q join o using (symbol)
+    cross join lateral (select viko_private.scan_period(q.tf, q.market, o.op) p) x
+    where x.p is not null and (q.last_try is null or q.last_try < now() - make_interval(mins => x.p) + interval '30 seconds')
+    order by (q.tf = '1d' and q.market in ('Stocks', 'Indices', 'Commodities')) desc, q.last_try nulls first
+    limit per * max_calls
+  )
+  select coalesce(jsonb_agg(jsonb_build_array(symbol, tf) order by symbol, tf), '[]'::jsonb), count(*), max(late)
+    into picked, n, worst from due;
+  -- Keep calls full: a handful of due charts waits (at most ~5 minutes) for others to join them.
+  if n = 0 or (n < per / 2 and worst < 5) then return 0; end if;
+  update public.viko_scan_queue q set last_try = now()
+    from jsonb_array_elements(picked) e where q.symbol = e->>0 and q.tf = e->>1;
+  for b in
+    select jsonb_agg(e order by i) from jsonb_array_elements(picked) with ordinality t(e, i) group by (i - 1) / per
+  loop
     perform net.http_post(
       'https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-picks/scan',
       body := jsonb_build_object('pairs', b),
@@ -114,3 +117,7 @@ returns void language sql security definer set search_path = '' as $$
   delete from cron.job_run_details where end_time < now() - interval '2 days';
 $$;
 revoke all on function viko_private.cleanup() from public, anon, authenticated;
+
+select cron.schedule('viko-scan-sync', '23 3 * * *', 'select viko_private.scan_sync()');
+select cron.schedule('viko-cleanup', '29 3 * * *', 'select viko_private.cleanup()');
+-- viko-picks-scan (job 22) keeps its every-minute schedule; it now calls the new scan_minute() above.

@@ -40,7 +40,7 @@ async function yahoo(sym, tf, memo) {
     "1h": ["60m", "730d", 0],
     "2h": ["60m", "730d", 7200],
     "4h": ["60m", "730d", 14400],
-    "1d": ["1d", "10y", 0],
+    "1d": ["1d", "5y", 0],
     "1w": ["1wk", "max", 0],
     "1M": ["1mo", "max", 0]
   };
@@ -108,7 +108,7 @@ var CORS = {
 };
 var json = (b, status = 200, extra = {}) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json", ...extra } });
 var TF_HOURS = { "5m": 1 / 12, "15m": 0.25, "30m": 0.5, "1h": 1, "2h": 2, "4h": 4, "1d": 24, "1w": 168, "1M": 730 };
-var MAX_PAIRS = 24;
+var MAX_PAIRS = 20;
 var BY_ID = new Map(UNIVERSE.map((u) => [u[0], u]));
 var calCache = null;
 async function calendar() {
@@ -233,7 +233,7 @@ Deno.serve(async (req) => {
         }
       }
     };
-    await Promise.all(Array.from({ length: 6 }, worker));
+    await Promise.all(Array.from({ length: 4 }, worker));
     if (rows.length) {
       const { error } = await db.from("viko_picks").upsert(rows);
       if (error) return json({ error: error.message }, 500);

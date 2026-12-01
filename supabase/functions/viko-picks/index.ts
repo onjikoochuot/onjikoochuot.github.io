@@ -20,8 +20,8 @@ const CORS = {
 const json = (b: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json", ...extra } });
 const TF_HOURS: Record<string, number> = { "5m": 1 / 12, "15m": 0.25, "30m": 0.5, "1h": 1, "2h": 2, "4h": 4, "1d": 24, "1w": 168, "1M": 730 };
-/** Charts per call. One analysis costs ~20-100 ms of CPU; 24 stays well inside the edge runtime's 2 s CPU limit. */
-export const MAX_PAIRS = 24;
+/** Charts per call. One analysis costs ~20-100 ms of CPU; 20 stays inside the edge runtime's 2 s CPU limit. */
+export const MAX_PAIRS = 20;
 
 import { UNIVERSE } from "./universe.ts";
 const BY_ID = new Map(UNIVERSE.map((u) => [u[0], u]));
@@ -138,7 +138,7 @@ Deno.serve(async (req) => {
         } catch { failed++; }
       }
     };
-    await Promise.all(Array.from({ length: 6 }, worker));
+    await Promise.all(Array.from({ length: 4 }, worker));
     if (rows.length) {
       const { error } = await db.from("viko_picks").upsert(rows);
       if (error) return json({ error: error.message }, 500);
