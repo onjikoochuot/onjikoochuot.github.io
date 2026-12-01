@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import ConfirmButton from "./Confirm";
 import { fmt } from "../engine/analyze";
 import { paper, type AutoPick, type PendingOrder } from "../lib/api";
+import { every } from "../lib/poll";
 
 export type Wait = { mode: "now" | "price" | "confirm"; level: number | null; hours: number; minScore: number; askFirst: boolean; askMinutes: number; noAnswer: "wait" | "cancel" };
 type P = AutoPick & { price?: number; entryLevel?: number; triggered?: boolean };
@@ -199,7 +200,7 @@ export function WaitingOrders({ appKey, kind }: { appKey: string; kind?: "paper"
   const [err, setErr] = useState("");
   // Also tells the banner at the top, so it updates the moment you approve or skip.
   const load = () => paper.pendingList(appKey).then((r) => { const x = { waiting: r?.waiting ?? [], recent: r?.recent ?? [] }; setD(x); setErr(""); window.dispatchEvent(new CustomEvent("viko:pending", { detail: x.waiting.filter((o) => o.status === "asking") })); }).catch((e) => setErr((e as Error).message));
-  useEffect(() => { if (!appKey) return; load(); const id = setInterval(load, 30000); return () => clearInterval(id); }, [appKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!appKey) return; load(); return every(load, 60000); }, [appKey]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return err ? <p className="err">{err}</p> : null;
   const mine = (o: PendingOrder) => !kind || o.kind === kind;
   const asking = d.waiting.filter((o) => mine(o) && o.status === "asking");
@@ -238,7 +239,7 @@ export function ApprovalBanner({ appKey, go }: { appKey: string; go: (v: "paper"
     const load = () => paper.pendingList(appKey).then((x) => setAsking((x?.waiting ?? []).filter((o) => o.status === "asking"))).catch(() => {});
     const fresh = (e: Event) => setAsking((e as CustomEvent<PendingOrder[]>).detail);
     window.addEventListener("viko:pending", fresh);
-    load(); const id = setInterval(load, 60000); return () => { clearInterval(id); window.removeEventListener("viko:pending", fresh); };
+    load(); const stop = every(load, 60000); return () => { stop(); window.removeEventListener("viko:pending", fresh); };
   }, [appKey]);
   if (!asking.length) return null;
   const first = asking[0]!;

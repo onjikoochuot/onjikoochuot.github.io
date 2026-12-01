@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { fmt } from "../engine/analyze";
 import { paper, type PaperState, type PaperTrade } from "../lib/api";
 import { useQuotes } from "../lib/live";
+import { every } from "../lib/poll";
 
 const money = (x: number) => `${x < -0.004 ? "−" : ""}$${Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const TFS = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
@@ -29,8 +30,7 @@ export default function Paper({ appKey, onNeedKey, watchlist, onOpenMarket }: { 
     if (!appKey) return;
     // Sync the server with live prices when the page opens, then refresh every 20 s.
     paper.tick(appKey).catch(() => {}).finally(load);
-    const id = window.setInterval(load, 20_000);
-    return () => clearInterval(id);
+    return every(load, 60_000);
   }, [appKey, load]);
 
   const live = useQuotes(useMemo(() => [...new Set((st?.open ?? []).map((t) => t.symbol))], [st?.open]));

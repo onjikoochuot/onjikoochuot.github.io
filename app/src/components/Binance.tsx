@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import ConfirmButton from "./Confirm";
 import { fmt } from "../engine/analyze";
 import { binance, BN_REGIONS, save, store, type BnHistory, type BnMode, type BnOrderResult, type BnStatus } from "../lib/api";
+import { every } from "../lib/poll";
 
 export type BnPrefs = { mode: BnMode; region: string };
 export const loadBnPrefs = (): BnPrefs => store("bnPrefs", { mode: "demo", region: "ap-south-1" });
@@ -110,7 +111,7 @@ export function BinanceView({ appKey, onNeedKey, embedded }: { appKey: string; o
     } catch (e) { if (my === reqId.current) setErr((e as Error).message); }
     if (my === reqId.current) setBusy(false);
   };
-  useEffect(() => { setSt(null); setHist([]); load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [appKey, prefs.mode, prefs.region]);
+  useEffect(() => { setSt(null); setHist([]); load(); return every(load, 60000); }, [appKey, prefs.mode, prefs.region]);
 
   const closePos = async (symbol: string) => {
     setClosing(symbol);

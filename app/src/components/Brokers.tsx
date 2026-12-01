@@ -4,6 +4,7 @@ import { fmt } from "../engine/analyze";
 import { auto, save, store, type DerivStatus } from "../lib/api";
 import { BinanceView } from "./Binance";
 import Financing from "./Financing";
+import { every } from "../lib/poll";
 
 type Tab = "binance" | "bybit" | "mt5" | "deriv" | "other";
 const SECRETS = "https://supabase.com/dashboard/project/fkrgiaeglingmogcsyik/functions/secrets";
@@ -62,7 +63,7 @@ function DerivPanel({ appKey, onNeedKey }: { appKey: string; onNeedKey: () => vo
     try { const s = await auto.derivStatus(appKey, mode); if (my === reqId.current) setSt(s); } catch (e) { if (my === reqId.current) setErr((e as Error).message); }
     if (my === reqId.current) setBusy(false);
   };
-  useEffect(() => { setSt(null); load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [appKey, mode]);
+  useEffect(() => { setSt(null); load(); return every(load, 60000); }, [appKey, mode]);
   const close = async (id: number) => {
     setClosing(id);
     try { await auto.derivClose(appKey, mode, id); await load(); } catch (e) { setErr((e as Error).message); }

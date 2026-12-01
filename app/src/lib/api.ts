@@ -1,4 +1,5 @@
 import type { Candle, Setup, Tf } from "../engine/types";
+import { forget, shared } from "./poll";
 
 export const API = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-market";
 
@@ -80,6 +81,9 @@ export const DEFAULT_WATCHLIST: Instrument[] = pick([
 export type Quote = { price: number; change: number };
 export async function getQuotes(ids: string[]): Promise<Record<string, Quote>> {
   if (!ids.length) return {};
+  return shared(`quotes:${ids.join(",")}`, 20_000, () => fetchQuotes(ids));
+}
+async function fetchQuotes(ids: string[]): Promise<Record<string, Quote>> {
   // The server takes up to 120 symbols per call; larger lists are fetched in parallel chunks.
   const chunks: string[][] = [];
   for (let i = 0; i < ids.length; i += 60) chunks.push(ids.slice(i, i + 60));
@@ -152,6 +156,12 @@ export type PaperAccount = { starting_balance: number; balance: number; risk_pct
 export type PaperEvent = { id: number; at: string; kind: string; message: string };
 export type PaperState = { account: PaperAccount; open: PaperTrade[]; closed: PaperTrade[]; events: PaperEvent[]; now: number };
 async function pfetch(key: string, route: string, body?: unknown) {
+  // Reads are shared for a few seconds (the banner, waiting list and paper page ask for the same thing); any change clears them.
+  if (body === undefined) return shared(`paper:${key}:${route}`, 10_000, () => pfetchNow(key, route));
+  forget("paper:");
+  try { return await pfetchNow(key, route, body); } finally { forget("paper:"); }
+}
+async function pfetchNow(key: string, route: string, body?: unknown) {
   const r = await fetch(`${PAPER}/${route}`, { method: body === undefined ? "GET" : "POST", headers: { "content-type": "application/json", "x-viko-key": key }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? `Paper trading request failed (${r.status}).`);
@@ -197,7 +207,10 @@ export async function getNews(inst: Instrument, tf: string, technical: { verdict
 export const PICKS = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-picks";
 export type PickSetup = Pick<Setup, "name" | "degree" | "dir" | "entry" | "stop" | "invalidation" | "target1" | "target2" | "score" | "verdict" | "hardFail" | "triggered" | "rr1" | "rr2" | "expectBars"> & { edge?: Setup["edge"] };
 export type PickRow = { symbol: string; tf: Tf; label: string; market: string; price: number; candle_t: number; scanned_at: string; verdict: Setup["verdict"] | null; dir: "long" | "short" | null; score: number | null; hard_fail: boolean | null; triggered: boolean | null; rr1: number | null; setup: PickSetup | null; news_warn: string | null };
-export async function getPicks(): Promise<{ rows: PickRow[]; now: number }> {
+export function getPicks(): Promise<{ rows: PickRow[]; now: number }> {
+  return shared("picks", 60_000, fetchPicks); // Picks, Plan the day and High performers share one download
+}
+async function fetchPicks(): Promise<{ rows: PickRow[]; now: number }> {
   const r = await fetch(`${PICKS}/list`);
   if (!r.ok) throw new Error(`Couldn't load today's picks (${r.status}).`);
   return r.json();

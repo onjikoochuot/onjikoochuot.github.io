@@ -5,6 +5,7 @@ import { CATALOG, getCandles, getPicks, MARKETS, type AutoPick, type Instrument,
 import { isFresh } from "./Picks";
 import type { PaperPick } from "./PaperTicket";
 import { applyFilters, FilterBar, nameOf, OppList, TF_LABEL, TFS, useFilters, type Filters, type Opp } from "./Opps";
+import { every } from "../lib/poll";
 
 type Common = { appKey: string; account: number; riskPct: number; onNeedKey: () => void; onOpen: (id: string, tf: Tf) => void; onReal: (p: AutoPick[]) => void; onPaper: (p: PaperPick[]) => void };
 const ago = (ms: number) => { const m = Math.round(ms / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
@@ -26,7 +27,7 @@ export default function HighPerformers(p: Common) {
     } catch (e) { setErr((e as Error).message); }
     setLoading(false);
   };
-  useEffect(() => { load(); const t = setInterval(load, 120000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); return every(load, 120000); }, []);
   const list = useMemo(() => applyFilters(opps, f), [opps, f]);
   const counts = useMemo(() => countBy(opps, f), [opps, f]);
 

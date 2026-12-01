@@ -6,6 +6,7 @@ import { getPicks, paper, type PickRow } from "../lib/api";
 import ConfirmButton from "./Confirm";
 import { isTested } from "../lib/tested";
 import { isFresh } from "./Picks";
+import { every } from "../lib/poll";
 
 const TABS: [string, string, number][] = [["24", "24 hours", 24], ["48", "48 hours", 48], ["72", "72 hours", 72], ["96", "4 days", 96], ["120", "5 days", 120], ["144", "6 days", 144], ["168", "1 week", 168]];
 const MIN_RR = 1.5;
@@ -83,8 +84,7 @@ export default function PlanDay({ appKey, onNeedKey, onOpen }: { appKey: string;
   useEffect(() => {
     const load = () => getPicks().then((j) => { setRows(j.rows); setErr(""); }).catch((e) => setErr((e as Error).message)).finally(() => setLoading(false));
     load();
-    const t = setInterval(load, 120000);
-    return () => clearInterval(t);
+    return every(load, 120000);
   }, []);
 
   const all = useMemo<Row[]>(() => {

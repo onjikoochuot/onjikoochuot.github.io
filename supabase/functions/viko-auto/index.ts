@@ -21,7 +21,7 @@ type Mode = "demo" | "live";
 type Broker = "binance" | "deriv" | "bybit" | "mt5";
 type BrokerChoice = Broker | "both"; // "both" = every connected broker, best fit per trade
 const BROKERS: Broker[] = ["binance", "bybit", "mt5", "deriv"]; // preference order when several can trade a market
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-viko-key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-viko-key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Max-Age": "7200" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 class UserError extends Error {}
 

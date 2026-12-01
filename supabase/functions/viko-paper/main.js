@@ -67,6 +67,16 @@ function financingPct(symbol, days) {
 
 // supabase/functions/viko-paper/market.ts
 var UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36" };
+function once(memo, key, f) {
+  if (!memo) return f();
+  let p = memo.get(key);
+  if (!p) {
+    p = f();
+    memo.set(key, p);
+    p.catch(() => memo.delete(key));
+  }
+  return p;
+}
 async function binance(sym, tf) {
   const hosts = ["https://data-api.binance.vision", "https://api.binance.com", "https://api1.binance.com"];
   let lastErr = "";
@@ -85,7 +95,7 @@ async function binance(sym, tf) {
   }
   throw new Error(`binance: ${lastErr}`);
 }
-async function yahoo(sym, tf) {
+async function yahoo(sym, tf, memo) {
   const cfg = {
     "5m": ["5m", "60d", 0],
     "15m": ["15m", "60d", 0],
@@ -93,16 +103,18 @@ async function yahoo(sym, tf) {
     "1h": ["60m", "730d", 0],
     "2h": ["60m", "730d", 7200],
     "4h": ["60m", "730d", 14400],
-    "1d": ["1d", "10y", 0],
+    "1d": ["1d", "5y", 0],
     "1w": ["1wk", "max", 0],
     "1M": ["1mo", "max", 0]
   };
   const [iv, range, bucketSec] = cfg[tf];
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${iv}&range=${range}&includePrePost=false`;
-  let r = await fetch(url, { headers: UA });
-  if (!r.ok) r = await fetch(url.replace("query1", "query2"), { headers: UA });
-  if (!r.ok) throw new Error(`yahoo ${r.status}`);
-  const j = await r.json();
+  const j = await once(memo, url, async () => {
+    let r = await fetch(url, { headers: UA });
+    if (!r.ok) r = await fetch(url.replace("query1", "query2"), { headers: UA });
+    if (!r.ok) throw new Error(`yahoo ${r.status}`);
+    return await r.json();
+  });
   const res = j?.chart?.result?.[0];
   if (!res) throw new Error(j?.chart?.error?.description ?? "yahoo: no data");
   const ts = res.timestamp ?? [];
@@ -129,10 +141,10 @@ async function yahoo(sym, tf) {
   }
   return out.slice(-1e3);
 }
-async function candles(symbol, tf) {
+async function candles(symbol, tf, memo) {
   const m = symbol.match(/^(crypto|yahoo):([A-Za-z0-9.=^\-]{1,24})$/);
   if (!m) throw new Error("bad symbol");
-  return m[1] === "crypto" ? binance(m[2].toUpperCase(), tf) : yahoo(m[2].toUpperCase(), tf);
+  return m[1] === "crypto" ? binance(m[2].toUpperCase(), tf) : yahoo(m[2].toUpperCase(), tf, memo);
 }
 async function quotes(symbols) {
   const out = {};
@@ -178,7 +190,9 @@ var { analyze, makeTip } = ENGINE;
 var CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-viko-key",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Max-Age": "7200"
+  // the browser asks permission once per 2 h, not before every request (each ask is a billed call)
 };
 var json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 var MAX_OPEN = 25;

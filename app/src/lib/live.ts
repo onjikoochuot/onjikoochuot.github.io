@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Candle, Tf } from "../engine/types";
 import { getCandles, getQuotes, type Quote } from "./api";
+import { every } from "./poll";
 
 const WS = "wss://data-stream.binance.vision";
 export type LiveStatus = "live" | "polling" | "offline";
@@ -57,7 +58,7 @@ export function useLiveCandles(symbol: string, tf: Tf, base: Candle[], onCandleC
       return () => { stop = true; clearTimeout(retry); ws?.close(); };
     }
     setStatus("polling");
-    const id = window.setInterval(async () => {
+    const stopPoll = every(async () => {
       try {
         const fresh = await getCandles(symbol, tf, true);
         if (stop) return;
@@ -68,8 +69,8 @@ export function useLiveCandles(symbol: string, tf: Tf, base: Candle[], onCandleC
         if (closed) setTimeout(() => closeRef.current(), 0);
         setTickAt(Date.now());
       } catch { /* keep last data */ }
-    }, 30_000);
-    return () => { stop = true; clearInterval(id); };
+    }, 60_000);
+    return () => { stop = true; stopPoll(); };
   }, [symbol, tf, base]);
 
   return { candles, status, tickAt };
@@ -84,7 +85,7 @@ export function useQuotes(ids: string[]) {
     let stop = false;
     const poll = async () => { try { const q = await getQuotes(ids); if (!stop) setQuotes((p) => ({ ...p, ...q })); } catch { /* offline */ } };
     poll();
-    const id = window.setInterval(poll, 30_000);
+    const stopPoll = every(poll, 60_000);
     const crypto = ids.filter((i) => i.startsWith("crypto:")).map((i) => i.slice(7).toLowerCase());
     let ws: WebSocket | null = null;
     if (crypto.length) {
@@ -99,7 +100,7 @@ export function useQuotes(ids: string[]) {
         };
       } catch { /* polling covers it */ }
     }
-    return () => { stop = true; clearInterval(id); ws?.close(); };
+    return () => { stop = true; stopPoll(); ws?.close(); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return quotes;
 }

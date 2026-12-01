@@ -33,6 +33,7 @@ import type { AutoPick } from "./lib/api";
 import Brokers from "./components/Brokers";
 import Guide from "./components/Guide";
 import ConfirmButton from "./components/Confirm";
+import { every } from "./lib/poll";
 
 const TFS: Tf[] = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 const TF_LABEL: Record<Tf, string> = { "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "2h": "2 hours", "4h": "4 hours", "1d": "Daily", "1w": "Weekly", "1M": "Monthly" };
@@ -70,7 +71,7 @@ export default function App() {
   const [newsErr, setNewsErr] = useState("");
   const [newsLoading, setNewsLoading] = useState(false);
   const [newsTick, setNewsTick] = useState(0);
-  useEffect(() => { const t = setInterval(() => setNewsTick((n) => n + 1), 10 * 60000); return () => clearInterval(t); }, []);
+  useEffect(() => every(() => setNewsTick((n) => n + 1), 10 * 60000), []);
   const [ticket, setTicket] = useState<"long" | "short" | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -129,9 +130,9 @@ export default function App() {
       } catch { /* offline */ }
     };
     const onVis = () => { if (document.visibilityState === "visible") check(); };
-    const t = setInterval(check, 5 * 60000);
+    const stop = every(check, 5 * 60000);
     addEventListener("focus", check); document.addEventListener("visibilitychange", onVis);
-    return () => { clearInterval(t); removeEventListener("focus", check); document.removeEventListener("visibilitychange", onVis); };
+    return () => { stop(); removeEventListener("focus", check); document.removeEventListener("visibilitychange", onVis); };
   }, []);
   useEffect(() => { const f = () => setView(viewFromHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   useEffect(() => { setRealPicks(null); setPaperPicks(null); setBnIdea(null); }, [view]); // a ticket never follows you to another page

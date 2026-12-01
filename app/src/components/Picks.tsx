@@ -5,6 +5,7 @@ import { makeTip, TF_HOURS } from "../engine/layman";
 import type { BnTradeIdea } from "./Binance";
 import type { PaperPick } from "./PaperTicket";
 import { getPicks, save, store, type AutoPick, type PickRow } from "../lib/api";
+import { every } from "../lib/poll";
 
 const TFS: Tf[] = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 const TF_NAME: Record<Tf, string> = { "5m": "5-min", "15m": "15-min", "30m": "30-min", "1h": "1-hour", "2h": "2-hour", "4h": "4-hour", "1d": "daily", "1w": "weekly", "1M": "monthly" };
@@ -48,7 +49,7 @@ export default function Picks({ account, riskPct, onOpen, onReal, onPaper, onGoP
     catch (e) { setErr((e as Error).message); }
     setLoading(false);
   };
-  useEffect(() => { load(); const t = setInterval(load, 120000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); return every(load, 120000); }, []);
   useEffect(() => save("picksTab", tab), [tab]);
   useEffect(() => save("picksBar2", bar), [bar]);
 

@@ -5,6 +5,7 @@ import { HistoryBar, useSelection } from "./HistoryTools";
 import { BrokerSelect, brokerLabel, curFor } from "../lib/brokers";
 import DailyLimits from "./DailyLimits";
 import { auto, save, store, type AutoCfg, type AutoEvent, type AutoHistory, type AutoPlan, type AutoPosition, type AutoPreview, type AutoPreviewTrade } from "../lib/api";
+import { every } from "../lib/poll";
 
 type Tab = "start" | "running" | "results" | "connect";
 const HORIZONS: [AutoCfg["horizon"], string][] = [["2m", "Up to 2 months (recommended)"], ["1m", "1 month"], ["1w", "1 week"], ["72h", "72 hours"], ["48h", "48 hours"], ["24h", "24 hours"]];
@@ -222,7 +223,7 @@ export function Running({ appKey, onOpen }: { appKey: string; onOpen: (id: strin
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
   const load = async (refresh: boolean) => { try { setSt(await auto.state(appKey, refresh)); setErr(""); } catch (e) { setErr((e as Error).message); } };
-  useEffect(() => { load(true); const t = setInterval(() => load(true), 60000); return () => clearInterval(t); }, [appKey]);
+  useEffect(() => { load(true); return every(() => load(true), 60000); }, [appKey]);
   // Second question when the close would also close a manual trade of yours in the same market (Binance/Bybit net them into one position).
   const [second, setSecond] = useState<{ b: { plan_id?: string; position_id?: string }; msg: string } | null>(null);
   const doClose = async (b: { plan_id?: string; position_id?: string }) => {
