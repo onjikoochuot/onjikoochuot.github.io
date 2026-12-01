@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
     const since = (h) => new Date(Date.now() - h * 36e5).toISOString();
     const data = [];
     for (let from = 0; from < 2e4; from += 1e3) {
-      const { data: page, error } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn").gt("scanned_at", since(48)).or(`tf.in.(1d,1w,1M),scanned_at.gt.${since(12)}`).or("verdict.eq.APPROVED,and(hard_fail.eq.false,score.gte.55)").order("symbol").order("tf").range(from, from + 999);
+      const { data: page, error } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn,approved_since").gt("scanned_at", since(48)).or(`tf.in.(1d,1w,1M),scanned_at.gt.${since(12)}`).or("verdict.eq.APPROVED,and(hard_fail.eq.false,score.gte.55)").order("symbol").order("tf").range(from, from + 999);
       if (error) return json({ error: error.message }, 500);
       data.push(...page ?? []);
       if ((page ?? []).length < 1e3) break;

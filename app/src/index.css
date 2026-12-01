@@ -761,3 +761,15 @@ html[data-theme="light"] .btn.bn-btn { border-color: #8A6416; color: #8A6416; }
 }
 .pd-table-wrap { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 @media (max-width: 600px) { .pd-table { font-size: 12px; } .pd-table th, .pd-table td { padding: 4px 6px; } }
+
+/* Approve trades */
+.approve-honest { border-left: 3px solid var(--brass); line-height: 1.5; }
+.approve-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.approve-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; }
+.approve-row.on { border-color: var(--brass); }
+.approve-main { display: grid; gap: 4px; min-width: 0; }
+.approve-track { font-size: 14px; }
+.approve-amt input { width: 110px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--rule); background: var(--abyss); color: var(--foam); font: 16px var(--sans); }
+.approve-total { position: sticky; bottom: 8px; display: grid; gap: 8px; }
+.warn-text { color: var(--brass); }
+@media (max-width: 640px) { .approve-row { grid-template-columns: auto 1fr; } .approve-one { grid-column: 2; } }
