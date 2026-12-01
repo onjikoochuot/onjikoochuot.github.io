@@ -1,0 +1,3 @@
+-- viko-pending-check (job 24) only calls viko-paper when an order is actually waiting or asking
+-- (the function does nothing otherwise). Saves up to 288 calls/day. Key comes from Vault.
+select cron.alter_job(24, command := $c$select net.http_post('https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-paper/pending-check', body:='{}'::jsonb, headers:=jsonb_build_object('Content-Type','application/json','x-viko-key',(select decrypted_secret from vault.decrypted_secrets where name='viko_cron_key')), timeout_milliseconds:=150000) where exists (select 1 from public.viko_pending where status in ('waiting','asking'))$c$);
