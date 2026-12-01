@@ -474,9 +474,14 @@ export function plainEnglish(s: Setup): string {
   return "Don't trade this. Stand aside until a cleaner structure forms.";
 }
 
+// One formatter per decimal count: toLocaleString(…, options) builds a new Intl.NumberFormat on every call,
+// which made price-heavy pages block the phone for about a second.
+const FMT = new Map<number, Intl.NumberFormat>();
 export function fmt(x: number): string {
   if (!Number.isFinite(x)) return "–";
   const a = Math.abs(x);
   const d = a >= 1000 ? 2 : a >= 10 ? 2 : a >= 1 ? 4 : 6;
-  return x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  let f = FMT.get(d);
+  if (!f) { f = new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); FMT.set(d, f); }
+  return f.format(x);
 }

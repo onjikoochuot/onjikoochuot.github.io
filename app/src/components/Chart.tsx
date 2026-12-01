@@ -56,6 +56,11 @@ export default function Chart({ candles, analysis, setup, ind, theme }: Props) {
   // Keep the readout on the latest bar while live ticks arrive.
   useEffect(() => { showBar(candles[candles.length - 1], candles[candles.length - 2]); }, [candles]);
 
+  // Live ticks only move the last bar: update that bar in place. Everything is redrawn only when the bars
+  // themselves change (new market, timeframe or candle) or the analysis, indicators or theme change.
+  // (Redrawing every series with 1,000 bars on each tick kept a phone busy most of the time.)
+  const first = candles[0]?.t;
+  const live = useRef<{ cs: ReturnType<IChartApi["addSeries"]>; vol: ReturnType<IChartApi["addSeries"]> } | null>(null);
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !candles.length) return;
@@ -118,15 +123,25 @@ export default function Chart({ candles, analysis, setup, ind, theme }: Props) {
       }),
     ].sort((a, b) => (a.time as number) - (b.time as number));
     createSeriesMarkers(cs, markers);
+    live.current = { cs, vol };
     return () => {
+      live.current = null;
       if (chartRef.current !== chart) return;
       for (const s of added) { try { chart.removeSeries(s); } catch { /* gone */ } }
       try { if (chart.panes().length > 1) chart.removePane(1); } catch { /* none */ }
     };
-  }, [candles, analysis, setup, ind, theme]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [first, candles.length, analysis, setup, ind, theme]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const s = live.current, k = candles[candles.length - 1];
+    if (!s || !k) return;
+    try {
+      s.cs.update({ time: k.t as UTCTimestamp, open: k.o, high: k.h, low: k.l, close: k.c });
+      s.vol.update({ time: k.t as UTCTimestamp, value: k.v, color: k.c >= k.o ? C.volUp : C.volDn });
+    } catch { /* the full redraw above covers anything unusual */ }
+  }, [candles]);
 
   // Frame the latest ~260 bars only when the market or timeframe changes, not on every live tick.
-  const first = candles[0]?.t;
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !candles.length) return;

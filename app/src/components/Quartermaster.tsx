@@ -259,7 +259,7 @@ export default function Quartermaster(p: Props) {
 
   return (
     <>
-      {!(open && vh !== null && window.innerWidth <= 700) && <button type="button" className="qm-fab" title="Viko Quartermaster" aria-label="Viko Quartermaster: open assistant" aria-expanded={open} onClick={() => setOpen((o) => !o)}>QM</button>}
+      {!(open && vh !== null && window.innerWidth <= 700) && <MovableFab open={open} onTap={() => setOpen((o) => !o)} />}
       {open && (
         <div className={`qm-panel${big ? " big" : ""}`} style={vh && window.innerWidth <= 700 ? { height: vh } : undefined} role="dialog" aria-label="Viko Quartermaster chat" onKeyDown={(e) => { if (e.key === "Escape") { setOpen(false); } }}>
           <div className="qm-head">
@@ -300,3 +300,33 @@ export default function Quartermaster(p: Props) {
   );
 }
 export { Quartermaster };
+
+const FAB_KEY = "viko.qmFab";
+const FAB = 48, EDGE = 8;
+const clampFab = (p: { x: number; y: number }) => ({ x: Math.min(Math.max(EDGE, p.x), window.innerWidth - FAB - EDGE), y: Math.min(Math.max(EDGE, p.y), window.innerHeight - FAB - EDGE) });
+
+/** The QM button. Drag it anywhere on the screen (mouse or finger); a tap opens the assistant. Where you leave it is remembered on this device. */
+function MovableFab({ open, onTap }: { open: boolean; onTap: () => void }) {
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => { try { const p = JSON.parse(localStorage.getItem(FAB_KEY) ?? "null"); return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? clampFab(p) : null; } catch { return null; } });
+  const drag = useRef<{ id: number; dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null);
+  useEffect(() => { const f = () => setPos((p) => (p ? clampFab(p) : p)); addEventListener("resize", f); return () => removeEventListener("resize", f); }, []);
+  return (
+    <button type="button" className={`qm-fab${drag.current?.moved ? " dragging" : ""}`} title="Viko Quartermaster (drag to move)" aria-label="Viko Quartermaster: open assistant" aria-expanded={open}
+      style={pos ? { left: pos.x, top: pos.y, right: "auto", bottom: "auto" } : undefined}
+      onPointerDown={(e) => { const r = e.currentTarget.getBoundingClientRect(); drag.current = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => {
+        const d = drag.current; if (!d || d.id !== e.pointerId) return;
+        if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) return; // small wobble = still a tap
+        d.moved = true; setPos(clampFab({ x: e.clientX - d.dx, y: e.clientY - d.dy }));
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current; drag.current = null;
+        if (!d || d.id !== e.pointerId) return;
+        if (d.moved) { const p = clampFab({ x: e.clientX - d.dx, y: e.clientY - d.dy }); setPos(p); try { localStorage.setItem(FAB_KEY, JSON.stringify(p)); } catch { /* private mode */ } }
+        else onTap();
+      }}
+      onPointerCancel={() => { drag.current = null; }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); } }}
+    >QM</button>
+  );
+}

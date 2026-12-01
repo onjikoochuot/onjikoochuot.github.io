@@ -4,11 +4,13 @@ import { getCandles, getQuotes, type Quote } from "./api";
 import { every } from "./poll";
 
 const WS = "wss://data-stream.binance.vision";
+/** Live ticks are applied at most this often (each one re-renders what shows them). */
+const TICK_MS = 1000;
 export type LiveStatus = "live" | "polling" | "offline";
 
 /**
  * Keeps a candle series live. Crypto streams every trade through Binance's public
- * WebSocket; other markets re-poll the data feed every 30 seconds.
+ * WebSocket (applied at most once a second); other markets re-poll the data feed every 60 seconds.
  * `onCandleClose` fires when a candle finishes, so the analysis can re-run.
  */
 export function useLiveCandles(symbol: string, tf: Tf, base: Candle[], onCandleClose: () => void) {
@@ -42,20 +44,32 @@ export function useLiveCandles(symbol: string, tf: Tf, base: Candle[], onCandleC
           let k;
           try { k = JSON.parse(ev.data).k; } catch { return; }
           if (!k) return;
-          const bar: Candle = { t: Math.floor(k.t / 1000), o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v };
-          setCandles((prev) => {
-            if (!prev.length) return prev;
-            const last = prev[prev.length - 1];
-            if (bar.t === last.t) return [...prev.slice(0, -1), bar];
-            if (bar.t > last.t) return [...prev.slice(1), bar];
-            return prev;
-          });
-          setTickAt(Date.now());
-          if (k.x) closeRef.current();
+          pend = { t: Math.floor(k.t / 1000), o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v };
+          // A finished candle is applied at once and then the rulebook re-runs on it; other ticks are batched.
+          if (k.x) { flush(); setTimeout(() => closeRef.current(), 0); return; }
+          if (timer === undefined && !document.hidden) timer = window.setTimeout(flush, TICK_MS);
         };
       };
+      // Trades arrive several times a second; drawing each one re-rendered the whole page. Apply the newest
+      // price at most once a second, and not at all while the tab is hidden.
+      let pend: Candle | null = null, timer: number | undefined;
+      const flush = () => {
+        clearTimeout(timer); timer = undefined;
+        const bar = pend; pend = null;
+        if (!bar || stop) return;
+        setCandles((prev) => {
+          if (!prev.length) return prev;
+          const last = prev[prev.length - 1];
+          if (bar.t === last.t) return [...prev.slice(0, -1), bar];
+          if (bar.t > last.t) return [...prev.slice(1), bar];
+          return prev;
+        });
+        setTickAt(Date.now());
+      };
+      const onVis = () => { if (!document.hidden) flush(); };
+      document.addEventListener("visibilitychange", onVis);
       connect();
-      return () => { stop = true; clearTimeout(retry); ws?.close(); };
+      return () => { stop = true; clearTimeout(retry); clearTimeout(timer); document.removeEventListener("visibilitychange", onVis); ws?.close(); };
     }
     setStatus("polling");
     const stopPoll = every(async () => {
@@ -76,7 +90,7 @@ export function useLiveCandles(symbol: string, tf: Tf, base: Candle[], onCandleC
   return { candles, status, tickAt };
 }
 
-/** Live prices for a list of markets: Binance stream for crypto, 30-second polling for the rest. */
+/** Live prices for a list of markets: Binance stream for crypto (batched to one update a second), polling for the rest. */
 export function useQuotes(ids: string[]) {
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const key = ids.join(",");
@@ -88,6 +102,11 @@ export function useQuotes(ids: string[]) {
     const stopPoll = every(poll, 60_000);
     const crypto = ids.filter((i) => i.startsWith("crypto:")).map((i) => i.slice(7).toLowerCase());
     let ws: WebSocket | null = null;
+    // With a crypto group open that's ~100 tickers a second; collect them and apply once a second while visible.
+    let pend: Record<string, Quote> = {}, timer: number | undefined;
+    const flush = () => { clearTimeout(timer); timer = undefined; const p = pend; pend = {}; if (!stop && Object.keys(p).length) setQuotes((q) => ({ ...q, ...p })); };
+    const onVis = () => { if (!document.hidden) flush(); };
+    document.addEventListener("visibilitychange", onVis);
     if (crypto.length) {
       try {
         ws = new WebSocket(`${WS}/stream?streams=${crypto.map((s) => `${s}@miniTicker`).join("/")}`);
@@ -96,11 +115,12 @@ export function useQuotes(ids: string[]) {
           try { d = JSON.parse(ev.data).data; } catch { return; }
           if (!d?.s) return;
           const c = +d.c, o = +d.o;
-          setQuotes((p) => ({ ...p, [`crypto:${d.s}`]: { price: c, change: o ? (c / o - 1) * 100 : 0 } }));
+          pend[`crypto:${d.s}`] = { price: c, change: o ? (c / o - 1) * 100 : 0 };
+          if (timer === undefined && !document.hidden) timer = window.setTimeout(flush, TICK_MS);
         };
       } catch { /* polling covers it */ }
     }
-    return () => { stop = true; stopPoll(); ws?.close(); };
+    return () => { stop = true; stopPoll(); clearTimeout(timer); document.removeEventListener("visibilitychange", onVis); ws?.close(); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return quotes;
 }

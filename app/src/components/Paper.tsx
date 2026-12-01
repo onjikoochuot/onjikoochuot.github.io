@@ -7,7 +7,8 @@ import { paper, type PaperState, type PaperTrade } from "../lib/api";
 import { useQuotes } from "../lib/live";
 import { every } from "../lib/poll";
 
-const money = (x: number) => `${x < -0.004 ? "−" : ""}$${Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const CENTS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // built once: per-call options are slow
+const money = (x: number) => `${x < -0.004 ? "−" : ""}${CENTS.format(Math.abs(x))}`;
 const TFS = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 
 function unrealized(t: PaperTrade, price: number) {

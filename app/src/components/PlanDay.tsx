@@ -22,8 +22,9 @@ function fmtPrice(x: number): string {
   return x.toFixed(d);
 }
 const mv = (dir: string, from: number, to: number) => (dir === "long" ? to - from : from - to) / from;
-const sgn = (x: number) => `${x < 0 ? "-" : "+"}$${Math.abs(x).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-const usd = (x: number) => `$${Math.abs(x).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+const WHOLE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }); // built once: per-call options are slow
+const sgn = (x: number) => `${x < 0 ? "-" : "+"}${WHOLE.format(Math.abs(x))}`;
+const usd = (x: number) => `${WHOLE.format(Math.abs(x))}`;
 
 /** loss, g1 (reaches T1 then turns back: trailing stop locks in half the gain to T1), g2 (whole position closes at T2) are per $1 staked, after costs. */
 type Row = { r: PickRow; hours: number; tdays: number; tested: boolean; loss: number; g1: number; g2: number | null; rr: number; bad: boolean };
@@ -44,7 +45,10 @@ function clockHours(symbol: string, tf: string, bars: number, now: number): numb
   if (td == null || h == null) return null;
   if (symbol.startsWith("crypto:")) return bars * h;
   let t = now, left = td * DAY, guard = 0;
+  // The longest tab is one week, so stop walking after 8 calendar days: anything past that is only ever "too long".
+  // (Walking day by day to the end of a monthly setup, for ~2,000 picks, froze the page for about a second.)
   while (left > 0 && guard++ < 2000) {
+    if (t - now > 8 * DAY) return (t - now + left) / 3600000;
     const d = new Date(t), dow = d.getDay();
     const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
     if (dow === 0 || dow === 6) { t = nextMidnight; continue; }

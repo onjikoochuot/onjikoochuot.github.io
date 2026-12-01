@@ -713,6 +713,8 @@ html[data-theme="light"] .btn.bn-btn { border-color: #8A6416; color: #8A6416; }
 
 /* Quartermaster */
 .qm-fab { position: fixed; right: 16px; bottom: 16px; z-index: 60; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--brass); background: var(--brass); color: var(--on-brass); font: 700 14px var(--sans); cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.qm-fab { touch-action: none; user-select: none; -webkit-user-select: none; }
+.qm-fab.dragging { cursor: grabbing; opacity: .85; }
 .qm-fab:focus-visible { outline: 2px solid var(--foam); outline-offset: 2px; }
 .qm-panel { position: fixed; right: 16px; bottom: 72px; z-index: 60; width: 420px; height: 70vh; max-height: calc(100vh - 90px); display: flex; flex-direction: column; background: var(--hull); color: var(--foam); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
 .qm-panel.big { inset: 0; width: auto; height: auto; max-height: none; border-radius: 0; }

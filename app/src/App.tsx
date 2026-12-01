@@ -199,7 +199,6 @@ export default function App() {
   const [expanded, setExpanded] = useState<string[]>(() => store("railOpen", []));
   useEffect(() => save("railOpen", expanded), [expanded]);
   const railItems = (m: string) => { const mine = list.filter((x) => x.market === m); return expanded.includes(m) ? [...mine, ...CATALOG.filter((x) => x.market === m && !mine.some((y) => y.id === x.id))] : mine; };
-  const quotes = useQuotes(useMemo(() => [...new Set([...list.map((x) => x.id), ...CATALOG.filter((x) => expanded.includes(x.market)).map((x) => x.id)])], [list, expanded]));
 
   const saveSignal = async () => {
     if (!setup || !analysis) return;
@@ -263,27 +262,7 @@ export default function App() {
         <aside id="markets-panel" className={`rail ${railOpen ? "open" : ""}`} aria-label="Markets">
           <div className="rail-head"><b>Markets</b><button className="link" onClick={() => setRailOpen(false)}>Close</button></div>
           <SymbolSearch onPick={(i) => { if (!list.some((x) => x.id === i.id)) setList([...list, i]); open(i); }} />
-          <div className="rail-list">
-            {MARKETS.map((m) => {
-              const items = railItems(m);
-              const all = CATALOG.filter((x) => x.market === m).length;
-              const isOpen = expanded.includes(m);
-              return (
-                <div key={m} className="rail-group">
-                  <h4>{m}<button className="rail-more" onClick={() => setExpanded(isOpen ? expanded.filter((x) => x !== m) : [...expanded, m])} aria-expanded={isOpen}>{isOpen ? "Show less" : `See all ${all}`}</button></h4>
-                  <ul>{items.map((i) => {
-                    const q = quotes[i.id];
-                    return (
-                      <li key={i.id}><button className={i.id === inst.id ? "on" : ""} onClick={() => open(i)} aria-current={i.id === inst.id} title={i.name}>
-                        <b>{i.label}</b>
-                        <span className="rq">{q ? <><span className="mono">{fmt(q.price)}</span><span className={`mono ${q.change >= 0 ? "bull" : "bear"}`}>{q.change >= 0 ? "+" : ""}{q.change.toFixed(1)}%</span></> : i.name}</span>
-                      </button></li>
-                    );
-                  })}</ul>
-                </div>
-              );
-            })}
-          </div>
+          <RailList list={list} expanded={expanded} setExpanded={setExpanded} railItems={railItems} current={inst.id} open={open} />
         </aside>
 
         <main className="main">
@@ -415,6 +394,34 @@ function SymbolSearch({ onPick }: { onPick: (i: Instrument) => void }) {
           {res.map((r) => <li key={r.id}><button onClick={() => { onPick(r); setQ(""); setRes([]); }}><b>{r.label}</b><span>{r.name}, {r.market.toLowerCase()}</span></button></li>)}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** The market list in the side panel. It owns the live prices, so a price tick re-renders only this list, not the page you're on. */
+function RailList({ list, expanded, setExpanded, railItems, current, open }: { list: Instrument[]; expanded: string[]; setExpanded: (x: string[]) => void; railItems: (m: string) => Instrument[]; current: string; open: (i: Instrument) => void }) {
+  const quotes = useQuotes(useMemo(() => [...new Set([...list.map((x) => x.id), ...CATALOG.filter((x) => expanded.includes(x.market)).map((x) => x.id)])], [list, expanded]));
+  return (
+    <div className="rail-list">
+      {MARKETS.map((m) => {
+        const items = railItems(m);
+        const all = CATALOG.filter((x) => x.market === m).length;
+        const isOpen = expanded.includes(m);
+        return (
+          <div key={m} className="rail-group">
+            <h4>{m}<button className="rail-more" onClick={() => setExpanded(isOpen ? expanded.filter((x) => x !== m) : [...expanded, m])} aria-expanded={isOpen}>{isOpen ? "Show less" : `See all ${all}`}</button></h4>
+            <ul>{items.map((i) => {
+              const q = quotes[i.id];
+              return (
+                <li key={i.id}><button className={i.id === current ? "on" : ""} onClick={() => open(i)} aria-current={i.id === current} title={i.name}>
+                  <b>{i.label}</b>
+                  <span className="rq">{q ? <><span className="mono">{fmt(q.price)}</span><span className={`mono ${q.change >= 0 ? "bull" : "bear"}`}>{q.change >= 0 ? "+" : ""}{q.change.toFixed(1)}%</span></> : i.name}</span>
+                </button></li>
+              );
+            })}</ul>
+          </div>
+        );
+      })}
     </div>
   );
 }
