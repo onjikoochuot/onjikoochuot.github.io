@@ -2,7 +2,18 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 // supabase/functions/viko-picks/market.ts
+var TF = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 var UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36" };
+function once(memo, key, f) {
+  if (!memo) return f();
+  let p = memo.get(key);
+  if (!p) {
+    p = f();
+    memo.set(key, p);
+    p.catch(() => memo.delete(key));
+  }
+  return p;
+}
 async function binance(sym, tf) {
   const hosts = ["https://data-api.binance.vision", "https://api.binance.com", "https://api1.binance.com"];
   let lastErr = "";
@@ -21,7 +32,7 @@ async function binance(sym, tf) {
   }
   throw new Error(`binance: ${lastErr}`);
 }
-async function yahoo(sym, tf) {
+async function yahoo(sym, tf, memo) {
   const cfg = {
     "5m": ["5m", "60d", 0],
     "15m": ["15m", "60d", 0],
@@ -35,10 +46,12 @@ async function yahoo(sym, tf) {
   };
   const [iv, range, bucketSec] = cfg[tf];
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${iv}&range=${range}&includePrePost=false`;
-  let r = await fetch(url, { headers: UA });
-  if (!r.ok) r = await fetch(url.replace("query1", "query2"), { headers: UA });
-  if (!r.ok) throw new Error(`yahoo ${r.status}`);
-  const j = await r.json();
+  const j = await once(memo, url, async () => {
+    let r = await fetch(url, { headers: UA });
+    if (!r.ok) r = await fetch(url.replace("query1", "query2"), { headers: UA });
+    if (!r.ok) throw new Error(`yahoo ${r.status}`);
+    return await r.json();
+  });
   const res = j?.chart?.result?.[0];
   if (!res) throw new Error(j?.chart?.error?.description ?? "yahoo: no data");
   const ts = res.timestamp ?? [];
@@ -65,10 +78,10 @@ async function yahoo(sym, tf) {
   }
   return out.slice(-1e3);
 }
-async function candles(symbol, tf) {
+async function candles(symbol, tf, memo) {
   const m = symbol.match(/^(crypto|yahoo):([A-Za-z0-9.=^\-]{1,24})$/);
   if (!m) throw new Error("bad symbol");
-  return m[1] === "crypto" ? binance(m[2].toUpperCase(), tf) : yahoo(m[2].toUpperCase(), tf);
+  return m[1] === "crypto" ? binance(m[2].toUpperCase(), tf) : yahoo(m[2].toUpperCase(), tf, memo);
 }
 async function sha256(s) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -95,7 +108,11 @@ var CORS = {
 };
 var json = (b, status = 200, extra = {}) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json", ...extra } });
 var TF_HOURS = { "5m": 1 / 12, "15m": 0.25, "30m": 0.5, "1h": 1, "2h": 2, "4h": 4, "1d": 24, "1w": 168, "1M": 730 };
+var MAX_PAIRS = 24;
+var BY_ID = new Map(UNIVERSE.map((u) => [u[0], u]));
+var calCache = null;
 async function calendar() {
+  if (calCache && Date.now() - calCache.at < 30 * 6e4) return calCache.ev;
   const all = [];
   for (const f of ["ff_calendar_thisweek.json", "ff_calendar_nextweek.json"]) {
     try {
@@ -105,6 +122,7 @@ async function calendar() {
     } catch {
     }
   }
+  if (all.length) calCache = { at: Date.now(), ev: all };
   return all;
 }
 function currenciesFor(symbol) {
@@ -119,39 +137,70 @@ function currenciesFor(symbol) {
   if (s.endsWith(".JO")) return ["ZAR"];
   return ["USD"];
 }
+function pairsFrom(b) {
+  if (Array.isArray(b?.pairs)) {
+    const out = [];
+    for (const p of b.pairs.slice(0, MAX_PAIRS)) {
+      if (!Array.isArray(p) || !BY_ID.has(String(p[0])) || !TF.includes(String(p[1]))) continue;
+      out.push([String(p[0]), String(p[1])]);
+    }
+    return out;
+  }
+  const tf = String(b?.tf);
+  if (!(tf in TF_HOURS)) return "bad tf";
+  const parts = Math.min(128, Math.max(1, Number(b.parts ?? 1)));
+  const part = Math.min(parts - 1, Math.max(0, Number(b.part ?? 0)));
+  const size = Math.ceil(UNIVERSE.length / parts);
+  return UNIVERSE.slice(part * size, part * size + size).map((u) => [u[0], tf]);
+}
+async function authorised(db, req) {
+  const given = req.headers.get("x-viko-key");
+  if (!given) return false;
+  const { data: keys } = await db.from("viko_config").select("v").eq("k", "cron_key");
+  const h = await sha256(given);
+  return (keys ?? []).some((r) => r.v === h);
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
-  await loadFinancing(db).catch(() => {
-  });
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
   if (route === "list") {
-    const { data, error } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn").gt("scanned_at", new Date(Date.now() - 2 * 864e5).toISOString()).or("verdict.eq.APPROVED,and(hard_fail.eq.false,score.gte.55)");
+    const { data, error } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn").gt("scanned_at", new Date(Date.now() - 5 * 864e5).toISOString()).or("verdict.eq.APPROVED,and(hard_fail.eq.false,score.gte.55)");
     if (error) return json({ error: error.message }, 500);
     return json({ rows: data, now: Date.now() }, 200, { "Cache-Control": "public, max-age=60" });
   }
+  if (route === "sync") {
+    if (!await authorised(db, req)) return json({ error: "unauthorised" }, 401);
+    const want = UNIVERSE.flatMap(([id, , market]) => TF.map((tf) => ({ symbol: id, tf, market })));
+    const { error } = await db.from("viko_scan_queue").upsert(want, { onConflict: "symbol,tf", ignoreDuplicates: true });
+    if (error) return json({ error: error.message }, 500);
+    const { data: have } = await db.from("viko_scan_queue").select("symbol").limit(1e4);
+    const gone = [...new Set((have ?? []).map((r) => r.symbol))].filter((s) => !BY_ID.has(s));
+    if (gone.length) await db.from("viko_scan_queue").delete().in("symbol", gone);
+    return json({ ok: true, queue: want.length, removed: gone.length });
+  }
   if (route === "scan") {
-    const given = req.headers.get("x-viko-key");
-    const { data: keys } = await db.from("viko_config").select("v").eq("k", "cron_key");
-    const h = given ? await sha256(given) : "";
-    if (!h || !(keys ?? []).some((r) => r.v === h)) return json({ error: "unauthorised" }, 401);
+    if (!await authorised(db, req)) return json({ error: "unauthorised" }, 401);
+    await loadFinancing(db).catch(() => {
+    });
     const b = await req.json().catch(() => ({}));
-    const tf = String(b.tf);
-    if (!(tf in TF_HOURS)) return json({ error: "bad tf" }, 400);
-    const parts = Math.min(128, Math.max(1, Number(b.parts ?? 1)));
-    const part = Math.min(parts - 1, Math.max(0, Number(b.part ?? 0)));
-    const size = Math.ceil(UNIVERSE.length / parts);
-    const slice = UNIVERSE.slice(part * size, part * size + size);
+    const pairs = pairsFrom(b);
+    if (typeof pairs === "string") return json({ error: pairs }, 400);
     const cal = await calendar();
     const now = Date.now();
+    const memo = /* @__PURE__ */ new Map();
     const rows = [];
-    let i = 0, failed = 0;
+    let i = 0, failed = 0, short = 0;
     const worker = async () => {
-      while (i < slice.length) {
-        const [id, label, market] = slice[i++];
+      while (i < pairs.length) {
+        const [id, tf] = pairs[i++];
+        const [, label, market] = BY_ID.get(id);
         try {
-          const k = await candles(id, tf);
-          if (k.length < 150) continue;
+          const k = await candles(id, tf, memo);
+          if (k.length < 150) {
+            short++;
+            continue;
+          }
           const a = analyze(k, tf, void 0, id);
           const s = a.best;
           const last = k[k.length - 1];
@@ -184,12 +233,16 @@ Deno.serve(async (req) => {
         }
       }
     };
-    await Promise.all(Array.from({ length: 3 }, worker));
+    await Promise.all(Array.from({ length: 6 }, worker));
     if (rows.length) {
       const { error } = await db.from("viko_picks").upsert(rows);
       if (error) return json({ error: error.message }, 500);
     }
-    return json({ ok: true, tf, part, saved: rows.length, failed, approved: rows.filter((r) => r.verdict === "APPROVED").length });
+    return json({ ok: true, asked: pairs.length, saved: rows.length, failed, short, fetches: memo.size, approved: rows.filter((r) => r.verdict === "APPROVED").length });
   }
   return json({ error: "not found" }, 404);
 });
+export {
+  MAX_PAIRS,
+  pairsFrom
+};

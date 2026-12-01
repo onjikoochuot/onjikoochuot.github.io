@@ -4,6 +4,15 @@ export const TF = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"] as co
 export type Tf = typeof TF[number];
 export const UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36" };
 
+/** Optional per-request cache of raw downloads, so timeframes built from the same feed (Yahoo 1h, 2h, 4h) fetch it once. */
+export type Memo = Map<string, Promise<unknown>>;
+function once<T>(memo: Memo | undefined, key: string, f: () => Promise<T>): Promise<T> {
+  if (!memo) return f();
+  let p = memo.get(key) as Promise<T> | undefined;
+  if (!p) { p = f(); memo.set(key, p); p.catch(() => memo.delete(key)); }
+  return p;
+}
+
 export async function binance(sym: string, tf: Tf): Promise<Candle[]> {
   const hosts = ["https://data-api.binance.vision", "https://api.binance.com", "https://api1.binance.com"];
   let lastErr = "";
@@ -18,7 +27,7 @@ export async function binance(sym: string, tf: Tf): Promise<Candle[]> {
   throw new Error(`binance: ${lastErr}`);
 }
 
-export async function yahoo(sym: string, tf: Tf): Promise<Candle[]> {
+export async function yahoo(sym: string, tf: Tf, memo?: Memo): Promise<Candle[]> {
   // Yahoo intraday limits: 5-30m bars go back 60 days, hourly 730 days. 2h and 4h are built from hourly bars.
   const cfg: Record<Tf, [string, string, number]> = {
     "5m": ["5m", "60d", 0], "15m": ["15m", "60d", 0], "30m": ["30m", "60d", 0], "1h": ["60m", "730d", 0],
@@ -26,10 +35,12 @@ export async function yahoo(sym: string, tf: Tf): Promise<Candle[]> {
   };
   const [iv, range, bucketSec] = cfg[tf];
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${iv}&range=${range}&includePrePost=false`;
-  let r = await fetch(url, { headers: UA });
-  if (!r.ok) r = await fetch(url.replace("query1", "query2"), { headers: UA });
-  if (!r.ok) throw new Error(`yahoo ${r.status}`);
-  const j = await r.json();
+  const j = await once(memo, url, async () => {
+    let r = await fetch(url, { headers: UA });
+    if (!r.ok) r = await fetch(url.replace("query1", "query2"), { headers: UA });
+    if (!r.ok) throw new Error(`yahoo ${r.status}`);
+    return await r.json();
+  }) as any;
   const res = j?.chart?.result?.[0];
   if (!res) throw new Error(j?.chart?.error?.description ?? "yahoo: no data");
   const ts: number[] = res.timestamp ?? [];
@@ -53,10 +64,10 @@ export async function yahoo(sym: string, tf: Tf): Promise<Candle[]> {
   return out.slice(-1000);
 }
 
-export async function candles(symbol: string, tf: Tf): Promise<Candle[]> {
+export async function candles(symbol: string, tf: Tf, memo?: Memo): Promise<Candle[]> {
   const m = symbol.match(/^(crypto|yahoo):([A-Za-z0-9.=^\-]{1,24})$/);
   if (!m) throw new Error("bad symbol");
-  return m[1] === "crypto" ? binance(m[2].toUpperCase(), tf) : yahoo(m[2].toUpperCase(), tf);
+  return m[1] === "crypto" ? binance(m[2].toUpperCase(), tf) : yahoo(m[2].toUpperCase(), tf, memo);
 }
 
 /** Latest price and 24h change for many symbols at once. */

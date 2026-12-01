@@ -1,9 +1,11 @@
-// Viko background picks. Scans every market in the catalogue on one timeframe and saves the best setup per chart.
-// POST /viko-picks/scan  {tf}   header x-viko-key (cron key) — run by pg_cron
-// GET  /viko-picks/list          public — the latest result for every market and timeframe
+// Viko background picks. Scans markets and saves the best setup per chart.
+// POST /viko-picks/scan  {pairs: [symbol, tf][]}  header x-viko-key (cron key) — sent by pg_cron (viko_private.scan_minute),
+//                        which picks the open markets that are due, up to MAX_PAIRS per call. (Legacy {tf, parts, part} still works.)
+// POST /viko-picks/sync  header x-viko-key — keeps the scan queue (viko_scan_queue) in step with the market list; run daily.
+// GET  /viko-picks/list  public — the latest result for every market and timeframe
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { candles, sha256, type Tf } from "./market.ts";
+import { candles, sha256, TF, type Memo, type Tf } from "./market.ts";
 // @ts-ignore engine bundle, pinned to a commit (built by scripts/build-functions.sh)
 import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@220e67bb476fa6ddc8b6b14db96860898a2160b7/supabase/functions/viko-paper/engine.js";
 const { analyze } = ENGINE;
@@ -18,11 +20,16 @@ const CORS = {
 const json = (b: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json", ...extra } });
 const TF_HOURS: Record<string, number> = { "5m": 1 / 12, "15m": 0.25, "30m": 0.5, "1h": 1, "2h": 2, "4h": 4, "1d": 24, "1w": 168, "1M": 730 };
+/** Charts per call. One analysis costs ~20-100 ms of CPU; 24 stays well inside the edge runtime's 2 s CPU limit. */
+export const MAX_PAIRS = 24;
 
 import { UNIVERSE } from "./universe.ts";
+const BY_ID = new Map(UNIVERSE.map((u) => [u[0], u]));
 
 type CalEvent = { title: string; currency: string; impact: string; at: number };
+let calCache: { at: number; ev: CalEvent[] } | null = null; // reused while the worker stays warm
 async function calendar(): Promise<CalEvent[]> {
+  if (calCache && Date.now() - calCache.at < 30 * 60000) return calCache.ev;
   const all: CalEvent[] = [];
   for (const f of ["ff_calendar_thisweek.json", "ff_calendar_nextweek.json"]) {
     try {
@@ -31,6 +38,7 @@ async function calendar(): Promise<CalEvent[]> {
       for (const e of await r.json()) all.push({ title: String(e.title), currency: String(e.country), impact: String(e.impact), at: Date.parse(e.date) });
     } catch { /* optional */ }
   }
+  if (all.length) calCache = { at: Date.now(), ev: all };
   return all;
 }
 function currenciesFor(symbol: string): string[] {
@@ -43,42 +51,74 @@ function currenciesFor(symbol: string): string[] {
   return ["USD"];
 }
 
+/** Which charts a scan request asks for: explicit pairs (current), or one timeframe split into parts (legacy). */
+export function pairsFrom(b: any): [string, Tf][] | string {
+  if (Array.isArray(b?.pairs)) {
+    const out: [string, Tf][] = [];
+    for (const p of b.pairs.slice(0, MAX_PAIRS)) {
+      if (!Array.isArray(p) || !BY_ID.has(String(p[0])) || !(TF as readonly string[]).includes(String(p[1]))) continue;
+      out.push([String(p[0]), String(p[1]) as Tf]);
+    }
+    return out;
+  }
+  const tf = String(b?.tf) as Tf;
+  if (!(tf in TF_HOURS)) return "bad tf";
+  const parts = Math.min(128, Math.max(1, Number(b.parts ?? 1)));
+  const part = Math.min(parts - 1, Math.max(0, Number(b.part ?? 0)));
+  const size = Math.ceil(UNIVERSE.length / parts);
+  return UNIVERSE.slice(part * size, part * size + size).map((u) => [u[0], tf] as [string, Tf]);
+}
+
+async function authorised(db: any, req: Request) {
+  const given = req.headers.get("x-viko-key");
+  if (!given) return false;
+  const { data: keys } = await db.from("viko_config").select("v").eq("k", "cron_key");
+  const h = await sha256(given);
+  return (keys ?? []).some((r: any) => r.v === h);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  await loadFinancing(db).catch(() => {});
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
 
   if (route === "list") {
-    const { data, error } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn").gt("scanned_at", new Date(Date.now() - 2 * 86400000).toISOString())
+    // 5 days, so daily, weekly and monthly rows of markets that are shut for a long weekend still show.
+    const { data, error } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn").gt("scanned_at", new Date(Date.now() - 5 * 86400000).toISOString())
       .or("verdict.eq.APPROVED,and(hard_fail.eq.false,score.gte.55)"); // only rows the screens use
     if (error) return json({ error: error.message }, 500);
     return json({ rows: data, now: Date.now() }, 200, { "Cache-Control": "public, max-age=60" });
   }
 
+  if (route === "sync") {
+    if (!(await authorised(db, req))) return json({ error: "unauthorised" }, 401);
+    const want = UNIVERSE.flatMap(([id, , market]) => TF.map((tf) => ({ symbol: id, tf, market })));
+    const { error } = await db.from("viko_scan_queue").upsert(want, { onConflict: "symbol,tf", ignoreDuplicates: true });
+    if (error) return json({ error: error.message }, 500);
+    const { data: have } = await db.from("viko_scan_queue").select("symbol").limit(10000);
+    const gone = [...new Set((have ?? []).map((r: any) => r.symbol as string))].filter((s) => !BY_ID.has(s));
+    if (gone.length) await db.from("viko_scan_queue").delete().in("symbol", gone);
+    return json({ ok: true, queue: want.length, removed: gone.length });
+  }
+
   if (route === "scan") {
-    const given = req.headers.get("x-viko-key");
-    const { data: keys } = await db.from("viko_config").select("v").eq("k", "cron_key");
-    const h = given ? await sha256(given) : "";
-    if (!h || !(keys ?? []).some((r: any) => r.v === h)) return json({ error: "unauthorised" }, 401);
+    if (!(await authorised(db, req))) return json({ error: "unauthorised" }, 401);
+    await loadFinancing(db).catch(() => {});
     const b = await req.json().catch(() => ({}));
-    const tf = String(b.tf) as Tf;
-    if (!(tf in TF_HOURS)) return json({ error: "bad tf" }, 400);
-    // Batches keep each run inside the edge runtime's CPU and memory limits.
-    const parts = Math.min(128, Math.max(1, Number(b.parts ?? 1)));
-    const part = Math.min(parts - 1, Math.max(0, Number(b.part ?? 0)));
-    const size = Math.ceil(UNIVERSE.length / parts);
-    const slice = UNIVERSE.slice(part * size, part * size + size);
+    const pairs = pairsFrom(b);
+    if (typeof pairs === "string") return json({ error: pairs }, 400);
     const cal = await calendar();
     const now = Date.now();
+    const memo: Memo = new Map(); // one download per feed, shared by the timeframes built from it
     const rows: any[] = [];
-    let i = 0, failed = 0;
+    let i = 0, failed = 0, short = 0;
     const worker = async () => {
-      while (i < slice.length) {
-        const [id, label, market] = slice[i++];
+      while (i < pairs.length) {
+        const [id, tf] = pairs[i++];
+        const [, label, market] = BY_ID.get(id)!;
         try {
-          const k = await candles(id, tf);
-          if (k.length < 150) continue;
+          const k = await candles(id, tf, memo);
+          if (k.length < 150) { short++; continue; }
           const a = analyze(k, tf, undefined, id);
           const s = a.best;
           const last = k[k.length - 1];
@@ -98,13 +138,12 @@ Deno.serve(async (req) => {
         } catch { failed++; }
       }
     };
-    await Promise.all(Array.from({ length: 3 }, worker));
+    await Promise.all(Array.from({ length: 6 }, worker));
     if (rows.length) {
       const { error } = await db.from("viko_picks").upsert(rows);
       if (error) return json({ error: error.message }, 500);
     }
-    return json({ ok: true, tf, part, saved: rows.length, failed, approved: rows.filter((r) => r.verdict === "APPROVED").length });
+    return json({ ok: true, asked: pairs.length, saved: rows.length, failed, short, fetches: memo.size, approved: rows.filter((r) => r.verdict === "APPROVED").length });
   }
   return json({ error: "not found" }, 404);
 });
-
