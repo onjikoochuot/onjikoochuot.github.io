@@ -413,3 +413,16 @@ Deno.test("Auto-trade reads every scanner pick, not just the first 1,000 (the da
   assertEquals(rows.filter((r: any) => r.verdict === "APPROVED").length, 3, "approved rows at the end are not dropped");
   assertEquals(calls, 3, "three pages of up to 1,000");
 });
+
+Deno.test("Binance: a missing target-2 take-profit is put back before target 1 (SPLIT_AT_T1 = false keeps it on from entry)", async () => {
+  const { w } = binance("stop");
+  w.algos = w.algos.filter((a: any) => a.orderType === "STOP_MARKET"); // T2 order refused at entry or cancelled by hand
+  const db = fakeDb(), p: any = { ...base(), broker: "binance", broker_symbol: "TESTUSDT", refs: { scale: 1, tick: 0.01 } };
+  w.mark = 103; await auto.manageBinance(db, p, false); apply(db, p);
+  assert(!p.t1_hit, "still before target 1");
+  const tp = w.algos.filter((a: any) => a.orderType === "TAKE_PROFIT_MARKET");
+  assertEquals(tp.length, 1, "exactly one target-2 order");
+  assertEquals(Number(tp[0].triggerPrice), 120, "at target 2");
+  w.mark = 104; await auto.manageBinance(db, p, false); apply(db, p);
+  assertEquals(w.algos.filter((a: any) => a.orderType === "TAKE_PROFIT_MARKET").length, 1, "not duplicated on the next check");
+});

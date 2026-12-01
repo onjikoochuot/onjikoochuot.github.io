@@ -778,7 +778,8 @@ async function place(db: DB, cfg: Cfg, plan_id: string, t: any, d: Deriv | null)
     catch (e) { throw new UserError(`${t.label}: ${await noStopClose(db, cfg.mode, t.label, sym, "Binance", () => bnClose(cfg.mode, sym))} ${(e as Error).message}`); }
     const half = floorTo(Number(qty) / 2, rules.step), exit = long ? "SELL" : "BUY";
     if (SPLIT_AT_T1 && Number(half) >= rules.minQty) await bn(cfg.mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym, side: exit, type: "TAKE_PROFIT_MARKET", triggerPrice: roundTo(t.target1, rules.tick), quantity: half, reduceOnly: true, workingType: "MARK_PRICE" }).catch(() => {});
-    await bn(cfg.mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym, side: exit, type: "TAKE_PROFIT_MARKET", triggerPrice: roundTo(t.target2, rules.tick), closePosition: true, workingType: "MARK_PRICE" }).catch(() => {});
+    await bn(cfg.mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym, side: exit, type: "TAKE_PROFIT_MARKET", triggerPrice: roundTo(t.target2, rules.tick), closePosition: true, workingType: "MARK_PRICE" })
+      .catch(async (e) => { await event(db, plan_id, null, `${t.label}: Binance refused the target-2 order (${(e as Error).message}); Viko will place it again on the next check.`); });
     const data = await savePos(db, cfg.mode, t.label, { ...base, broker_symbol: sym, entry, qty: Number(qty), refs: { scale: 1, tick: rules.tick, step: rules.step, opened_ms: Date.now() }, last_price: entry, last_pnl: 0 });
     await event(db, plan_id, data!.id, `${long ? "Bought" : "Sold"} ${t.label} (${sym}) on Binance at ${fmt(entry)} with ${t.money} USDT at ${t.leverage}x. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} and ${fmt(t.target2)}.${t.below ? " Below your bar: filling an empty slot." : ""}`);
     await alert(db, "open", cfg.mode, `${acct(cfg.mode)}: ${long ? "bought" : "sold"} ${t.label}`, `Binance, ${t.money} USDT at ${t.leverage}x, entry ${fmt(entry)}. Stop ${fmt(t.stop)}, targets ${fmt(t.target1)} / ${fmt(t.target2)}. Expected profit ${sgn(t.profit1 ?? 0)} to ${sgn(t.profit2 ?? 0)} USDT; at the stop ${sgn(-(t.loss ?? 0))}.`);
@@ -938,8 +939,17 @@ async function manageBinance(db: DB, p: any, endNow: boolean, why = "time") {
     try { await bnMoveStop(mode, sym, long, t.stop * sc, tick); patch.stop = t.stop; await event(db, p.plan_id, p.id, `${p.label}: stop-loss moved to ${fmt(t.stop)}: ${t.why}.`); }
     catch (e) { await event(db, p.plan_id, p.id, `${p.label}: couldn't move the stop on Binance (${(e as Error).message}); it stays at ${fmt(p.stop)}.`); }
   } else if (!hasStop) {
-    await bnProtect(mode, sym, long, p.stop * sc, p.t1_hit ? p.target2 * sc : null, tick);
+    await bnProtect(mode, sym, long, p.stop * sc, null, tick);
     await event(db, p.plan_id, p.id, `${p.label}: the stop-loss was missing on Binance, so Viko put it back at ${fmt(p.stop)}.`);
+  }
+  // Nothing closes at target 1 (SPLIT_AT_T1 = false), so the target-2 take-profit must be on Binance the whole time,
+  // from entry. If it's missing (refused at entry, cancelled by hand), put it back on this check.
+  const hasT2 = algos.some((o) => o.orderType === "TAKE_PROFIT_MARKET");
+  if (!hasT2 && (!SPLIT_AT_T1 || p.t1_hit) && Number(p.target2) > 0) {
+    try {
+      await bn(mode, "POST", "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: sym, side: long ? "SELL" : "BUY", type: "TAKE_PROFIT_MARKET", triggerPrice: roundTo(p.target2 * sc, tick), closePosition: true, workingType: "MARK_PRICE" });
+      await event(db, p.plan_id, p.id, `${p.label}: the target-2 take-profit was missing on Binance, so Viko put it back at ${fmt(p.target2)}.`);
+    } catch (e) { await event(db, p.plan_id, p.id, `${p.label}: couldn't place the target-2 take-profit on Binance (${(e as Error).message}); will retry.`); }
   }
   await db.from("viko_auto_positions").update(patch).eq("id", p.id);
 }
