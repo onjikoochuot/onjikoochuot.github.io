@@ -274,9 +274,48 @@ Deno.test("Waiting order: keeps waiting until the price dips to the chosen entry
 
 Deno.test("Waiting order: breakout entry above the price opens when the price rises to it", async () => {
   pendingWorld(102.5);
-  const db = fakeDb({ "viko_pending[]": [waitRow({ level: 102, start_price: 100 })], viko_paper_account: { id: "main", balance: 10000, risk_pct: 1 } });
+  // target 1 at 125: from a ~102.6 fill that pays ~3R (the 1.5R re-check at the live price must pass)
+  const db = fakeDb({ "viko_pending[]": [waitRow({ level: 102, start_price: 100, target1: 125, target2: 135 })], viko_paper_account: { id: "main", balance: 10000, risk_pct: 1 } });
   await paper.checkPending(db, "k");
   assertEquals(pendingStatus(db), ["opened"]);
+});
+
+Deno.test("Lab rule: an entry is skipped when the live price leaves less than 1.5R to target 1", async () => {
+  pendingWorld(102.5); // fill ~102.6, stop 95, target 1 110: 0.98R
+  const db = fakeDb({ "viko_pending[]": [waitRow({ level: 102, start_price: 100 })], viko_paper_account: { id: "main", balance: 10000, risk_pct: 0.5 } });
+  await paper.checkPending(db, "k");
+  assertEquals(pendingStatus(db), ["failed"]);
+  assert(!db.writes.some((x: any) => x.table === "viko_paper_trades" && x.op === "insert"), "no trade opened");
+  assert(db.writes.some((x: any) => x.table === "viko_pending" && /needs 1.5R/.test(String(x.value?.note))), "the reason names the 1.5R rule");
+});
+
+Deno.test("Lab rule: paper size is by risk (at most 0.5% of the balance), an amount can only lower it; daily trades get the 60-bar limit", async () => {
+  pendingWorld(98); // entry ~98.08, stop 95: risk ~3.08 per unit
+  const db = fakeDb({ "viko_pending[]": [waitRow({ tf: "1d", level: 98, start_price: 101, target1: 110, amount: 5000 })], viko_paper_account: { id: "main", balance: 10000, risk_pct: 1 } });
+  await paper.checkPending(db, "k");
+  const ins = db.writes.find((x: any) => x.table === "viko_paper_trades" && x.op === "insert")?.value;
+  assert(ins, "trade opened");
+  const riskUsd = ins.qty * Math.abs(ins.entry - ins.stop);
+  assertAlmostEquals(riskUsd, 50, 1e-6); // 0.5% of 10,000 even though the account setting says 1% and the amount says $5,000
+  const days = (Date.parse(ins.close_by) - Date.now()) / 86400000;
+  assert(days > 83 && days < 87, `60 trading days is ~84 calendar days, got ${days.toFixed(1)}`);
+  assertEquals(new Date(paper.afterTradingDays(Date.UTC(2026, 11, 4), 1)).getUTCDay(), 1, "a Friday + 1 trading day is Monday");
+});
+
+Deno.test("Lab rule: reaching target 1 does not jump the stop to breakeven (only the tested trailing stop moves it)", async () => {
+  const open = Math.floor(Date.now() / 900e3) * 900 - 4 * 900 - 37;
+  const first = Math.ceil(open / 900) * 900;
+  // One bar touches target 1 (110) and closes at 101: the tested trailing rule gives 98.5 there (the old code jumped to 100).
+  const bars = [[100, 101, 99, 100], [101, 110.5, 100, 101]].map(([o, h, l, c], i) => [(first - 900 + i * 900) * 1000, o, h, l, c, 1000].map(String));
+  globalThis.fetch = (async (url: string) => (String(url).includes("/klines") ? J(bars) : J({}))) as typeof fetch;
+  const db = fakeDb({ viko_paper_account: { id: "main", balance: 10000 } });
+  const t: any = { id: "t3", symbol: "crypto:TESTUSDT", label: "TEST", tf: "15m", dir: "long", entry: 100, stop: 95, initial_stop: 95, target1: 110, target2: 120, qty: 5, qty_open: 5, t1_hit: false, realized: 0, status: "open", opened_at: new Date(open * 1000).toISOString(), last_checked: null, peak: 100 };
+  await paper.manage(db, [t]);
+  assert(t.t1_hit, "target 1 noted");
+  const { trailStop } = await import("../viko-paper/trail.ts");
+  const lab = trailStop({ dir: "long", entry: 100, initialStop: 95, stop: 95, target1: 110, target2: 120, peak: 110.5, price: 101, t1Hit: true });
+  assertEquals(t.stop, lab ? lab.stop : 95, "the stop is exactly what the tested trailing rule gives");
+  assert(t.stop < 100, `no breakeven jump (stop ${t.stop})`);
 });
 
 Deno.test("Waiting order: cancelled if the stop-loss is hit first, expired when time runs out", async () => {

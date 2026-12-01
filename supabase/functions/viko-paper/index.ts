@@ -82,6 +82,18 @@ const fmt = (x: number) => (Math.abs(x) >= 1000 ? x.toFixed(2) : Math.abs(x) >= 
 /** Exit plan (owner decision Nov 30 2026, lab exit-paired test): nothing closes at target 1; the whole trade takes profit
  *  at target 2 or exits on the trailing stop. Must match SPLIT_AT_T1 in viko-auto. */
 const SPLIT_AT_T1 = false;
+/** Lab rules every paper entry follows (owner decision Dec 1 2026: make live match the lab, paper first). */
+export const MAX_RISK_PCT = 0.5;   // risk per trade, % of the balance (lab default; the account setting can only lower it)
+export const MIN_RR_LIVE = 1.5;    // reward to target 1 at the live fill, in R; below this the entry is skipped
+export const DAILY_MAX_BARS = 60;  // lab time limit for daily trades: 60 daily bars (trading days)
+/** The time `bars` trading days (Mon-Fri) after `from`. */
+export function afterTradingDays(from: number, bars: number) {
+  const d = new Date(from); let left = bars;
+  while (left > 0) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(); if (w !== 0 && w !== 6) left--; }
+  return d.getTime();
+}
+/** Reward to target 1 divided by risk to the stop, at a given entry price. */
+export const rewardR = (long: boolean, entry: number, stop: number, t1: number) => (long ? t1 - entry : entry - t1) / Math.abs(entry - stop);
 
 async function openTrade(db: DB, accIn: any, b: any, livePrice: number) {
   // Re-read the account: the same request may already have closed or opened trades (stale balance bug).
@@ -93,20 +105,27 @@ async function openTrade(db: DB, accIn: any, b: any, livePrice: number) {
   const entry = marketFill(livePrice, long ? "buy" : "sell", cost);
   const stop = Number(b.stop), t1 = Number(b.target1), t2 = Number(b.target2 ?? b.target1);
   if (!(long ? stop < entry && t1 > entry : stop > entry && t1 < entry)) throw new Error(`Price has moved: at ${fmt(entry)} the stop or target is on the wrong side. Re-analyse first.`);
-  // Size: the amount you chose (paper dollars put into the trade), or by default 1% risk of the balance.
+  // Re-check the reward at the price we'd actually get, right before entry (lab: reward >= 1.5R at the entry).
+  const rr = rewardR(long, entry, stop, t1);
+  if (!(rr >= MIN_RR_LIVE)) throw new Error(`Skipped: at the live price ${fmt(entry)} the reward to target 1 is only ${rr.toFixed(2)}R (the tested rule needs ${MIN_RR_LIVE}R).`);
+  // Size by risk, like the lab: a stop-out loses at most 0.5% of the balance (less if your setting is lower).
+  // An amount you enter is the most that goes into the trade; it never raises the risk above that.
   const amount = Number(b.amount);
   if (b.amount != null && !(amount > 0)) throw new Error("Enter how much paper money to put into this trade.");
   if (amount > Number(acc.balance)) throw new Error(`That's more than your paper balance (${Number(acc.balance).toFixed(2)}).`);
-  const riskMoney = Number(acc.balance) * Number(acc.risk_pct) / 100;
+  const riskPct = Math.min(MAX_RISK_PCT, Number(acc.risk_pct) > 0 ? Number(acc.risk_pct) : MAX_RISK_PCT);
+  const riskMoney = Number(acc.balance) * riskPct / 100;
   // No leverage on paper: a position can't be bigger than the balance.
-  const qty = Math.min(amount > 0 ? amount / entry : riskMoney / Math.abs(entry - stop), Number(acc.balance) / entry);
+  const qty = Math.min(riskMoney / Math.abs(entry - stop), amount > 0 ? amount / entry : Infinity, Number(acc.balance) / entry);
   const entryFee = qty * entry * cost.fee;
   const row = {
     symbol: String(b.symbol).slice(0, 40), label: String(b.label ?? b.symbol).slice(0, 40), tf: String(b.tf).slice(0, 3), dir: long ? "long" : "short",
     setup: String(b.setup ?? "").slice(0, 120), score: Number(b.score ?? 0), source: b.source === "auto" ? "auto" : "manual",
     entry, stop, initial_stop: stop, target1: t1, fees: entryFee, realized: -entryFee, target2: long ? Math.max(t1, t2) : Math.min(t1, t2), qty, qty_open: qty,
     last_price: entry, last_checked: Math.floor(Date.now() / 1000), tip: String(b.tip ?? "").slice(0, 1500), payload: b.payload ?? null,
-    close_by: Number(b.closeAfterHours) > 0 ? new Date(Date.now() + Math.min(24 * 60, Number(b.closeAfterHours)) * 3600000).toISOString() : null,
+    // Daily trades: the lab's 60-bar limit (60 trading days, ~12 weeks). Other timeframes: the time limit you chose, if any.
+    close_by: String(b.tf) === "1d" ? new Date(afterTradingDays(Date.now(), DAILY_MAX_BARS)).toISOString()
+      : Number(b.closeAfterHours) > 0 ? new Date(Date.now() + Math.min(24 * 60, Number(b.closeAfterHours)) * 3600000).toISOString() : null,
   };
   const { data, error } = await db.from("viko_paper_trades").insert(row).select().single();
   if (error) throw error;
@@ -171,9 +190,10 @@ async function manage(db: DB, open: any[]) {
           if (SPLIT_AT_T1) {
             await closePart(db, t, t.target1, t.qty / 2, "target1");
             if (t.status !== "open") break; // another check handled this trade
-          } else await log(db, t.id, "target1", `${t.label}: target 1 reached at ${fmt(t.target1)}; the whole position stays open for target 2, stop moved to at least the entry`);
-          t.t1_hit = true; t.stop = long ? Math.max(t.stop, t.entry) : Math.min(t.stop, t.entry);
-          await db.from("viko_paper_trades").update({ t1_hit: true, stop: t.stop }).eq("id", t.id);
+          } else await log(db, t.id, "target1", `${t.label}: target 1 reached at ${fmt(t.target1)}; the whole position stays open for target 2 and the tested trailing stop keeps working`);
+          // No jump to breakeven here: the lab never tested one (lab/lib.ts manage moves the stop only through trailStop).
+          t.t1_hit = true;
+          await db.from("viko_paper_trades").update({ t1_hit: true }).eq("id", t.id);
         }
         if (t.t1_hit && t.status === "open" && (long ? k.h >= t.target2 : k.l <= t.target2)) { await closePart(db, t, t.target2, t.qty_open, "target2"); break; }
         // Trail the stop with this candle's best price, exactly like the real-money managers.

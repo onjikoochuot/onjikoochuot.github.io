@@ -82,14 +82,16 @@ export default function Approve({ appKey, onNeedKey, onOpen, onReal }: { appKey:
 
   const chosen = shown.filter((x) => sel.has(keyOf(x.r)));
   const each = mode === "each" ? amount : chosen.length ? amount / chosen.length : 0;
-  const plan = chosen.map((x) => ({ x, amt: each, risk: each * x.riskShare }));
+  const perTradeCap = balance != null ? balance * Math.min(riskPct, DEFAULT_RISK_PCT) / 100 : null;
+  // Paper sizes every trade by risk on the server (at most 0.5% of the balance at the stop); your amount is the most it puts in.
+  const fitAmount = (x: Row) => (perTradeCap != null ? Math.floor((perTradeCap / x.riskShare) * 100) / 100 : null);
+  const used = (x: Row, a: number) => (account === "paper" ? Math.min(a, fitAmount(x) ?? a) : a);
+  const plan = chosen.map((x) => { const amt = used(x, each); return { x, amt, risk: amt * x.riskShare }; });
   const totalAmt = plan.reduce((s, p) => s + p.amt, 0), totalRisk = plan.reduce((s, p) => s + p.risk, 0);
-  const perTradeCap = balance != null ? balance * riskPct / 100 : null;
   const tooBig = perTradeCap != null ? plan.filter((p) => p.risk > perTradeCap * 1.0001) : [];
   const alreadyOpen = chosen.filter((x) => openSyms.includes(x.r.symbol)).map((x) => x.r.label);
   const room = Math.max(0, MAX_OPEN - openSyms.length);
   const overMax = account === "paper" && chosen.length > room;
-  const fitAmount = (x: Row) => (perTradeCap != null ? Math.floor((perTradeCap / x.riskShare) * 100) / 100 : null);
 
   const toggle = (k: string) => setSel((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const placePaper = async (list: { x: Row; amt: number }[]) => {
@@ -142,6 +144,7 @@ export default function Approve({ appKey, onNeedKey, onOpen, onReal }: { appKey:
             <button role="radio" aria-checked={account === "paper"} className={account === "paper" ? "on" : ""} onClick={() => setAccount("paper")}>Paper (practice money)</button>
             <button role="radio" aria-checked={account === "real"} className={account === "real" ? "on" : ""} onClick={() => setAccount("real")}>Real money</button>
           </div>
+          {account === "paper" && <p className="sub">Paper sizes every trade by risk, like the lab: a stop-out loses at most {DEFAULT_RISK_PCT}% of the balance. The amount is the most it will put in.</p>}
           {account === "real" && <p className="sub warn-text">Real money: you'll pick the broker and confirm on the next screen. Your daily loss limit, the {MAX_OPEN}-position limit and a stop-loss on every order are enforced there.</p>}
         </div>
         <div className="auto-field"><span className="auto-label">Amount</span>
@@ -176,7 +179,7 @@ export default function Approve({ appKey, onNeedKey, onOpen, onReal }: { appKey:
                 </div>
                 <div className="approve-one">
                   {account === "paper"
-                    ? <ConfirmButton className="btn small" label="Take (paper)" question={`Open a paper trade on ${r.label} with ${usd(on && p ? p.amt : amount)}? Money at risk: ${usd((on && p ? p.amt : amount) * x.riskShare)}.`} yes="Open it" busy={busy} onConfirm={() => placePaper([{ x, amt: on && p ? p.amt : amount }])} />
+                    ? <ConfirmButton className="btn small" label="Take (paper)" question={`Open a paper trade on ${r.label} with ${usd(on && p ? p.amt : used(x, amount))}? Money at risk: ${usd((on && p ? p.amt : used(x, amount)) * x.riskShare)}.`} yes="Open it" busy={busy} onConfirm={() => placePaper([{ x, amt: on && p ? p.amt : used(x, amount) }])} />
                     : <button className="btn small" onClick={() => toReal([x])}>Real money…</button>}
                 </div>
               </li>

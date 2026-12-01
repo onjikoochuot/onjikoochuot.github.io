@@ -53,21 +53,25 @@ await pg.locator('input[aria-label="Select AAPL"]').check(); await pg.locator('i
 await pg.locator('input[aria-label="Amount in dollars"]').fill("5000"); await pg.waitForTimeout(150);
 const total = await pg.locator(".approve-total").innerText();
 ok(/total money at risk if every stop is hit \$\d/.test(total), "shows total money at risk before confirming");
-ok(/more than the default 0\.5% of your account/.test(total), "warns when a trade risks more than 0.5% of the account");
-ok(/To risk 0\.5% use about \$/.test(await pg.locator(".approve-list").innerText()), "suggests the amount that risks 0.5%");
+const riskUsd = Number(total.match(/money at risk if every stop is hit \$([\d,.]+)/)[1].replace(/,/g, ""));
+ok(riskUsd <= 2 * 50 + 0.01, `paper: $5,000 each is cut to the 0.5%-risk size (total risk $${riskUsd} for 2 trades on $10,000)`);
+ok(/Paper sizes every trade by risk/.test(await pg.locator(".approve-filters").innerText()), "explains risk sizing on paper");
 // nothing placed until Confirm
 await pg.getByRole("button", { name: /Take 2 paper trades/ }).click(); await pg.waitForTimeout(150);
 ok(opened.length === 0, "first tap only asks; nothing placed yet");
 await pg.getByRole("button", { name: "No" }).click(); await pg.waitForTimeout(150);
 ok(opened.length === 0, "answering No places nothing");
 await pg.getByRole("button", { name: /Take 2 paper trades/ }).click(); await pg.getByRole("button", { name: "Open them" }).click(); await pg.waitForTimeout(500);
-ok(opened.length === 2 && opened.every((o) => o.amount === 5000 && o.stop === 92), "after Confirm: 2 paper trades with the chosen amount and a stop-loss each");
+ok(opened.length === 2 && opened.every((o) => o.amount > 0 && o.amount < 5000 && o.stop === 92), "after Confirm: 2 paper trades at the risk-sized amount, each with a stop-loss");
 // total mode splits
-await pg.getByRole("radio", { name: "Total, split equally" }).click(); await pg.waitForTimeout(150);
-ok(/total amount \$5,000\.00/.test(await pg.locator(".approve-total").innerText()), "total mode splits the amount across the selected trades");
+await pg.getByRole("radio", { name: "Total, split equally" }).click(); await pg.locator('input[aria-label="Amount in dollars"]').fill("400"); await pg.waitForTimeout(150);
+ok(/total amount \$400\.00/.test(await pg.locator(".approve-total").innerText()), "total mode splits the amount across the selected trades");
 // real money only on explicit choice; hands off to the real-money ticket (which has its own confirm and limits)
 ok(!(await pg.getByRole("button", { name: /real-money ticket/ }).count()), "paper is the default");
-await pg.getByRole("radio", { name: "Real money" }).click(); await pg.waitForTimeout(150);
+await pg.getByRole("radio", { name: "Real money" }).click();
+await pg.getByRole("radio", { name: "Per trade" }).click(); await pg.locator('input[aria-label="Amount in dollars"]').fill("5000"); await pg.waitForTimeout(150);
+ok(/more than the default 0\.5% of your account/.test(await pg.locator(".approve-total").innerText()), "real money: warns when a trade risks more than 0.5% of the account");
+ok(/To risk 0\.5% use about \$/.test(await pg.locator(".approve-list").innerText()), "real money: suggests the amount that risks 0.5%");
 const before = opened.length;
 await pg.getByRole("button", { name: /Continue to real-money ticket/ }).click(); await pg.waitForTimeout(600);
 ok(opened.length === before, "choosing real money places nothing by itself");
