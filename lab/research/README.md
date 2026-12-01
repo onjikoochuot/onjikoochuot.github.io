@@ -191,3 +191,10 @@ Basis: `lab/exit-paired.mjs` (Nov 29): same 1,229 entries, only the exit differs
 - **Candidates only, not adopted (separate strategies):** Donchian-55 breakout above SMA200, 2×ATR stop, 3×ATR chandelier: n=2,098, 40% wins, +0.229R, t=5.4 (old +0.191R, new +0.312R); golden cross 50/200: n=403, +0.360R, t=3.5 (old +0.200R t=1.7, new +0.658R). Both are weak on commodities (t ≤ 2) and no better per trade than the edge. Clear the bar on paper; adopting a second strategy is an owner decision and needs `lab/audit.py` first (not run: no Python on this machine).
 - **Passes the bar (display slice, not a rule change):** edge setups with reward ≥ 4R to target 2: n=425, 45% wins, +0.391R, t=4.5 (old +0.301R n=275, new +0.555R n=150; stocks/indices +0.317R vs +0.230R, commodities +0.752R vs +0.404R). Keeps 44% of trades, so total R is lower (166R vs 251R) than taking every edge trade: used only as the "best slice" on the Approve trades page, not as the approval rule. Caveat: one of 4 variants tried in this study.
 - Live paper record (45 closed paper trades to Dec 1): 42 were outside the tested edge (−20.9R, −$356 of −$372); 3 edge trades −0.19R (too few to judge).
+
+## Dec 1 2026: robustness audit re-run (`lab/audit.py`, `audit-2026-12-01.txt`)
+Run locally (Python 3.12) on the main setup rows of lab run 46339667912 (Nov 30; 9,610 setups, extra study rows excluded). Edge: n=996, +0.235R, PF 1.50, t=5.2; train +0.206R, test +0.303R.
+- Monte Carlo (2,000 runs, shuffled, 10% of winners removed, double costs): at 0.5% risk the 95th-percentile max drawdown is 16.0% (under the 20% red line), profitable in 100% of runs. At 1%: 29.4% (over the line). Default 0.5% stays.
+- Report card unchanged: only daily has an edge (15m −0.32R, 1h −0.01R, 4h −0.09R).
+- Weekday/volatility/ADX: every bucket positive; no regime filter needed.
+- Meta-labeling (logistic regression, gradient boosting): still does not beat the rule in the last 30% (rule +0.324R; models' top picks +0.10 to +0.27R). Not adopted.

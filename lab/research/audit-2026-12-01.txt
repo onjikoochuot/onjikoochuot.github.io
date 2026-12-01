@@ -1,0 +1,45 @@
+# Audit: 9610 setups; tested edge = 996 trades
+Edge all   n= 996 win=43.5% avgR=+0.235 PF=1.50 t=+5.2
+Edge train n= 704 win=42.6% avgR=+0.206 PF=1.43 t=+3.9
+Edge test  n= 292 win=45.5% avgR=+0.303 PF=1.66 t=+3.4
+
+## 1. Monte Carlo (2,000 runs: shuffled order, 10% of winners removed, costs doubled)
+Historical order at 1% risk: max drawdown 26.1%, total +234R over 996 trades
+risk 0.5%/trade: median max DD 10.2%, 95th pct 16.0% | total R 5th pct +114, median +134 | profitable in 100.0% of runs
+risk 1.0%/trade: median max DD 20.0%, 95th pct 29.4% | total R 5th pct +114, median +134 | profitable in 100.0% of runs
+risk 2.0%/trade: median max DD 37.1%, 95th pct 51.7% | total R 5th pct +113, median +134 | profitable in 100.0% of runs
+
+## 2. Report card: same rule (long, wave 3, above EMA200, stop >= 1.5 ATR, not crypto/forex) on each timeframe
+ 15m: ALL n=  96 win=26.0% avgR=-0.322 PF=0.62 t=-2.0 | TEST n=  21 win=28.6% avgR=+0.066 PF=1.10 t=+0.2
+  1h: ALL n= 451 win=31.9% avgR=-0.010 PF=0.98 t=-0.1 | TEST n= 106 win=26.4% avgR=-0.201 PF=0.73 t=-1.5
+  4h: ALL n= 154 win=29.2% avgR=-0.086 PF=0.86 t=-0.7 | TEST n=  43 win=14.0% avgR=-0.600 PF=0.27 t=-3.9
+  1d: ALL n= 996 win=43.5% avgR=+0.235 PF=1.50 t=+5.2 | TEST n= 292 win=45.5% avgR=+0.303 PF=1.66 t=+3.4
+  1w: tested Nov 25 (62 setups in 30 markets): rule averaged -0.11R, recent -0.31R -> no edge
+  1M: not testable: too few monthly candles for wave counts (needs 220+ bars = 18+ years per market)
+
+## 3. Edge trades by weekday and volatility regime
+Mon: n= 209 win=39.2% avgR=+0.149 PF=1.31 t=+1.5
+Tue: n= 193 win=40.4% avgR=+0.176 PF=1.35 t=+1.6
+Wed: n= 210 win=41.9% avgR=+0.168 PF=1.35 t=+1.9
+Thu: n= 209 win=45.0% avgR=+0.347 PF=1.74 t=+3.2
+Fri: n= 175 win=52.0% avgR=+0.347 PF=1.81 t=+3.3
+calm (vol < 0.8x usual)      n= 198 win=35.9% avgR=+0.164 PF=1.31 t=+1.5
+normal                       n= 540 win=43.5% avgR=+0.249 PF=1.51 t=+4.0
+jumpy (vol > 1.25x usual)    n= 258 win=49.2% avgR=+0.259 PF=1.65 t=+3.2
+ADX < 20 (no trend)          n= 436 win=41.3% avgR=+0.186 PF=1.37 t=+2.7
+ADX 20-30                    n= 418 win=45.9% avgR=+0.262 PF=1.57 t=+3.8
+ADX > 30 (strong trend)      n= 142 win=43.0% avgR=+0.304 PF=1.68 t=+2.4
+
+## 4. Machine-learning filter (meta-labeling): train on the first 70% of time, judge on the last 30%
+logistic regression: candidates in test period 423 (all daily uptrend buys in stocks/funds/commodities) n= 423 win=41.6% avgR=+0.159 PF=1.32 t=+2.3
+   model's top 50%: n= 211 win=44.5% avgR=+0.096 PF=1.20 t=+1.1
+   model's top 30%: n= 126 win=50.8% avgR=+0.173 PF=1.45 t=+1.7
+   model's top 20%: n=  84 win=58.3% avgR=+0.274 PF=1.83 t=+2.2
+   current rule in the same period: n= 290 win=46.2% avgR=+0.324 PF=1.73 t=+3.7
+   rule + model above its median: n= 145 win=49.7% avgR=+0.245 PF=1.57 t=+2.2 | below: n= 145 win=42.8% avgR=+0.404 PF=1.87 t=+2.9
+gradient boosting: candidates in test period 423 (all daily uptrend buys in stocks/funds/commodities) n= 423 win=41.6% avgR=+0.159 PF=1.32 t=+2.3
+   model's top 50%: n= 211 win=44.1% avgR=+0.065 PF=1.14 t=+0.8
+   model's top 30%: n= 126 win=49.2% avgR=+0.168 PF=1.39 t=+1.6
+   model's top 20%: n=  84 win=48.8% avgR=+0.117 PF=1.27 t=+0.9
+   current rule in the same period: n= 290 win=46.2% avgR=+0.324 PF=1.73 t=+3.7
+   rule + model above its median: n= 145 win=48.3% avgR=+0.158 PF=1.36 t=+1.5 | below: n= 145 win=44.1% avgR=+0.491 PF=2.08 t=+3.4
