@@ -710,11 +710,21 @@ function route(id, cfg, v) {
   }
   return null;
 }
+async function allPickRows(db, sinceIso, cols = "symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn") {
+  const out = [];
+  for (let from = 0; from < 5e4; from += 1e3) {
+    const { data, error } = await db.from("viko_picks").select(cols).gt("scanned_at", sinceIso).order("symbol").order("tf").range(from, from + 999);
+    if (error) throw new Error(`Couldn't read the scanner's picks: ${error.message}`);
+    out.push(...data ?? []);
+    if ((data ?? []).length < 1e3) break;
+  }
+  return out;
+}
 async function candidates(db, cfg, v, exclude, want) {
   const hz = HORIZONS[cfg.horizon];
   const now = Date.now();
-  const { data } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn").gt("scanned_at", new Date(now - 3 * 36e5 - (hz.h > 100 ? 4 * 864e5 : 0)).toISOString());
-  const rows = (data ?? []).filter((r) => fresh(r, now) && r.setup);
+  const data = await allPickRows(db, new Date(now - 3 * 36e5 - (hz.h > 100 ? 4 * 864e5 : 0)).toISOString());
+  const rows = data.filter((r) => fresh(r, now) && r.setup);
   const by2 = /* @__PURE__ */ new Map();
   for (const r of rows) by2.set(r.symbol, [...by2.get(r.symbol) ?? [], r]);
   const lean = (r) => r.setup && !r.hard_fail && (r.score ?? 0) >= 55 ? r.dir : null;
@@ -1696,7 +1706,7 @@ Deno.serve(async (req) => {
       if (!mtCreds(mode)) throw new UserError("Connect an MT5 broker first (Brokers page): financing rates are read from your own broker account.");
       const list = await mtSymbols(mode);
       const acc = await mt(mode, "GET", "/account-information").catch(() => ({}));
-      const { data: picks } = await db.from("viko_picks").select("symbol").gt("scanned_at", new Date(Date.now() - 7 * 864e5).toISOString());
+      const picks = await allPickRows(db, new Date(Date.now() - 7 * 864e5).toISOString(), "symbol");
       const universe = [...new Set((picks ?? []).map((p) => String(p.symbol)))].filter((s) => s.startsWith("yahoo:") && !s.endsWith("=X")).sort();
       const rates = stored.mode === mode ? { ...stored.rates } : {};
       const todo = universe.filter((s) => !rates[s] || Date.now() - Date.parse(rates[s].at ?? 0) > 864e5).slice(0, 25);
@@ -1755,6 +1765,7 @@ Deno.serve(async (req) => {
   }
 });
 export {
+  allPickRows,
   manageBinance,
   manageBybit,
   manageDeriv,

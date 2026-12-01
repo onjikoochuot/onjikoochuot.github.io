@@ -461,11 +461,26 @@ function route(id: string, cfg: Cfg, v: Venues): { broker: Broker; sym: string; 
   return null;
 }
 
+/**
+ * Every viko_picks row scanned since `sinceIso`. The database returns at most 1,000 rows per request and 2,000+ match
+ * on a normal day, so this reads page by page (a single request silently dropped approved rows before Dec 1 2026).
+ */
+export async function allPickRows(db: DB, sinceIso: string, cols = "symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn") {
+  const out: any[] = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await db.from("viko_picks").select(cols).gt("scanned_at", sinceIso).order("symbol").order("tf").range(from, from + 999);
+    if (error) throw new Error(`Couldn't read the scanner's picks: ${error.message}`);
+    out.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return out;
+}
+
 async function candidates(db: DB, cfg: Cfg, v: Venues, exclude: Set<string>, want: number) {
   const hz = HORIZONS[cfg.horizon];
   const now = Date.now();
-  const { data } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn").gt("scanned_at", new Date(now - 3 * 3600000 - (hz.h > 100 ? 4 * 86400000 : 0)).toISOString());
-  const rows = (data ?? []).filter((r: any) => fresh(r, now) && r.setup);
+  const data = await allPickRows(db, new Date(now - 3 * 3600000 - (hz.h > 100 ? 4 * 86400000 : 0)).toISOString());
+  const rows = data.filter((r: any) => fresh(r, now) && r.setup);
   const by = new Map<string, any[]>();
   for (const r of rows) by.set(r.symbol, [...(by.get(r.symbol) ?? []), r]);
   const lean = (r: any) => (r.setup && !r.hard_fail && (r.score ?? 0) >= 55 ? r.dir : null);
@@ -1288,7 +1303,7 @@ Deno.serve(async (req) => {
       if (!mtCreds(mode)) throw new UserError("Connect an MT5 broker first (Brokers page): financing rates are read from your own broker account.");
       const list = await mtSymbols(mode);
       const acc = await mt(mode, "GET", "/account-information").catch(() => ({} as any));
-      const { data: picks } = await db.from("viko_picks").select("symbol").gt("scanned_at", new Date(Date.now() - 7 * 86400000).toISOString());
+      const picks = await allPickRows(db, new Date(Date.now() - 7 * 86400000).toISOString(), "symbol");
       const universe = [...new Set<string>((picks ?? []).map((p: any) => String(p.symbol)))].filter((s) => s.startsWith("yahoo:") && !s.endsWith("=X")).sort();
       const rates: Record<string, any> = stored.mode === mode ? { ...stored.rates } : {};
       const todo = universe.filter((s) => !rates[s] || Date.now() - Date.parse(rates[s].at ?? 0) > 86400000).slice(0, 25); // a batch per call keeps within the time limit

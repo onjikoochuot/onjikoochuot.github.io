@@ -360,3 +360,17 @@ Deno.test("Edit: change the amount of a waiting order (paper and real)", async (
   try { await paper.editPending(db, { id: "w1", amount: 750 }); } catch (e) { msg = (e as Error).message; }
   assert(msg.includes("more than your paper balance"), msg);
 });
+
+Deno.test("Auto-trade reads every scanner pick, not just the first 1,000 (the database caps each request)", async () => {
+  // 2,500 rows match; the 3 approved ones sort last. A single request (the old code) saw only rows 0-999.
+  const all = Array.from({ length: 2500 }, (_, i) => ({ symbol: `yahoo:S${String(i).padStart(4, "0")}`, tf: "1d", verdict: i >= 2497 ? "APPROVED" : "WATCH" }));
+  let calls = 0;
+  const db = { from: () => { let lo = 0, hi = 999; const b: any = {}; for (const m of ["select", "gt", "order"]) b[m] = () => b;
+    b.range = (a: number, z: number) => { lo = a; hi = z; return b; };
+    b.then = (r: any) => { calls++; return Promise.resolve({ data: all.slice(lo, Math.min(hi + 1, lo + 1000)), error: null }).then(r); };
+    return b; } };
+  const rows = await auto.allPickRows(db, new Date(0).toISOString());
+  assertEquals(rows.length, 2500, "every row read");
+  assertEquals(rows.filter((r: any) => r.verdict === "APPROVED").length, 3, "approved rows at the end are not dropped");
+  assertEquals(calls, 3, "three pages of up to 1,000");
+});
