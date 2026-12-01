@@ -86,10 +86,17 @@ Deno.serve(async (req) => {
     // Closed markets keep their daily/weekly/monthly rows fresh (re-read every 2-24 h); their short-timeframe rows
     // go stale, and the screens hide those after 2 bars anyway, so they aren't sent (smaller download).
     const since = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
-    const { data, error } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn").gt("scanned_at", since(48))
-      .or(`tf.in.(1d,1w,1M),scanned_at.gt.${since(12)}`)
-      .or("verdict.eq.APPROVED,and(hard_fail.eq.false,score.gte.55)"); // only rows the screens use
-    if (error) return json({ error: error.message }, 500);
+    // The database returns at most 1,000 rows per request, so read page by page (2,000+ rows match on a busy day).
+    const data: any[] = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data: page, error } = await db.from("viko_picks").select("symbol,tf,label,market,price,candle_t,scanned_at,verdict,dir,score,hard_fail,triggered,rr1,setup,news_warn").gt("scanned_at", since(48))
+        .or(`tf.in.(1d,1w,1M),scanned_at.gt.${since(12)}`)
+        .or("verdict.eq.APPROVED,and(hard_fail.eq.false,score.gte.55)") // only rows the screens use
+        .order("symbol").order("tf").range(from, from + 999);
+      if (error) return json({ error: error.message }, 500);
+      data.push(...(page ?? []));
+      if ((page ?? []).length < 1000) break;
+    }
     return json({ rows: data, now: Date.now() }, 200, { "Cache-Control": "public, max-age=60" });
   }
 
