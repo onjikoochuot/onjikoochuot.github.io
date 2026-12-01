@@ -191,7 +191,7 @@ Deno.test("Deriv: stop amount tightens, break-even, then Viko closes when price 
 Deno.test("Paper: stop trails on 15-minute candles, target 1 is noted (nothing closed), the whole trade exits at the trailing stop", async () => {
   const open = Math.floor(Date.now() / 900e3) * 900 - 10 * 900 - 37; // opened mid-candle
   const first = Math.ceil(open / 900) * 900;
-  const bars = [[99, 98, 99], [105, 101, 104.5], [108, 103, 107.5], [111, 106, 110.5], [116, 110.5, 115.5], [114, 109, 109.5]].map(([h, l, c], i) => [(first - 900 + i * 900) * 1000, l, h, l, c, 1000].map(String)); // the first candle started before the trade opened and must be skipped
+  const bars = [[99, 98, 99], [105, 101, 104.5], [108, 103, 107.5], [111, 106, 110.5], [116, 110.5, 115.5], [114, 109, 109.5]].map(([h, l, c], i) => [(first - 900 + i * 900) * 1000, (h + l) / 2, h, l, c, 1000].map(String)); // the first candle started before the trade opened and must be skipped
   globalThis.fetch = (async (url: string) => (String(url).includes("/klines") ? J(bars) : J({}))) as typeof fetch;
   const db = fakeDb({ viko_paper_account: { id: "main", balance: 10000 } });
   const t: any = { id: "t1", symbol: "crypto:TESTUSDT", label: "TEST", tf: "15m", dir: "long", entry: 100, stop: 95, initial_stop: 95, target1: 110, target2: 120, qty: 5, qty_open: 5, t1_hit: false, realized: 0, status: "open", opened_at: new Date(open * 1000).toISOString(), last_checked: open, peak: 100 };
@@ -206,6 +206,20 @@ Deno.test("Paper: stop trails on 15-minute candles, target 1 is noted (nothing c
   const stopFill = 110 * (1 - 0.0008);
   assertAlmostEquals(Number(t.realized), 5 * (stopFill - 100) - 5 * stopFill * 0.0005, 1e-9);
   assert(Number(t.fees) > 0, "fees recorded");
+});
+
+Deno.test("Paper: a stop gapped through fills at the bar's open (worse than the stop), like the lab", async () => {
+  const open = Math.floor(Date.now() / 900e3) * 900 - 4 * 900 - 37;
+  const first = Math.ceil(open / 900) * 900;
+  // [open, high, low, close]: the second bar opens at 92, below the 95 stop
+  const bars = [[99, 100, 98, 99], [99, 100, 98.5, 99.5], [92, 93, 91, 92.5]].map(([o, h, l, c], i) => [(first - 900 + i * 900) * 1000, o, h, l, c, 1000].map(String));
+  globalThis.fetch = (async (url: string) => (String(url).includes("/klines") ? J(bars) : J({}))) as typeof fetch;
+  const db = fakeDb({ viko_paper_account: { id: "main", balance: 10000 } });
+  const t: any = { id: "t2", symbol: "crypto:TESTUSDT", label: "TEST", tf: "15m", dir: "long", entry: 100, stop: 95, initial_stop: 95, target1: 110, target2: 120, qty: 5, qty_open: 5, t1_hit: false, realized: 0, status: "open", opened_at: new Date(open * 1000).toISOString(), last_checked: null, peak: 100 };
+  await paper.manage(db, [t]);
+  assertEquals(t.status, "closed");
+  const fill = 92 * (1 - 0.0008); // the open, then market-order slippage
+  assertAlmostEquals(Number(t.realized), 5 * (fill - 100) - 5 * fill * 0.0005, 1e-9);
 });
 
 Deno.test("Binance: with no half-close, target 1 is detected by price, the position stays whole and the target-2 order stays", async () => {
