@@ -341,7 +341,8 @@ async function manage(db, open) {
         const hitStop = long ? k.l <= t.stop : k.h >= t.stop;
         if (hitStop) {
           const locked = long ? t.stop > t.entry : t.stop < t.entry;
-          await closePart(db, t, t.stop, t.qty_open, locked ? "trailing" : "stop");
+          const fillAt = long ? Math.min(t.stop, k.o) : Math.max(t.stop, k.o);
+          await closePart(db, t, fillAt, t.qty_open, locked ? "trailing" : "stop");
           break;
         }
         if (!t.t1_hit && (long ? k.h >= t.target1 : k.l <= t.target1)) {

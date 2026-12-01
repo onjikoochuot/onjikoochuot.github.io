@@ -165,7 +165,8 @@ async function manage(db: DB, open: any[]) {
         if (t.status !== "open") break;
         doneTo = k.t + BAR;
         const hitStop = long ? k.l <= t.stop : k.h >= t.stop;
-        if (hitStop) { const locked = long ? t.stop > t.entry : t.stop < t.entry; await closePart(db, t, t.stop, t.qty_open, locked ? "trailing" : "stop"); break; }
+        // A bar that opens beyond the stop (a gap) fills at its open, the worse of the two, like the lab (lab/lib.ts manage).
+        if (hitStop) { const locked = long ? t.stop > t.entry : t.stop < t.entry; const fillAt = long ? Math.min(t.stop, k.o) : Math.max(t.stop, k.o); await closePart(db, t, fillAt, t.qty_open, locked ? "trailing" : "stop"); break; }
         if (!t.t1_hit && (long ? k.h >= t.target1 : k.l <= t.target1)) {
           if (SPLIT_AT_T1) {
             await closePart(db, t, t.target1, t.qty / 2, "target1");
