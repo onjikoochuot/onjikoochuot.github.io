@@ -1,6 +1,6 @@
 -- Scanner redesign (Dec 1 2026). Before: every minute, 96 fixed slices x 9 timeframes -> ~37 viko-picks calls/min
 -- (~53,000/day, 1.6M/month; free plan allows 500k). After: the database picks the charts that are due, skipping
--- closed markets, and sends up to 20 per call (~1,500-2,500 calls/day).
+-- closed markets, and sends up to 16 per call (~4,100 calls/day).
 -- The cron key is read from Vault (secret 'viko_cron_key'); it is never written in this file.
 
 create table if not exists public.viko_scan_queue (
@@ -63,7 +63,7 @@ $$;
 create or replace function viko_private.scan_minute()
 returns integer language plpgsql security definer set search_path = 'public', 'extensions' as $$
 declare
-  per int := 20;        -- charts per call (MAX_PAIRS in viko-picks)
+  per int := 16;        -- charts per call (viko-picks accepts up to MAX_PAIRS = 20; 20 hit the worker limit on 3.5% of calls)
   max_calls int := 6;   -- hard cap: 6/min = 8,640/day even if everything were due at once
   key text; picked jsonb; n int; worst numeric; b jsonb; fired int := 0;
 begin
