@@ -1,0 +1,28 @@
+// Daily Money page: honest empty states, tested tab headline, paper not started, how-it-works rules. Needs `npx vite build` first.
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { readFileSync, existsSync } from "node:fs";
+import { join, extname } from "node:path";
+import { fileURLToPath } from "node:url";
+const dist = fileURLToPath(new URL("../dist/", import.meta.url));
+const srv = createServer((q, r) => { let p = join(dist, q.url.split("?")[0]); if (!existsSync(p) || q.url.split("?")[0].endsWith("/")) p = join(dist, "index.html"); r.writeHead(200, { "content-type": { ".js": "text/javascript", ".css": "text/css" }[extname(p)] ?? "text/html" }); r.end(readFileSync(p)); }).listen(4337);
+const CHROME = process.env.CHROME ?? (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome");
+const b = await chromium.launch({ executablePath: CHROME });
+let fail = 0; const ok = (c, m) => { console.log(c ? "ok  " : "FAIL", m); if (!c) fail++; };
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+await ctx.route(/fonts\.|binance|supabase\.co/, (r) => r.abort());
+const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(e.message));
+await pg.goto("http://localhost:4337/#dm"); await pg.waitForTimeout(800);
+const view = () => pg.locator(".view.dm").innerText();
+let t = await view();
+ok(/Nothing is approved/.test(t) && /will not show a trade/.test(t), "picks empty state");
+await pg.getByRole("tab", { name: "Approved" }).click(); t = await view();
+ok(/Nothing is approved/.test(t), "approved empty state");
+await pg.getByRole("tab", { name: "Tested" }).click(); t = await view();
+ok(/0 of 291/.test(t) && /coin flip/.test(t) && /RSI mean reversion/.test(t), "tested headline and rounds");
+await pg.getByRole("tab", { name: "Paper" }).click(); t = await view();
+ok(/Not started/.test(t) && /\$10,000/.test(t), "paper not started");
+await pg.getByRole("tab", { name: "How it works" }).click(); t = await view();
+ok(/72 hours/.test(t) && /16:45/.test(t) && /Real money is off/.test(t), "how it works");
+ok(errs.length === 0, "no page errors " + errs.join("|"));
+await b.close(); srv.close(); process.exit(fail ? 1 : 0);
