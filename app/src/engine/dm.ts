@@ -72,6 +72,12 @@ export function nyOffsetMs(t: number): number {
   if (!r) { r = [Date.UTC(y, 2, nthSunday(y, 2, 2), 7), Date.UTC(y, 10, nthSunday(y, 10, 1), 6)]; dstCache.set(y, r); }
   return t >= r[0] && t < r[1] ? -4 * H : -5 * H;
 }
+/** UK/EU summer time: last Sunday of March 01:00 UTC to last Sunday of October 01:00 UTC. London = UTC+1 then, else UTC; CET = London + 1 h. */
+const lastSunday = (y: number, mon: number) => { const d = new Date(Date.UTC(y, mon + 1, 0)); return d.getUTCDate() - d.getUTCDay(); };
+export function euSummer(t: number): boolean { const y = new Date(t).getUTCFullYear(); return t >= Date.UTC(y, 2, lastSunday(y, 2), 1) && t < Date.UTC(y, 9, lastSunday(y, 9), 1); }
+export const londonOffsetMs = (t: number) => (euSummer(t) ? H : 0);
+/** UTC instant of local clock time h:m on the local calendar day containing UTC instant t, for a zone given by its offset function. */
+export function localAt(t: number, off: (t: number) => number, h: number, m = 0): number { const day = Math.floor((t + off(t)) / D) * D, local = day + h * H + m * 60000; return local - off(local - off(t)); }
 export function nyTime(t: number): { hour: number; minute: number; dow: number } {
   const d = new Date(t + nyOffsetMs(t)); return { hour: d.getUTCHours(), minute: d.getUTCMinutes(), dow: d.getUTCDay() };
 }
@@ -178,7 +184,7 @@ export function dmCosts(kind: Kind, spread: Spread, hour: number, commission = 0
 }
 
 // ---------- trade management ----------
-export type ManageOpts = { kind: Kind; tripleWed?: boolean; spread?: Spread; atr: number; barMs?: number; avoidVoid?: boolean; flatFriday?: boolean; commission?: number; swapAnnual?: number };
+export type ManageOpts = { kind: Kind; tripleWed?: boolean; spread?: Spread; atr: number; barMs?: number; avoidVoid?: boolean; flatFriday?: boolean; commission?: number; swapAnnual?: number; exitAt?: number };
 export type Trade = { rNet: number; rGross: number; costR: number; how: "stop" | "target" | "time" | "friday"; exitI: number; exitT: number; holdMs: number; rollovers: number; weekend: boolean; entry: number; risk: number };
 const SEVENTY_TWO = 72 * H, EIGHTY = 80 * H;
 /** Enter at the open of bars[iEntry] (plus slippage), then manage stop/target as an OCO pair, bar by bar. Null when the signal is rejected. */
@@ -197,6 +203,7 @@ export function dmManage(bars: Bar[], iEntry: number, sig: Sig, o: ManageOpts): 
   let exitRaw = NaN, exitK = iEntry, how: Trade["how"] = "time", market = true;
   for (let k = iEntry; k < bars.length; k++) {
     const b = bars[k];
+    if (o.exitAt !== undefined && o.exitAt < t0 + SEVENTY_TWO && b.t >= o.exitAt) { exitRaw = b.o; exitK = k; how = "time"; break; } // fixed exit time (session rules), market order at that bar's open
     if (b.t >= t0 + SEVENTY_TWO) { // vertical barrier: first allowed bar open, or the last bar within 80h
       const nextT = bars[k + 1]?.t ?? Infinity;
       if (!inSettlementVoid(b.t) || nextT > t0 + EIGHTY) { exitRaw = b.o; exitK = k; how = "time"; break; }
