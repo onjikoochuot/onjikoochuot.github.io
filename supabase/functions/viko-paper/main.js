@@ -184,6 +184,308 @@ async function sha256(s) {
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
+// supabase/functions/viko-paper/groups.ts
+var GROUPS = {
+  "yahoo:AAPL": "stock:Technology",
+  "yahoo:MSFT": "stock:Technology",
+  "yahoo:NVDA": "stock:Technology",
+  "yahoo:AMZN": "stock:Consumer Cyclical",
+  "yahoo:GOOGL": "stock:Communication Services",
+  "yahoo:META": "stock:Communication Services",
+  "yahoo:TSLA": "stock:Consumer Cyclical",
+  "yahoo:AVGO": "stock:Technology",
+  "yahoo:AMD": "stock:Technology",
+  "yahoo:NFLX": "stock:Communication Services",
+  "yahoo:JPM": "stock:Financial Services",
+  "yahoo:V": "stock:Financial Services",
+  "yahoo:MA": "stock:Financial Services",
+  "yahoo:KO": "stock:Consumer Defensive",
+  "yahoo:DIS": "stock:Communication Services",
+  "yahoo:BA": "stock:Industrials",
+  "yahoo:XOM": "stock:Energy",
+  "yahoo:COIN": "stock:Financial Services",
+  "yahoo:PLTR": "stock:Technology",
+  "yahoo:UBER": "stock:Technology",
+  "yahoo:NPN.JO": "stock:Consumer Cyclical",
+  "yahoo:MTN.JO": "stock:Communication Services",
+  "yahoo:SBK.JO": "stock:Financial Services",
+  "yahoo:SPY": "US broad index",
+  "yahoo:QQQ": "stock:Technology",
+  "yahoo:DIA": "US broad index",
+  "yahoo:IWM": "US broad index",
+  "yahoo:^GSPC": "US broad index",
+  "yahoo:^NDX": "stock:Technology",
+  "yahoo:^DJI": "US broad index",
+  "yahoo:^FTSE": "Europe index",
+  "yahoo:^GDAXI": "Europe index",
+  "yahoo:^N225": "Asia index",
+  "yahoo:^HSI": "Asia index",
+  "yahoo:^VIX": "volatility",
+  "yahoo:ADBE": "stock:Technology",
+  "yahoo:CRM": "stock:Technology",
+  "yahoo:ORCL": "stock:Technology",
+  "yahoo:INTC": "stock:Technology",
+  "yahoo:QCOM": "stock:Technology",
+  "yahoo:CSCO": "stock:Technology",
+  "yahoo:IBM": "stock:Technology",
+  "yahoo:SHOP": "stock:Technology",
+  "yahoo:PYPL": "stock:Financial Services",
+  "yahoo:ABNB": "stock:Consumer Cyclical",
+  "yahoo:SNOW": "stock:Technology",
+  "yahoo:MU": "stock:Technology",
+  "yahoo:ASML": "stock:Technology",
+  "yahoo:TSM": "stock:Technology",
+  "yahoo:BABA": "stock:Consumer Cyclical",
+  "yahoo:PDD": "stock:Consumer Cyclical",
+  "yahoo:NIO": "stock:Consumer Cyclical",
+  "yahoo:JD": "stock:Consumer Cyclical",
+  "yahoo:SONY": "stock:Technology",
+  "yahoo:TM": "stock:Consumer Cyclical",
+  "yahoo:NKE": "stock:Consumer Cyclical",
+  "yahoo:MCD": "stock:Consumer Cyclical",
+  "yahoo:SBUX": "stock:Consumer Cyclical",
+  "yahoo:WMT": "stock:Consumer Defensive",
+  "yahoo:COST": "stock:Consumer Defensive",
+  "yahoo:HD": "stock:Consumer Cyclical",
+  "yahoo:TGT": "stock:Consumer Defensive",
+  "yahoo:PG": "stock:Consumer Defensive",
+  "yahoo:JNJ": "stock:Healthcare",
+  "yahoo:PFE": "stock:Healthcare",
+  "yahoo:MRK": "stock:Healthcare",
+  "yahoo:LLY": "stock:Healthcare",
+  "yahoo:ABBV": "stock:Healthcare",
+  "yahoo:UNH": "stock:Healthcare",
+  "yahoo:CVX": "stock:Energy",
+  "yahoo:COP": "stock:Energy",
+  "yahoo:BAC": "stock:Financial Services",
+  "yahoo:WFC": "stock:Financial Services",
+  "yahoo:GS": "stock:Financial Services",
+  "yahoo:MS": "stock:Financial Services",
+  "yahoo:C": "stock:Financial Services",
+  "yahoo:BRK-B": "stock:Financial Services",
+  "yahoo:T": "stock:Communication Services",
+  "yahoo:VZ": "stock:Communication Services",
+  "yahoo:F": "stock:Consumer Cyclical",
+  "yahoo:GM": "stock:Consumer Cyclical",
+  "yahoo:RIVN": "stock:Consumer Cyclical",
+  "yahoo:MSTR": "stock:Technology",
+  "yahoo:HOOD": "stock:Financial Services",
+  "yahoo:SOFI": "stock:Financial Services",
+  "yahoo:RBLX": "stock:Communication Services",
+  "yahoo:SPOT": "stock:Communication Services",
+  "yahoo:ARM": "stock:Technology",
+  "yahoo:SMCI": "stock:Technology",
+  "yahoo:DELL": "stock:Technology",
+  "yahoo:NED.JO": "stock:Financial Services",
+  "yahoo:FSR.JO": "stock:Financial Services",
+  "yahoo:CPI.JO": "stock:Financial Services",
+  "yahoo:SHP.JO": "stock:Consumer Cyclical",
+  "yahoo:SOL.JO": "stock:Basic Materials",
+  "yahoo:AGL.JO": "stock:Basic Materials",
+  "yahoo:GFI.JO": "stock:Basic Materials",
+  "yahoo:ANG.JO": "stock:Basic Materials",
+  "yahoo:IMP.JO": "stock:Basic Materials",
+  "yahoo:VOD.JO": "stock:Communication Services",
+  "yahoo:BTI.JO": "stock:Consumer Defensive",
+  "yahoo:^IXIC": "stock:Technology",
+  "yahoo:^RUT": "US broad index",
+  "yahoo:^STOXX50E": "Europe index",
+  "yahoo:^FCHI": "Europe index",
+  "yahoo:^AXJO": "Asia index",
+  "yahoo:^NSEI": "Asia index",
+  "yahoo:^BSESN": "Asia index",
+  "yahoo:^KS11": "Asia index",
+  "yahoo:^GSPTSE": "Canada index",
+  "yahoo:^BVSP": "Emerging markets index",
+  "yahoo:GLD": "gold/commodity fund",
+  "yahoo:SLV": "gold/commodity fund",
+  "yahoo:TLT": "bond fund",
+  "yahoo:EEM": "Emerging markets index",
+  "yahoo:XLE": "stock:Energy",
+  "yahoo:XLF": "stock:Financial Services",
+  "yahoo:XLK": "stock:Technology",
+  "yahoo:ARKK": "stock:Technology",
+  "yahoo:VTI": "US broad index",
+  "yahoo:IBIT": "crypto fund",
+  "yahoo:CRCL": "stock:Financial Services",
+  "yahoo:CRWV": "stock:Technology",
+  "yahoo:RKLB": "stock:Industrials",
+  "yahoo:NBIS": "stock:Communication Services",
+  "yahoo:ASTS": "stock:Technology",
+  "yahoo:IONQ": "stock:Technology",
+  "yahoo:MARA": "stock:Financial Services",
+  "yahoo:HIMS": "stock:Healthcare",
+  "yahoo:GME": "stock:Consumer Cyclical",
+  "yahoo:AMC": "stock:Communication Services",
+  "yahoo:DKNG": "stock:Consumer Cyclical",
+  "yahoo:NET": "stock:Technology",
+  "yahoo:DDOG": "stock:Technology",
+  "yahoo:CRWD": "stock:Technology",
+  "yahoo:PANW": "stock:Technology",
+  "yahoo:NOW": "stock:Technology",
+  "yahoo:AMAT": "stock:Technology",
+  "yahoo:LRCX": "stock:Technology",
+  "yahoo:KLAC": "stock:Technology",
+  "yahoo:TXN": "stock:Technology",
+  "yahoo:MRVL": "stock:Technology",
+  "yahoo:ANET": "stock:Technology",
+  "yahoo:APP": "stock:Communication Services",
+  "yahoo:RDDT": "stock:Communication Services",
+  "yahoo:MELI": "stock:Consumer Cyclical",
+  "yahoo:CVNA": "stock:Consumer Cyclical",
+  "yahoo:OKLO": "stock:Utilities",
+  "yahoo:SMR": "stock:Industrials",
+  "yahoo:CCJ": "stock:Energy",
+  "yahoo:MRNA": "stock:Healthcare",
+  "yahoo:AMGN": "stock:Healthcare",
+  "yahoo:MDT": "stock:Healthcare",
+  "yahoo:CAT": "stock:Industrials",
+  "yahoo:GEV": "stock:Industrials",
+  "yahoo:ETN": "stock:Industrials",
+  "yahoo:CEG": "stock:Utilities",
+  "yahoo:OXY": "stock:Energy",
+  "yahoo:IBKR": "stock:Financial Services",
+  "yahoo:BX": "stock:Financial Services",
+  "yahoo:ACN": "stock:Technology",
+  "yahoo:EBAY": "stock:Consumer Cyclical",
+  "yahoo:ZM": "stock:Technology",
+  "yahoo:TTWO": "stock:Communication Services",
+  "yahoo:SNPS": "stock:Technology",
+  "yahoo:TEAM": "stock:Technology",
+  "yahoo:MDB": "stock:Technology",
+  "yahoo:ZS": "stock:Technology",
+  "yahoo:PATH": "stock:Technology",
+  "yahoo:NVO": "stock:Healthcare",
+  "yahoo:NOK": "stock:Technology",
+  "yahoo:HPE": "stock:Technology",
+  "yahoo:CIEN": "stock:Technology",
+  "yahoo:WDC": "stock:Technology",
+  "yahoo:GLW": "stock:Technology",
+  "yahoo:ALAB": "stock:Technology",
+  "yahoo:TEM": "stock:Healthcare",
+  "yahoo:VKTX": "stock:Healthcare",
+  "yahoo:IREN": "stock:Financial Services",
+  "yahoo:HUT": "stock:Financial Services",
+  "yahoo:CRDO": "stock:Technology",
+  "yahoo:SOXL": "stock:Technology",
+  "yahoo:TQQQ": "stock:Technology",
+  "yahoo:SQQQ": "stock:Technology",
+  "yahoo:SMH": "stock:Technology",
+  "yahoo:SOXX": "stock:Technology",
+  "yahoo:GDX": "stock:Basic Materials",
+  "yahoo:XBI": "stock:Healthcare",
+  "yahoo:EWZ": "Emerging markets index",
+  "yahoo:EWJ": "Asia index",
+  "yahoo:EWY": "Asia index",
+  "yahoo:UVXY": "volatility",
+  "yahoo:BITO": "crypto fund",
+  "yahoo:IGV": "stock:Technology",
+  "yahoo:URNM": "stock:Energy",
+  "yahoo:PEP": "stock:Consumer Defensive",
+  "yahoo:ADI": "stock:Technology",
+  "yahoo:INTU": "stock:Technology",
+  "yahoo:ISRG": "stock:Healthcare",
+  "yahoo:TMO": "stock:Healthcare",
+  "yahoo:DHR": "stock:Healthcare",
+  "yahoo:ABT": "stock:Healthcare",
+  "yahoo:BMY": "stock:Healthcare",
+  "yahoo:GILD": "stock:Healthcare",
+  "yahoo:CVS": "stock:Healthcare",
+  "yahoo:CI": "stock:Healthcare",
+  "yahoo:ELV": "stock:Healthcare",
+  "yahoo:HON": "stock:Industrials",
+  "yahoo:GE": "stock:Industrials",
+  "yahoo:RTX": "stock:Industrials",
+  "yahoo:LMT": "stock:Industrials",
+  "yahoo:NOC": "stock:Industrials",
+  "yahoo:DE": "stock:Industrials",
+  "yahoo:UNP": "stock:Industrials",
+  "yahoo:UPS": "stock:Industrials",
+  "yahoo:FDX": "stock:Industrials",
+  "yahoo:LOW": "stock:Consumer Cyclical",
+  "yahoo:TJX": "stock:Consumer Cyclical",
+  "yahoo:BKNG": "stock:Consumer Cyclical",
+  "yahoo:MAR": "stock:Consumer Cyclical",
+  "yahoo:CMG": "stock:Consumer Cyclical",
+  "yahoo:LULU": "stock:Consumer Cyclical",
+  "yahoo:AXP": "stock:Financial Services",
+  "yahoo:SCHW": "stock:Financial Services",
+  "yahoo:BLK": "stock:Financial Services",
+  "yahoo:SPGI": "stock:Financial Services",
+  "yahoo:ICE": "stock:Financial Services",
+  "yahoo:CME": "stock:Financial Services",
+  "yahoo:PGR": "stock:Financial Services",
+  "yahoo:CB": "stock:Financial Services",
+  "yahoo:PLD": "stock:Real Estate",
+  "yahoo:AMT": "stock:Real Estate",
+  "yahoo:EQIX": "stock:Real Estate",
+  "yahoo:NEE": "stock:Utilities",
+  "yahoo:DUK": "stock:Utilities",
+  "yahoo:SO": "stock:Utilities",
+  "yahoo:LIN": "stock:Basic Materials",
+  "yahoo:SHW": "stock:Basic Materials",
+  "yahoo:NEM": "stock:Basic Materials",
+  "yahoo:FCX": "stock:Basic Materials",
+  "yahoo:MO": "stock:Consumer Defensive",
+  "yahoo:PM": "stock:Consumer Defensive",
+  "yahoo:MDLZ": "stock:Consumer Defensive",
+  "yahoo:CL": "stock:Consumer Defensive",
+  "yahoo:ADP": "stock:Technology",
+  "yahoo:ORLY": "stock:Consumer Cyclical",
+  "yahoo:AZO": "stock:Consumer Cyclical",
+  "yahoo:VRTX": "stock:Healthcare",
+  "yahoo:REGN": "stock:Healthcare",
+  "yahoo:SYK": "stock:Healthcare",
+  "yahoo:BSX": "stock:Healthcare",
+  "yahoo:ZTS": "stock:Healthcare",
+  "yahoo:WM": "stock:Industrials",
+  "yahoo:MMC": "stock:Financial Services",
+  "yahoo:MSI": "stock:Technology",
+  "yahoo:XLV": "stock:Healthcare",
+  "yahoo:XLI": "stock:Industrials",
+  "yahoo:XLY": "stock:Consumer Cyclical",
+  "yahoo:XLP": "stock:Consumer Defensive",
+  "yahoo:XLU": "stock:Utilities",
+  "yahoo:XLB": "stock:Basic Materials",
+  "yahoo:XLRE": "stock:Real Estate",
+  "yahoo:XLC": "stock:Communication Services",
+  "yahoo:EFA": "Europe index",
+  "yahoo:VWO": "Emerging markets index",
+  "yahoo:FXI": "Asia index",
+  "yahoo:INDA": "Asia index",
+  "yahoo:EWG": "Europe index",
+  "yahoo:EWU": "Europe index",
+  "yahoo:EWC": "Canada index",
+  "yahoo:EWA": "Asia index",
+  "yahoo:EWT": "Asia index",
+  "yahoo:IEF": "bond fund",
+  "yahoo:HYG": "bond fund",
+  "yahoo:LQD": "bond fund",
+  "yahoo:USO": "stock:Energy",
+  "yahoo:DBC": "gold/commodity fund",
+  "yahoo:DBA": "gold/commodity fund",
+  "yahoo:IAU": "gold/commodity fund",
+  "yahoo:SIL": "stock:Basic Materials",
+  "yahoo:KRE": "stock:Financial Services",
+  "yahoo:ITB": "stock:Consumer Cyclical",
+  "yahoo:XME": "stock:Basic Materials",
+  "yahoo:TAN": "stock:Technology",
+  "yahoo:IBB": "stock:Healthcare"
+};
+
+// supabase/functions/viko-paper/uptrend.ts
+var UPTREND_NAME = "Uptrend rule";
+var UPTREND_MAX_OPEN = 5;
+var UPTREND_MAX_PER_GROUP = 2;
+function uptrendMarket(symbol) {
+  if (!symbol.startsWith("yahoo:")) return false;
+  const raw = symbol.slice(6);
+  return !raw.endsWith("=X") && !raw.endsWith("=F");
+}
+function marketGroup(symbol, market) {
+  return GROUPS[symbol] ?? (market || symbol);
+}
+
 // supabase/functions/viko-paper/index.ts
 import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@220e67bb476fa6ddc8b6b14db96860898a2160b7/supabase/functions/viko-paper/engine.js";
 var { analyze, makeTip } = ENGINE;
@@ -241,8 +543,8 @@ async function account(db) {
   if (!data) ({ data } = await db.from("viko_paper_account").insert({ id: "main" }).select().single());
   return data;
 }
-async function log(db, trade_id, kind, message) {
-  await db.from("viko_paper_events").insert({ trade_id, kind, message });
+async function log(db, trade_id, kind, message, accountId = "main") {
+  await db.from("viko_paper_events").insert({ trade_id, kind, message, ...accountId !== "main" ? { account: accountId } : {} });
 }
 async function alert(db, kind, title, body, pnl = null, mode = "paper") {
   await db.from("viko_alerts").insert({ kind, mode, title, body, pnl }).then(() => {
@@ -266,7 +568,8 @@ function afterTradingDays(from, bars) {
 }
 var rewardR = (long, entry, stop, t1) => (long ? t1 - entry : entry - t1) / Math.abs(entry - stop);
 async function openTrade(db, accIn, b, livePrice) {
-  const { data: fresh } = await db.from("viko_paper_account").select("*").eq("id", "main").single();
+  const accId = String(accIn?.id ?? "main");
+  const { data: fresh } = await db.from("viko_paper_account").select("*").eq("id", accId).single();
   const acc = fresh ?? accIn;
   const long = b.dir === "long";
   const cost = costsFor(String(b.symbol));
@@ -289,7 +592,7 @@ async function openTrade(db, accIn, b, livePrice) {
     dir: long ? "long" : "short",
     setup: String(b.setup ?? "").slice(0, 120),
     score: Number(b.score ?? 0),
-    source: b.source === "auto" ? "auto" : "manual",
+    source: b.source === "auto" ? "auto" : b.source === "uptrend-test" ? "uptrend-test" : "manual",
     entry,
     stop,
     initial_stop: stop,
@@ -299,6 +602,7 @@ async function openTrade(db, accIn, b, livePrice) {
     target2: long ? Math.max(t1, t2) : Math.min(t1, t2),
     qty,
     qty_open: qty,
+    ...accId !== "main" ? { account: accId } : {},
     last_price: entry,
     last_checked: Math.floor(Date.now() / 1e3),
     tip: String(b.tip ?? "").slice(0, 1500),
@@ -308,16 +612,16 @@ async function openTrade(db, accIn, b, livePrice) {
   };
   const { data, error } = await db.from("viko_paper_trades").insert(row).select().single();
   if (error) throw error;
-  await addBalance(db, -entryFee);
-  await log(db, data.id, "open", `${row.source === "auto" ? "Autopilot opened" : "Opened"} ${row.dir} ${row.label} at ${fmt(entry)} (quote ${fmt(livePrice)}, fee ${entryFee.toFixed(2)}), stop ${fmt(stop)}, target ${fmt(t1)}.`);
-  await alert(db, "open", `Paper ${long ? "buy" : "sell"}: ${row.label}`, `Opened at ${fmt(entry)} (${row.tf}). Stop ${fmt(stop)}, target ${fmt(t1)}.`);
+  await addBalance(db, -entryFee, accId);
+  await log(db, data.id, "open", `${row.source === "auto" ? "Autopilot opened" : row.source === "uptrend-test" ? "Uptrend test opened" : "Opened"} ${row.dir} ${row.label} at ${fmt(entry)} (quote ${fmt(livePrice)}, fee ${entryFee.toFixed(2)}), stop ${fmt(stop)}, target ${fmt(t1)}.`, accId);
+  if (accId === "main") await alert(db, "open", `Paper ${long ? "buy" : "sell"}: ${row.label}`, `Opened at ${fmt(entry)} (${row.tf}). Stop ${fmt(stop)}, target ${fmt(t1)}.`);
   return data;
 }
-async function addBalance(db, delta) {
+async function addBalance(db, delta, accountId = "main") {
   for (let i = 0; i < 8; i++) {
-    const { data: acc } = await db.from("viko_paper_account").select("balance").eq("id", "main").single();
+    const { data: acc } = await db.from("viko_paper_account").select("balance").eq("id", accountId).single();
     const old = acc.balance;
-    const { data: ok } = await db.from("viko_paper_account").update({ balance: Number(old) + delta }).eq("id", "main").eq("balance", old).select("id");
+    const { data: ok } = await db.from("viko_paper_account").update({ balance: Number(old) + delta }).eq("id", accountId).eq("balance", old).select("id");
     if (ok?.length) return;
   }
   throw new Error("the paper balance kept changing; try again");
@@ -338,11 +642,13 @@ async function closePart(db, t, level, part, reason) {
     t.status = "busy";
     return;
   }
-  await addBalance(db, pnl);
+  const accId = String(t.account ?? "main");
+  await addBalance(db, pnl, accId);
   Object.assign(t, patch);
-  if (reason === "target1") await alert(db, "t1", `Paper ${t.label}: target 1 hit`, `Half closed at ${fmt(price)} (${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}). Stop moved to entry.`, pnl);
-  if (done) await alert(db, "close", `Paper ${t.label} closed: ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)}`, `Closed at ${fmt(price)} (${reason === "manual" ? "by you" : reason === "time" ? "time limit" : reason}). Total result ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)} paper dollars.`, Number(patch.realized));
-  await log(db, t.id, reason, `${t.label}: ${reason === "target1" ? "first target hit, half closed, stop moved to entry" : reason === "target2" ? "second target hit, trade closed" : reason === "trailing" ? "trailing stop hit, profit locked in" : reason === "stop" ? t.t1_hit ? "stopped out at entry (no loss on the rest)" : "stop-loss hit, trade closed" : reason === "time" ? "time limit reached, closed at the market price" : "closed by you"} at ${fmt(price)} (${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}).`);
+  if (accId !== "main") {
+  } else if (reason === "target1") await alert(db, "t1", `Paper ${t.label}: target 1 hit`, `Half closed at ${fmt(price)} (${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}). Stop moved to entry.`, pnl);
+  if (done && accId === "main") await alert(db, "close", `Paper ${t.label} closed: ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)}`, `Closed at ${fmt(price)} (${reason === "manual" ? "by you" : reason === "time" ? "time limit" : reason}). Total result ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)} paper dollars.`, Number(patch.realized));
+  await log(db, t.id, reason, `${t.label}: ${reason === "target1" ? "first target hit, half closed, stop moved to entry" : reason === "target2" ? "second target hit, trade closed" : reason === "trailing" ? "trailing stop hit, profit locked in" : reason === "stop" ? t.t1_hit ? "stopped out at entry (no loss on the rest)" : "stop-loss hit, trade closed" : reason === "time" ? "time limit reached, closed at the market price" : "closed by you"} at ${fmt(price)} (${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}).`, String(t.account ?? "main"));
 }
 async function manage(db, open) {
   const bySym = /* @__PURE__ */ new Map();
@@ -367,7 +673,7 @@ async function manage(db, open) {
           if (SPLIT_AT_T1) {
             await closePart(db, t, t.target1, t.qty / 2, "target1");
             if (t.status !== "open") break;
-          } else await log(db, t.id, "target1", `${t.label}: target 1 reached at ${fmt(t.target1)}; the whole position stays open for target 2 and the tested trailing stop keeps working`);
+          } else await log(db, t.id, "target1", `${t.label}: target 1 reached at ${fmt(t.target1)}; the whole position stays open for target 2 and the tested trailing stop keeps working`, String(t.account ?? "main"));
           t.t1_hit = true;
           await db.from("viko_paper_trades").update({ t1_hit: true }).eq("id", t.id);
         }
@@ -379,7 +685,7 @@ async function manage(db, open) {
         const tr = trailStop({ dir: t.dir, entry: t.entry, initialStop: t.initial_stop ?? t.stop, stop: t.stop, target1: t.target1, target2: t.target2, peak: t.peak, price: k.c, t1Hit: !!t.t1_hit });
         if (tr) {
           t.stop = tr.stop;
-          await log(db, t.id, "trail", `${t.label}: stop-loss moved to ${fmt(tr.stop)}: ${tr.why}.`);
+          await log(db, t.id, "trail", `${t.label}: stop-loss moved to ${fmt(tr.stop)}: ${tr.why}.`, String(t.account ?? "main"));
         }
         await db.from("viko_paper_trades").update({ stop: t.stop, peak: t.peak }).eq("id", t.id);
       }
@@ -390,12 +696,12 @@ async function manage(db, open) {
         await closePart(db, t, q[t.symbol]?.price ?? (series.length ? series[series.length - 1].c : t.last_price ?? t.entry), t.qty_open, "time");
       }
     } catch (e) {
-      await log(db, t.id, "error", `${t.label}: could not check prices (${e.message}).`);
+      await log(db, t.id, "error", `${t.label}: could not check prices (${e.message}).`, String(t.account ?? "main"));
     }
   }
 }
 async function autopilot(db, acc) {
-  const { data: open } = await db.from("viko_paper_trades").select("symbol").eq("status", "open");
+  const { data: open } = await db.from("viko_paper_trades").select("symbol").eq("status", "open").eq("account", "main");
   const busy = new Set((open ?? []).map((r) => r.symbol));
   let slots = MAX_OPEN - busy.size;
   const opened = [];
@@ -446,6 +752,70 @@ async function autopilot(db, acc) {
         busy.add(w.id);
         slots--;
         opened.push(`${w.label} ${tf}`);
+      } catch {
+      }
+    }
+  }
+  return opened;
+}
+var UPTREND_ACCOUNT = "uptrend";
+async function neutralOrder(rows, day) {
+  const keyed = await Promise.all(rows.map(async (r) => ({ r, k: await sha256(`${day}|${r.symbol}`) })));
+  return keyed.sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0).map((x) => x.r);
+}
+async function uptrendPass(db, force = false) {
+  const { data: acc } = await db.from("viko_paper_account").select("*").eq("id", UPTREND_ACCOUNT).maybeSingle();
+  if (!acc?.uptrend_test) return [];
+  if (!force && acc.last_scan && Date.now() - Date.parse(acc.last_scan) < 10 * 60 * 1e3) return [];
+  await db.from("viko_paper_account").update({ last_scan: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", UPTREND_ACCOUNT);
+  const { data: openRows } = await db.from("viko_paper_trades").select("symbol,payload").eq("account", UPTREND_ACCOUNT).in("status", ["open", "closing"]);
+  const busy = /* @__PURE__ */ new Set(), perGroup = /* @__PURE__ */ new Map();
+  for (const t of openRows ?? []) {
+    busy.add(t.symbol);
+    const g = String(t.payload?.group ?? marketGroup(t.symbol));
+    perGroup.set(g, (perGroup.get(g) ?? 0) + 1);
+  }
+  let slots = UPTREND_MAX_OPEN - busy.size;
+  const opened = [];
+  if (slots <= 0) return opened;
+  const { data: rows } = await db.from("viko_picks").select("symbol,label,market,tf,price,uptrend,scanned_at").eq("tf", "1d").not("uptrend", "is", null).gt("scanned_at", new Date(Date.now() - 3 * 36e5).toISOString()).limit(1e3);
+  const { data: fin } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle();
+  const excluded = fin?.v?.excluded ?? {};
+  const { data: recent } = await db.from("viko_paper_trades").select("symbol,closed_at").eq("account", UPTREND_ACCOUNT).eq("status", "closed").gt("closed_at", new Date(Date.now() - 5 * 864e5).toISOString());
+  const lastClose = /* @__PURE__ */ new Map();
+  for (const t of recent ?? []) lastClose.set(t.symbol, Math.max(lastClose.get(t.symbol) ?? 0, Date.parse(t.closed_at)));
+  const cands = (rows ?? []).filter((r) => {
+    const u = r.uptrend;
+    return u && u.dir === "long" && uptrendMarket(r.symbol) && !busy.has(r.symbol) && !excluded[r.symbol] && [u.stop, u.target1, u.target2].every((x) => Number.isFinite(Number(x))) && !((lastClose.get(r.symbol) ?? 0) >= Number(u.signalT) * 1e3);
+  });
+  const order = await neutralOrder(cands, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+  for (let i = 0; i < order.length && slots > 0 && i < 60; i += 10) {
+    const chunk = order.slice(i, i + 10);
+    const live = await quotes(chunk.map((r) => r.symbol)).catch(() => ({}));
+    for (const r of chunk) {
+      if (slots <= 0) break;
+      const u = r.uptrend, group = marketGroup(r.symbol, r.market), px = live[r.symbol]?.price;
+      if (!(px > 0) || (perGroup.get(group) ?? 0) >= UPTREND_MAX_PER_GROUP) continue;
+      if (stillGood({ dir: "long" }, px, { stop: Number(u.stop), target1: Number(u.target1), target2: Number(u.target2), score: 0, name: UPTREND_NAME })) continue;
+      try {
+        await openTrade(db, acc, {
+          symbol: r.symbol,
+          label: r.label,
+          tf: "1d",
+          dir: "long",
+          stop: Number(u.stop),
+          target1: Number(u.target1),
+          target2: Number(u.target2),
+          setup: `${UPTREND_NAME} (paper test)`,
+          score: 0,
+          tip: `Daily close ${Number(u.close).toFixed(4)} above EMA200 ${Number(u.ema200).toFixed(4)}; stop 2.95 x ATR(14) = ${Number(u.atr).toFixed(4)} x 2.95 below the close. Lab: +0.26R per trade after costs on stocks and indices.`,
+          source: "uptrend-test",
+          payload: { group, signalT: u.signalT, atr: u.atr, ema200: u.ema200, close: u.close }
+        }, px);
+        busy.add(r.symbol);
+        perGroup.set(group, (perGroup.get(group) ?? 0) + 1);
+        slots--;
+        opened.push(String(r.label));
       } catch {
       }
     }
@@ -528,7 +898,7 @@ function stillGood(r, price, lv) {
 async function fire(db, r, price, lv, key, amount = amountOf(r)) {
   const how = r.wait_for === "confirm" ? ` after Viko confirmed the setup at ${lv.score}%` : "";
   if (r.kind === "paper") {
-    const { count } = await db.from("viko_paper_trades").select("id", { count: "exact", head: true }).eq("status", "open");
+    const { count } = await db.from("viko_paper_trades").select("id", { count: "exact", head: true }).eq("status", "open").eq("account", "main");
     if ((count ?? 0) >= MAX_OPEN) return { ok: false, note: `You already have ${MAX_OPEN} open paper trades.` };
     const acc = await account(db);
     const t = await openTrade(db, acc, { symbol: r.symbol, label: r.label, tf: r.tf, dir: r.dir, stop: lv.stop, target1: lv.target1, target2: lv.target2, setup: `${lv.name}, ${r.tf} (waited for entry)`.slice(0, 120), score: lv.score, tip: r.tip, source: "manual", amount, closeAfterHours: r.close_after_hours ?? void 0 }, price);
@@ -684,17 +1054,27 @@ Deno.serve(async (req) => {
     let acc = await account(db);
     if (route === "state") {
       const [{ data: open }, { data: closed }, { data: events }] = await Promise.all([
-        db.from("viko_paper_trades").select("*").eq("status", "open").order("opened_at", { ascending: false }),
-        db.from("viko_paper_trades").select("*").eq("status", "closed").eq("hidden", false).order("closed_at", { ascending: false }).limit(100),
-        db.from("viko_paper_events").select("*").order("at", { ascending: false }).limit(40)
+        db.from("viko_paper_trades").select("*").eq("status", "open").eq("account", "main").order("opened_at", { ascending: false }),
+        db.from("viko_paper_trades").select("*").eq("status", "closed").eq("account", "main").eq("hidden", false).order("closed_at", { ascending: false }).limit(100),
+        db.from("viko_paper_events").select("*").eq("account", "main").order("at", { ascending: false }).limit(40)
       ]);
       const syms = (open ?? []).map((t) => String(t.symbol));
       const q = await quotes([...new Set(syms)]);
       for (const t of open ?? []) if (q[t.symbol]) t.last_price = q[t.symbol].price;
       return json({ account: acc, open, closed, events, now: Date.now() });
     }
+    if (route === "uptrend-state") {
+      const [{ data: ua }, { data: open }, { data: closed }] = await Promise.all([
+        db.from("viko_paper_account").select("*").eq("id", UPTREND_ACCOUNT).maybeSingle(),
+        db.from("viko_paper_trades").select("*").eq("account", UPTREND_ACCOUNT).eq("status", "open").order("opened_at", { ascending: false }),
+        db.from("viko_paper_trades").select("*").eq("account", UPTREND_ACCOUNT).eq("status", "closed").order("closed_at", { ascending: false }).limit(500)
+      ]);
+      const q = open?.length ? await quotes([...new Set(open.map((t) => String(t.symbol)))]).catch(() => ({})) : {};
+      for (const t of open ?? []) if (q[t.symbol]) t.last_price = q[t.symbol].price;
+      return json({ account: ua ?? null, open: open ?? [], closed: closed ?? [], now: Date.now() });
+    }
     if (route === "report") {
-      const { data, error } = await db.from("viko_paper_trades").select("id,symbol,label,tf,dir,setup,score,source,opened_at,closed_at,entry,initial_stop,target1,qty,realized,fees,close_reason").eq("status", "closed").order("closed_at", { ascending: false }).limit(5e3);
+      const { data, error } = await db.from("viko_paper_trades").select("id,symbol,label,tf,dir,setup,score,source,opened_at,closed_at,entry,initial_stop,target1,qty,realized,fees,close_reason").eq("status", "closed").eq("account", "main").order("closed_at", { ascending: false }).limit(5e3);
       if (error) return json({ error: error.message }, 500);
       return json({ trades: data, since: acc.created_at });
     }
@@ -708,7 +1088,7 @@ Deno.serve(async (req) => {
     if (req.method !== "POST") return json({ error: "use POST" }, 405);
     const b = await req.json().catch(() => ({}));
     if (route === "open") {
-      const { count } = await db.from("viko_paper_trades").select("id", { count: "exact", head: true }).eq("status", "open");
+      const { count } = await db.from("viko_paper_trades").select("id", { count: "exact", head: true }).eq("status", "open").eq("account", "main");
       if ((count ?? 0) >= MAX_OPEN) return json({ error: `You already have ${MAX_OPEN} open paper trades. Close one first.` }, 400);
       const q = await quotes([b.symbol]);
       const price = q[b.symbol]?.price;
@@ -744,7 +1124,7 @@ Deno.serve(async (req) => {
     if (route === "history-delete") {
       const ids = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 500) : [];
       if (!b.all && !ids.length) return json({ error: "Choose which trades to delete." }, 400);
-      let q = db.from("viko_paper_trades").update({ hidden: true }, { count: "exact" }).eq("status", "closed").eq("hidden", false);
+      let q = db.from("viko_paper_trades").update({ hidden: true }, { count: "exact" }).eq("status", "closed").eq("account", "main").eq("hidden", false);
       if (!b.all) q = q.in("id", ids);
       const { count, error } = await q;
       if (error) return json({ error: error.message }, 500);
@@ -769,8 +1149,8 @@ Deno.serve(async (req) => {
       if (Array.isArray(b.watchlist)) patch.watchlist = b.watchlist.slice(0, 60).map((w) => ({ id: String(w.id).slice(0, 40), label: String(w.label).slice(0, 40) }));
       if (b.reset) {
         const sb = Math.max(100, Number(b.reset.starting_balance ?? 1e4));
-        await db.from("viko_paper_trades").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-        await db.from("viko_paper_events").delete().neq("id", 0);
+        await db.from("viko_paper_trades").delete().eq("account", "main");
+        await db.from("viko_paper_events").delete().eq("account", "main");
         await db.from("viko_pending").update({ status: "cancelled", note: "Paper account was reset.", done_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("kind", "paper").in("status", ["waiting", "asking"]);
         Object.assign(patch, { balance: sb, starting_balance: sb });
       }
@@ -783,13 +1163,18 @@ Deno.serve(async (req) => {
       const { data: open } = await db.from("viko_paper_trades").select("*").eq("status", "open");
       await manage(db, open ?? []);
       let opened = [];
+      let uptrendOpened = [];
+      try {
+        uptrendOpened = await uptrendPass(db, b.force === true);
+      } catch {
+      }
       const due = !acc.last_scan || Date.now() - new Date(acc.last_scan).getTime() > 10 * 60 * 1e3;
       if (acc.autopilot && (due || b.force)) {
         opened = await autopilot(db, acc);
         await db.from("viko_paper_account").update({ last_scan: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", "main");
       }
       await db.from("viko_paper_account").update({ last_tick: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", "main");
-      return json({ ok: true, managed: (open ?? []).length, opened });
+      return json({ ok: true, managed: (open ?? []).length, opened, uptrendOpened });
     }
     return json({ error: "not found" }, 404);
   } catch (e) {
@@ -800,11 +1185,13 @@ export {
   DAILY_MAX_BARS,
   MAX_RISK_PCT,
   MIN_RR_LIVE,
+  UPTREND_ACCOUNT,
   afterTradingDays,
   approvePending,
   checkPending,
   closePart,
   editPending,
   manage,
-  rewardR
+  rewardR,
+  uptrendPass
 };

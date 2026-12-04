@@ -1570,7 +1570,8 @@ Deno.serve(async (req) => {
       return json({ ok: true, errors: await manageAll(db, { fillPlans: true }) });
     }
     const fromWaiting = rt === "start-pending" && (await keyOk(req, db, "cron_key") || await keyOk(req, db, "journal_key"));
-    if (!fromWaiting && !await keyOk(req, db, "journal_key")) return json({ error: "Your app key is missing or wrong. Add it in Settings." }, 401);
+    const fromCronFinancing = rt === "financing" && !fromWaiting && await keyOk(req, db, "cron_key");
+    if (!fromWaiting && !fromCronFinancing && !await keyOk(req, db, "journal_key")) return json({ error: "Your app key is missing or wrong. Add it in Settings." }, 401);
     if (rt === "state") {
       if (url.searchParams.get("refresh")) await manageAll(db, { fillPlans: false }).catch(() => []);
       const { data: plans } = await db.from("viko_auto_plans").select("*").order("created_at", { ascending: false }).limit(20);
