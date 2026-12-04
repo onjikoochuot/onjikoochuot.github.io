@@ -1,6 +1,7 @@
 import { HistoryBar, useSelection } from "./HistoryTools";
 import ConfirmButton from "./Confirm";
 import { WaitingOrders } from "./WhenToOpen";
+import UptrendTest from "./UptrendTest";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fmt } from "../engine/analyze";
 import { paper, type PaperState, type PaperTrade } from "../lib/api";
@@ -158,6 +159,8 @@ export default function Paper({ appKey, onNeedKey, watchlist, onOpenMarket }: { 
         </table></>)}
 
       {tab === "activity" && <ul className="feed">{st.events.map((e) => <li key={e.id}><span className="mono">{new Date(e.at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>{e.message}</li>)}</ul>}
+
+      <UptrendTest appKey={appKey} onOpenMarket={onOpenMarket} />
 
       <details className="danger">
         <summary>Start over</summary>

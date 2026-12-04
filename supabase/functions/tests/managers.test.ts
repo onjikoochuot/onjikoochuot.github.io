@@ -426,3 +426,43 @@ Deno.test("Binance: a missing target-2 take-profit is put back before target 1 (
   w.mark = 104; await auto.manageBinance(db, p, false); apply(db, p);
   assertEquals(w.algos.filter((a: any) => a.orderType === "TAKE_PROFIT_MARKET").length, 1, "not duplicated on the next check");
 });
+
+// ---------------------------------------------------------------- Uptrend rule paper test
+function uptrendWorld(price = 100) {
+  globalThis.fetch = (async (url: string) => {
+    const u = String(url);
+    if (u.includes("/v8/finance/chart/")) return J({ chart: { result: [{ meta: { regularMarketPrice: price, chartPreviousClose: price } }] } });
+    return J({});
+  }) as typeof fetch;
+}
+const upPick = (symbol: string, market = "Stocks") => ({ symbol, label: symbol.split(":")[1], market, tf: "1d", price: 100, scanned_at: new Date().toISOString(), uptrend: { dir: "long", stop: 80, target1: 140, target2: 160, atr: 6.78, ema200: 90, close: 100, signalT: Math.floor(Date.now() / 1000) - 86400 } });
+const upAcc = { id: "uptrend", uptrend_test: true, balance: 10000, starting_balance: 10000, risk_pct: 0.5, last_scan: null };
+const upInserts = (db: any) => db.writes.filter((x: any) => x.table === "viko_paper_trades" && x.op === "insert").map((x: any) => x.value);
+
+Deno.test("Uptrend test: at most 2 per group, no excluded markets, new trades go to the 'uptrend' account at 0.5% risk", async () => {
+  uptrendWorld();
+  const db = fakeDb({
+    viko_paper_account: upAcc, viko_settings: { v: { excluded: { "yahoo:NFLX": "financing" } } }, "viko_paper_trades[]": [],
+    "viko_picks[]": [upPick("yahoo:AAPL"), upPick("yahoo:MSFT"), upPick("yahoo:NVDA"), upPick("yahoo:JPM"), upPick("yahoo:NFLX"), upPick("crypto:BTCUSDT", "Crypto"), upPick("yahoo:EURUSD=X", "Forex"), upPick("yahoo:GC=F", "Commodities")],
+  });
+  await paper.uptrendPass(db, true);
+  const ins = upInserts(db);
+  const groups = ins.map((t: any) => t.payload.group).sort();
+  assertEquals(groups, ["stock:Financial Services", "stock:Technology", "stock:Technology"]);
+  assert(ins.every((t: any) => t.account === "uptrend" && t.source === "uptrend-test" && t.setup === "Uptrend rule (paper test)" && t.tf === "1d"), "own account, source and setup text");
+  assert(!ins.some((t: any) => ["yahoo:NFLX", "crypto:BTCUSDT", "yahoo:EURUSD=X", "yahoo:GC=F"].includes(t.symbol)), "financing-excluded and non-stock markets are never opened");
+  for (const t of ins) assertAlmostEquals(t.qty * Math.abs(t.entry - t.stop), 50, 1e-6); // 0.5% of 10,000
+});
+
+Deno.test("Uptrend test: at most 5 open in total, and nothing happens while uptrend_test is off", async () => {
+  uptrendWorld();
+  const openRow = (s: string, g: string) => ({ symbol: s, status: "open", payload: { group: g } });
+  const picks = [upPick("yahoo:XOM"), upPick("yahoo:JNJ"), upPick("yahoo:KO")];
+  let db = fakeDb({ viko_paper_account: upAcc, viko_settings: null, "viko_picks[]": picks,
+    "viko_paper_trades[]": [openRow("yahoo:A1", "g1"), openRow("yahoo:A2", "g1"), openRow("yahoo:A3", "g2"), openRow("yahoo:A4", "g2")] });
+  await paper.uptrendPass(db, true);
+  assertEquals(upInserts(db).length, 1, "one free slot");
+  db = fakeDb({ viko_paper_account: { ...upAcc, uptrend_test: false }, "viko_picks[]": picks, "viko_paper_trades[]": [] });
+  assertEquals(await paper.uptrendPass(db, true), []);
+  assertEquals(upInserts(db).length, 0);
+});

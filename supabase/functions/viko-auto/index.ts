@@ -1188,7 +1188,9 @@ Deno.serve(async (req) => {
     }
     // A waiting order whose entry has come (sent by viko-paper with the cron key): same path as "start".
     const fromWaiting = rt === "start-pending" && (await keyOk(req, db, "cron_key") || await keyOk(req, db, "journal_key"));
-    if (!fromWaiting && !(await keyOk(req, db, "journal_key"))) return json({ error: "Your app key is missing or wrong. Add it in Settings." }, 401);
+    // The financing refresh (read-only: reads broker swap specs, stores them) may also come from the cron job (migration 20261205_financing_cron.sql).
+    const fromCronFinancing = rt === "financing" && !fromWaiting && (await keyOk(req, db, "cron_key"));
+    if (!fromWaiting && !fromCronFinancing && !(await keyOk(req, db, "journal_key"))) return json({ error: "Your app key is missing or wrong. Add it in Settings." }, 401);
 
     if (rt === "state") {
       if (url.searchParams.get("refresh")) await manageAll(db, { fillPlans: false }).catch(() => []);

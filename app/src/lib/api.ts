@@ -151,9 +151,10 @@ export function save(key: string, v: unknown) {
 
 // ---------- Paper trading ----------
 export const PAPER = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-paper";
-export type PaperTrade = { id: string; symbol: string; label: string; tf: string; dir: "long" | "short"; setup: string; score: number; source: "manual" | "auto"; status: "open" | "closed"; opened_at: string; closed_at: string | null; entry: number; stop: number; initial_stop: number; target1: number; target2: number; qty: number; qty_open: number; t1_hit: boolean; realized: number; exit_price: number | null; close_reason: string | null; last_price: number | null; tip: string | null; close_by?: string | null };
+export type PaperTrade = { id: string; symbol: string; label: string; tf: string; dir: "long" | "short"; setup: string; score: number; source: "manual" | "auto" | "uptrend-test"; status: "open" | "closed"; opened_at: string; closed_at: string | null; entry: number; stop: number; initial_stop: number; target1: number; target2: number; qty: number; qty_open: number; t1_hit: boolean; realized: number; exit_price: number | null; close_reason: string | null; last_price: number | null; tip: string | null; close_by?: string | null };
 export type PaperAccount = { starting_balance: number; balance: number; risk_pct: number; autopilot: boolean; auto_level: "approved" | "practice"; auto_tfs: string[]; watchlist: { id: string; label: string }[]; last_tick: string | null; last_scan: string | null };
 export type PaperEvent = { id: number; at: string; kind: string; message: string };
+export type UptrendState = { account: { starting_balance: number; balance: number; risk_pct: number; uptrend_test: boolean; last_scan: string | null } | null; open: PaperTrade[]; closed: PaperTrade[]; now: number };
 export type PaperState = { account: PaperAccount; open: PaperTrade[]; closed: PaperTrade[]; events: PaperEvent[]; now: number };
 async function pfetch(key: string, route: string, body?: unknown) {
   // Reads are shared for a few seconds (the banner, waiting list and paper page ask for the same thing); any change clears them.
@@ -169,6 +170,8 @@ async function pfetchNow(key: string, route: string, body?: unknown) {
 }
 export const paper = {
   state: (key: string): Promise<PaperState> => pfetch(key, "state"),
+  /** The separate Uptrend rule test account (read only). */
+  uptrendState: (key: string): Promise<UptrendState> => pfetch(key, "uptrend-state"),
   open: (key: string, b: Record<string, unknown>) => pfetch(key, "open", b),
   close: (key: string, id: string) => pfetch(key, "close", { id }),
   settings: (key: string, b: Record<string, unknown>) => pfetch(key, "settings", b),

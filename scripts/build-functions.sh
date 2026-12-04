@@ -7,6 +7,7 @@ for f in viko-market viko-paper viko-picks; do cp supabase/functions/_shared/mar
 cp supabase/functions/_shared/universe.ts supabase/functions/viko-picks/universe.ts
 for f in viko-auto viko-paper; do cp app/src/engine/trail.ts supabase/functions/$f/trail.ts; cp app/src/engine/financing.ts supabase/functions/$f/financing.ts; done
 cp app/src/engine/costs.ts supabase/functions/viko-paper/costs.ts
+for f in viko-paper viko-picks; do cp app/src/engine/uptrend.ts supabase/functions/$f/uptrend.ts; cp app/src/engine/groups.ts supabase/functions/$f/groups.ts; done
 cat > /tmp/engine-entry.ts <<'TS'
 export { analyze, setFinancingExcluded } from "./app/src/engine/analyze";
 export { setFinancing } from "./app/src/engine/costs";

@@ -1,0 +1,15 @@
+# Uptrend rule: 3925 trades, 47 markets
+all         n= 3925 win=41.0% avgR=+0.215 t=+9.12 cluster-t=+4.63
+older 70%   n= 2725 win=41.7% avgR=+0.224 t=+7.91 cluster-t=+4.01
+newest 30%  n= 1200 win=39.2% avgR=+0.196 t=+4.58 cluster-t=+2.48
+kind commod      n=  842 win=32.2% avgR=+0.037 t=+0.73 cluster-t=+0.59
+kind stock/index n= 3083 win=43.4% avgR=+0.264 t=+9.92 cluster-t=+4.75
+  group Asia index      n=  252 win=38.9% avgR=+0.219 t=+2.24 cluster-t=+1.92
+  group Europe index    n=  245 win=38.4% avgR=+0.089 t=+1.09 cluster-t=+0.87
+  group US index        n=  390 win=43.8% avgR=+0.264 t=+3.58 cluster-t=+2.44
+  group US other stock  n= 1065 win=43.2% avgR=+0.210 t=+4.93 cluster-t=+3.52
+  group US tech         n= 1131 win=45.4% avgR=+0.363 t=+7.72 cluster-t=+4.77
+  group energy          n=  201 win=30.8% avgR=-0.020 t=-0.22 cluster-t=-0.18
+  group farm            n=  205 win=30.2% avgR=-0.045 t=-0.47 cluster-t=-0.45
+  group metals          n=  436 win=33.7% avgR=+0.102 t=+1.36 cluster-t=+1.09
+PASS (>=100 trades and t>=2 and cluster t>=2 in both halves, every market type positive)

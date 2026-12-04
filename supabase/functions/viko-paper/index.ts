@@ -15,6 +15,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { nextPeak, trailStop } from "./trail.ts";
 import { costsFor, financingPct, marketFill, setFinancing } from "./costs.ts";
 import { candles, quotes, sha256, type Candle, type Tf } from "./market.ts";
+import { marketGroup, uptrendMarket, UPTREND_MAX_OPEN, UPTREND_MAX_PER_GROUP, UPTREND_NAME } from "./uptrend.ts"; // Uptrend rule paper test (app/src/engine/uptrend.ts)
 // @ts-ignore engine bundle (scripts/build-functions.sh), pinned to a commit
 import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@220e67bb476fa6ddc8b6b14db96860898a2160b7/supabase/functions/viko-paper/engine.js";
 const { analyze, makeTip } = ENGINE;
@@ -66,13 +67,13 @@ async function authed(req: Request, db: DB) {
   return (data ?? []).some((r: any) => r.v === h);
 }
 
-async function account(db: DB) {
+async function account(db: DB) { // the MAIN paper account (the Uptrend test account is read by uptrendPass)
   let { data } = await db.from("viko_paper_account").select("*").eq("id", "main").maybeSingle();
   if (!data) ({ data } = await db.from("viko_paper_account").insert({ id: "main" }).select().single());
   return data as any;
 }
-async function log(db: DB, trade_id: string | null, kind: string, message: string) {
-  await db.from("viko_paper_events").insert({ trade_id, kind, message });
+async function log(db: DB, trade_id: string | null, kind: string, message: string, accountId = "main") {
+  await db.from("viko_paper_events").insert({ trade_id, kind, message, ...(accountId !== "main" ? { account: accountId } : {}) });
 }
 /** Queue a phone/Telegram/WhatsApp/email alert; viko-notify decides whether paper alerts are wanted. */
 async function alert(db: DB, kind: string, title: string, body: string, pnl: number | null = null, mode = "paper") {
@@ -97,7 +98,8 @@ export const rewardR = (long: boolean, entry: number, stop: number, t1: number) 
 
 async function openTrade(db: DB, accIn: any, b: any, livePrice: number) {
   // Re-read the account: the same request may already have closed or opened trades (stale balance bug).
-  const { data: fresh } = await db.from("viko_paper_account").select("*").eq("id", "main").single();
+  const accId = String(accIn?.id ?? "main"); // "main", or "uptrend" (Uptrend rule paper test)
+  const { data: fresh } = await db.from("viko_paper_account").select("*").eq("id", accId).single();
   const acc = fresh ?? accIn;
   const long = b.dir === "long";
   // A market entry fills a little worse than the quote (slippage), and the fee is paid on the way in.
@@ -120,8 +122,9 @@ async function openTrade(db: DB, accIn: any, b: any, livePrice: number) {
   const entryFee = qty * entry * cost.fee;
   const row = {
     symbol: String(b.symbol).slice(0, 40), label: String(b.label ?? b.symbol).slice(0, 40), tf: String(b.tf).slice(0, 3), dir: long ? "long" : "short",
-    setup: String(b.setup ?? "").slice(0, 120), score: Number(b.score ?? 0), source: b.source === "auto" ? "auto" : "manual",
+    setup: String(b.setup ?? "").slice(0, 120), score: Number(b.score ?? 0), source: b.source === "auto" ? "auto" : b.source === "uptrend-test" ? "uptrend-test" : "manual",
     entry, stop, initial_stop: stop, target1: t1, fees: entryFee, realized: -entryFee, target2: long ? Math.max(t1, t2) : Math.min(t1, t2), qty, qty_open: qty,
+    ...(accId !== "main" ? { account: accId } : {}),
     last_price: entry, last_checked: Math.floor(Date.now() / 1000), tip: String(b.tip ?? "").slice(0, 1500), payload: b.payload ?? null,
     // Daily trades: the lab's 60-bar limit (60 trading days, ~12 weeks). Other timeframes: the time limit you chose, if any.
     close_by: String(b.tf) === "1d" ? new Date(afterTradingDays(Date.now(), DAILY_MAX_BARS)).toISOString()
@@ -129,18 +132,18 @@ async function openTrade(db: DB, accIn: any, b: any, livePrice: number) {
   };
   const { data, error } = await db.from("viko_paper_trades").insert(row).select().single();
   if (error) throw error;
-  await addBalance(db, -entryFee);
-  await log(db, data.id, "open", `${row.source === "auto" ? "Autopilot opened" : "Opened"} ${row.dir} ${row.label} at ${fmt(entry)} (quote ${fmt(livePrice)}, fee ${entryFee.toFixed(2)}), stop ${fmt(stop)}, target ${fmt(t1)}.`);
-  await alert(db, "open", `Paper ${long ? "buy" : "sell"}: ${row.label}`, `Opened at ${fmt(entry)} (${row.tf}). Stop ${fmt(stop)}, target ${fmt(t1)}.`);
+  await addBalance(db, -entryFee, accId);
+  await log(db, data.id, "open", `${row.source === "auto" ? "Autopilot opened" : row.source === "uptrend-test" ? "Uptrend test opened" : "Opened"} ${row.dir} ${row.label} at ${fmt(entry)} (quote ${fmt(livePrice)}, fee ${entryFee.toFixed(2)}), stop ${fmt(stop)}, target ${fmt(t1)}.`, accId);
+  if (accId === "main") await alert(db, "open", `Paper ${long ? "buy" : "sell"}: ${row.label}`, `Opened at ${fmt(entry)} (${row.tf}). Stop ${fmt(stop)}, target ${fmt(t1)}.`);
   return data;
 }
 
 /** Add to the paper balance without losing a concurrent update: compare-and-set on the old value, retried. */
-async function addBalance(db: DB, delta: number) {
+async function addBalance(db: DB, delta: number, accountId = "main") {
   for (let i = 0; i < 8; i++) {
-    const { data: acc } = await db.from("viko_paper_account").select("balance").eq("id", "main").single();
+    const { data: acc } = await db.from("viko_paper_account").select("balance").eq("id", accountId).single();
     const old = acc!.balance;
-    const { data: ok } = await db.from("viko_paper_account").update({ balance: Number(old) + delta }).eq("id", "main").eq("balance", old).select("id");
+    const { data: ok } = await db.from("viko_paper_account").update({ balance: Number(old) + delta }).eq("id", accountId).eq("balance", old).select("id");
     if (ok?.length) return;
   }
   throw new Error("the paper balance kept changing; try again");
@@ -162,11 +165,13 @@ async function closePart(db: DB, t: any, level: number, part: number, reason: st
   // Claim this close: only if nobody else closed part of the trade since we read it (two overlapping checks, or a manual close during a tick).
   const { data: claimed } = await db.from("viko_paper_trades").update(patch).eq("id", t.id).eq("status", t.status === "closing" ? "closing" : "open").eq("qty_open", t.qty_open).select("id");
   if (!claimed?.length) { t.status = "busy"; return; } // someone else got there first; their close (and its result) stands
-  await addBalance(db, pnl);
+  const accId = String(t.account ?? "main");
+  await addBalance(db, pnl, accId);
   Object.assign(t, patch);
-  if (reason === "target1") await alert(db, "t1", `Paper ${t.label}: target 1 hit`, `Half closed at ${fmt(price)} (${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}). Stop moved to entry.`, pnl);
-  if (done) await alert(db, "close", `Paper ${t.label} closed: ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)}`, `Closed at ${fmt(price)} (${reason === "manual" ? "by you" : reason === "time" ? "time limit" : reason}). Total result ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)} paper dollars.`, Number(patch.realized));
-  await log(db, t.id, reason, `${t.label}: ${reason === "target1" ? "first target hit, half closed, stop moved to entry" : reason === "target2" ? "second target hit, trade closed" : reason === "trailing" ? "trailing stop hit, profit locked in" : reason === "stop" ? (t.t1_hit ? "stopped out at entry (no loss on the rest)" : "stop-loss hit, trade closed") : reason === "time" ? "time limit reached, closed at the market price" : "closed by you"} at ${fmt(price)} (${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}).`);
+  if (accId !== "main") { /* Uptrend test account: no phone alerts, only its own activity lines */ }
+  else if (reason === "target1") await alert(db, "t1", `Paper ${t.label}: target 1 hit`, `Half closed at ${fmt(price)} (${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}). Stop moved to entry.`, pnl);
+  if (done && accId === "main") await alert(db, "close", `Paper ${t.label} closed: ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)}`, `Closed at ${fmt(price)} (${reason === "manual" ? "by you" : reason === "time" ? "time limit" : reason}). Total result ${Number(patch.realized) >= 0 ? "+" : ""}${Number(patch.realized).toFixed(2)} paper dollars.`, Number(patch.realized));
+  await log(db, t.id, reason, `${t.label}: ${reason === "target1" ? "first target hit, half closed, stop moved to entry" : reason === "target2" ? "second target hit, trade closed" : reason === "trailing" ? "trailing stop hit, profit locked in" : reason === "stop" ? (t.t1_hit ? "stopped out at entry (no loss on the rest)" : "stop-loss hit, trade closed") : reason === "time" ? "time limit reached, closed at the market price" : "closed by you"} at ${fmt(price)} (${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}).`, String(t.account ?? "main"));
 }
 
 /** Walk the 15-minute bars since the last check and apply stop / targets in a conservative order. */
@@ -190,7 +195,7 @@ async function manage(db: DB, open: any[]) {
           if (SPLIT_AT_T1) {
             await closePart(db, t, t.target1, t.qty / 2, "target1");
             if (t.status !== "open") break; // another check handled this trade
-          } else await log(db, t.id, "target1", `${t.label}: target 1 reached at ${fmt(t.target1)}; the whole position stays open for target 2 and the tested trailing stop keeps working`);
+          } else await log(db, t.id, "target1", `${t.label}: target 1 reached at ${fmt(t.target1)}; the whole position stays open for target 2 and the tested trailing stop keeps working`, String(t.account ?? "main"));
           // No jump to breakeven here: the lab never tested one (lab/lib.ts manage moves the stop only through trailStop).
           t.t1_hit = true;
           await db.from("viko_paper_trades").update({ t1_hit: true }).eq("id", t.id);
@@ -199,7 +204,7 @@ async function manage(db: DB, open: any[]) {
         // Trail the stop with this candle's best price, exactly like the real-money managers.
         t.peak = nextPeak(t.dir, t.peak ?? t.entry, long ? k.h : k.l);
         const tr = trailStop({ dir: t.dir, entry: t.entry, initialStop: t.initial_stop ?? t.stop, stop: t.stop, target1: t.target1, target2: t.target2, peak: t.peak, price: k.c, t1Hit: !!t.t1_hit });
-        if (tr) { t.stop = tr.stop; await log(db, t.id, "trail", `${t.label}: stop-loss moved to ${fmt(tr.stop)}: ${tr.why}.`); }
+        if (tr) { t.stop = tr.stop; await log(db, t.id, "trail", `${t.label}: stop-loss moved to ${fmt(tr.stop)}: ${tr.why}.`, String(t.account ?? "main")); }
         await db.from("viko_paper_trades").update({ stop: t.stop, peak: t.peak }).eq("id", t.id);
       }
       const series = bySym.get(t.symbol)!;
@@ -209,12 +214,12 @@ async function manage(db: DB, open: any[]) {
         const q = await quotes([t.symbol]).catch(() => ({} as Record<string, { price: number }>));
         await closePart(db, t, q[t.symbol]?.price ?? (series.length ? series[series.length - 1].c : t.last_price ?? t.entry), t.qty_open, "time");
       }
-    } catch (e) { await log(db, t.id, "error", `${t.label}: could not check prices (${(e as Error).message}).`); }
+    } catch (e) { await log(db, t.id, "error", `${t.label}: could not check prices (${(e as Error).message}).`, String(t.account ?? "main")); }
   }
 }
 
 async function autopilot(db: DB, acc: any) {
-  const { data: open } = await db.from("viko_paper_trades").select("symbol").eq("status", "open");
+  const { data: open } = await db.from("viko_paper_trades").select("symbol").eq("status", "open").eq("account", "main");
   const busy = new Set((open ?? []).map((r: any) => r.symbol));
   let slots = MAX_OPEN - busy.size;
   const opened: string[] = [];
@@ -265,6 +270,60 @@ async function autopilot(db: DB, acc: any) {
         await openTrade(db, acc, { symbol: w.id, label: w.label, tf, dir: s.dir, stop: s.stop, target1: s.target1, target2: s.target2, setup: `${s.name} (${s.degree})${s.verdict === "APPROVED" ? "" : `, practice at ${s.score}%`}`, score: s.score, tip: [tip.headline, ...tip.steps].join("\n"), source: "auto" }, c[c.length - 1].c);
         busy.add(w.id); slots--; opened.push(`${w.label} ${tf}`);
       } catch { /* skip market this round */ }
+    }
+  }
+  return opened;
+}
+
+// ======================= Uptrend rule paper test =======================
+// A separate paper account ('uptrend', 0.5% risk per trade) that follows the Uptrend rule from the daily scan (viko_picks.uptrend).
+// Switched on only by viko_paper_account.uptrend_test (owner approved the test); it does not depend on the main account's autopilot.
+// Limits from the lab test: at most 5 open trades in total, at most 2 per market group, one position per market.
+export const UPTREND_ACCOUNT = "uptrend";
+/** Neutral, repeatable order for signals competing for free slots: hash of the day and the symbol (no ranking by score or anything else). */
+async function neutralOrder<T extends { symbol: string }>(rows: T[], day: string): Promise<T[]> {
+  const keyed = await Promise.all(rows.map(async (r) => ({ r, k: await sha256(`${day}|${r.symbol}`) })));
+  return keyed.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)).map((x) => x.r);
+}
+async function uptrendPass(db: DB, force = false): Promise<string[]> {
+  const { data: acc } = await db.from("viko_paper_account").select("*").eq("id", UPTREND_ACCOUNT).maybeSingle();
+  if (!acc?.uptrend_test) return [];
+  if (!force && acc.last_scan && Date.now() - Date.parse(acc.last_scan) < 10 * 60 * 1000) return [];
+  await db.from("viko_paper_account").update({ last_scan: new Date().toISOString() }).eq("id", UPTREND_ACCOUNT);
+  const { data: openRows } = await db.from("viko_paper_trades").select("symbol,payload").eq("account", UPTREND_ACCOUNT).in("status", ["open", "closing"]);
+  const busy = new Set<string>(), perGroup = new Map<string, number>();
+  for (const t of (openRows ?? []) as any[]) { busy.add(t.symbol); const g = String(t.payload?.group ?? marketGroup(t.symbol)); perGroup.set(g, (perGroup.get(g) ?? 0) + 1); }
+  let slots = UPTREND_MAX_OPEN - busy.size;
+  const opened: string[] = [];
+  if (slots <= 0) return opened;
+  const { data: rows } = await db.from("viko_picks").select("symbol,label,market,tf,price,uptrend,scanned_at").eq("tf", "1d").not("uptrend", "is", null)
+    .gt("scanned_at", new Date(Date.now() - 3 * 3600000).toISOString()).limit(1000);
+  const { data: fin } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle();
+  const excluded: Record<string, string> = (fin?.v as any)?.excluded ?? {};
+  // A market that just closed is not re-entered on the same (old) signal candle: wait for a newer signal.
+  const { data: recent } = await db.from("viko_paper_trades").select("symbol,closed_at").eq("account", UPTREND_ACCOUNT).eq("status", "closed").gt("closed_at", new Date(Date.now() - 5 * 86400000).toISOString());
+  const lastClose = new Map<string, number>();
+  for (const t of (recent ?? []) as any[]) lastClose.set(t.symbol, Math.max(lastClose.get(t.symbol) ?? 0, Date.parse(t.closed_at)));
+  const cands = ((rows ?? []) as any[]).filter((r) => {
+    const u = r.uptrend;
+    return u && u.dir === "long" && uptrendMarket(r.symbol) && !busy.has(r.symbol) && !excluded[r.symbol]
+      && [u.stop, u.target1, u.target2].every((x: unknown) => Number.isFinite(Number(x))) && !((lastClose.get(r.symbol) ?? 0) >= Number(u.signalT) * 1000);
+  });
+  const order = await neutralOrder(cands, new Date().toISOString().slice(0, 10));
+  for (let i = 0; i < order.length && slots > 0 && i < 60; i += 10) {
+    const chunk = order.slice(i, i + 10);
+    const live = await quotes(chunk.map((r: any) => r.symbol)).catch(() => ({} as Record<string, { price: number }>));
+    for (const r of chunk as any[]) {
+      if (slots <= 0) break;
+      const u = r.uptrend, group = marketGroup(r.symbol, r.market), px = live[r.symbol]?.price;
+      if (!(px > 0) || (perGroup.get(group) ?? 0) >= UPTREND_MAX_PER_GROUP) continue;
+      if (stillGood({ dir: "long" }, px, { stop: Number(u.stop), target1: Number(u.target1), target2: Number(u.target2), score: 0, name: UPTREND_NAME })) continue;
+      try {
+        await openTrade(db, acc, { symbol: r.symbol, label: r.label, tf: "1d", dir: "long", stop: Number(u.stop), target1: Number(u.target1), target2: Number(u.target2), setup: `${UPTREND_NAME} (paper test)`, score: 0,
+          tip: `Daily close ${Number(u.close).toFixed(4)} above EMA200 ${Number(u.ema200).toFixed(4)}; stop 2.95 x ATR(14) = ${Number(u.atr).toFixed(4)} x 2.95 below the close. Lab: +0.26R per trade after costs on stocks and indices.`,
+          source: "uptrend-test", payload: { group, signalT: u.signalT, atr: u.atr, ema200: u.ema200, close: u.close } }, px);
+        busy.add(r.symbol); perGroup.set(group, (perGroup.get(group) ?? 0) + 1); slots--; opened.push(String(r.label));
+      } catch { /* price moved past the stop or reward below 1.5R at the live price: skip */ }
     }
   }
   return opened;
@@ -335,7 +394,7 @@ function stillGood(r: any, price: number, lv: Lv): string {
 async function fire(db: DB, r: any, price: number, lv: Lv, key: string, amount = amountOf(r)): Promise<{ ok: boolean; note: string }> {
   const how = r.wait_for === "confirm" ? ` after Viko confirmed the setup at ${lv.score}%` : "";
   if (r.kind === "paper") {
-    const { count } = await db.from("viko_paper_trades").select("id", { count: "exact", head: true }).eq("status", "open");
+    const { count } = await db.from("viko_paper_trades").select("id", { count: "exact", head: true }).eq("status", "open").eq("account", "main");
     if ((count ?? 0) >= MAX_OPEN) return { ok: false, note: `You already have ${MAX_OPEN} open paper trades.` };
     const acc = await account(db);
     const t = await openTrade(db, acc, { symbol: r.symbol, label: r.label, tf: r.tf, dir: r.dir, stop: lv.stop, target1: lv.target1, target2: lv.target2, setup: `${lv.name}, ${r.tf} (waited for entry)`.slice(0, 120), score: lv.score, tip: r.tip, source: "manual", amount, closeAfterHours: r.close_after_hours ?? undefined }, price);
@@ -483,20 +542,31 @@ Deno.serve(async (req) => {
     let acc = await account(db);
     if (route === "state") {
       const [{ data: open }, { data: closed }, { data: events }] = await Promise.all([
-        db.from("viko_paper_trades").select("*").eq("status", "open").order("opened_at", { ascending: false }),
-        db.from("viko_paper_trades").select("*").eq("status", "closed").eq("hidden", false).order("closed_at", { ascending: false }).limit(100),
-        db.from("viko_paper_events").select("*").order("at", { ascending: false }).limit(40),
+        db.from("viko_paper_trades").select("*").eq("status", "open").eq("account", "main").order("opened_at", { ascending: false }),
+        db.from("viko_paper_trades").select("*").eq("status", "closed").eq("account", "main").eq("hidden", false).order("closed_at", { ascending: false }).limit(100),
+        db.from("viko_paper_events").select("*").eq("account", "main").order("at", { ascending: false }).limit(40),
       ]);
       const syms: string[] = ((open ?? []) as any[]).map((t) => String(t.symbol));
       const q = await quotes([...new Set(syms)]);
       for (const t of open ?? []) if (q[t.symbol]) t.last_price = q[t.symbol].price;
       return json({ account: acc, open, closed, events, now: Date.now() });
     }
+    if (route === "uptrend-state") {
+      // The Uptrend rule test account, its open and closed trades (separate from the main paper account).
+      const [{ data: ua }, { data: open }, { data: closed }] = await Promise.all([
+        db.from("viko_paper_account").select("*").eq("id", UPTREND_ACCOUNT).maybeSingle(),
+        db.from("viko_paper_trades").select("*").eq("account", UPTREND_ACCOUNT).eq("status", "open").order("opened_at", { ascending: false }),
+        db.from("viko_paper_trades").select("*").eq("account", UPTREND_ACCOUNT).eq("status", "closed").order("closed_at", { ascending: false }).limit(500),
+      ]);
+      const q = open?.length ? await quotes([...new Set<string>((open as any[]).map((t) => String(t.symbol)))]).catch(() => ({} as Record<string, { price: number }>)) : {};
+      for (const t of (open ?? []) as any[]) if (q[t.symbol]) t.last_price = q[t.symbol].price;
+      return json({ account: ua ?? null, open: open ?? [], closed: closed ?? [], now: Date.now() });
+    }
     if (route === "report") {
       // Every finished paper trade, including ones hidden from the history list, for the track record.
       const { data, error } = await db.from("viko_paper_trades")
         .select("id,symbol,label,tf,dir,setup,score,source,opened_at,closed_at,entry,initial_stop,target1,qty,realized,fees,close_reason")
-        .eq("status", "closed").order("closed_at", { ascending: false }).limit(5000);
+        .eq("status", "closed").eq("account", "main").order("closed_at", { ascending: false }).limit(5000);
       if (error) return json({ error: error.message }, 500);
       return json({ trades: data, since: acc.created_at });
     }
@@ -510,7 +580,7 @@ Deno.serve(async (req) => {
     if (req.method !== "POST") return json({ error: "use POST" }, 405);
     const b = await req.json().catch(() => ({}));
     if (route === "open") {
-      const { count } = await db.from("viko_paper_trades").select("id", { count: "exact", head: true }).eq("status", "open");
+      const { count } = await db.from("viko_paper_trades").select("id", { count: "exact", head: true }).eq("status", "open").eq("account", "main");
       if ((count ?? 0) >= MAX_OPEN) return json({ error: `You already have ${MAX_OPEN} open paper trades. Close one first.` }, 400);
       const q = await quotes([b.symbol]);
       const price = q[b.symbol]?.price;
@@ -540,7 +610,7 @@ Deno.serve(async (req) => {
       const ids: string[] = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 500) : [];
       if (!b.all && !ids.length) return json({ error: "Choose which trades to delete." }, 400);
       // Hidden from the history list, but kept for the track record (which needs every result to be honest).
-      let q = db.from("viko_paper_trades").update({ hidden: true }, { count: "exact" }).eq("status", "closed").eq("hidden", false);
+      let q = db.from("viko_paper_trades").update({ hidden: true }, { count: "exact" }).eq("status", "closed").eq("account", "main").eq("hidden", false);
       if (!b.all) q = q.in("id", ids);
       const { count, error } = await q;
       if (error) return json({ error: error.message }, 500);
@@ -566,8 +636,8 @@ Deno.serve(async (req) => {
       if (Array.isArray(b.watchlist)) patch.watchlist = b.watchlist.slice(0, 60).map((w: any) => ({ id: String(w.id).slice(0, 40), label: String(w.label).slice(0, 40) }));
       if (b.reset) {
         const sb = Math.max(100, Number(b.reset.starting_balance ?? 10000));
-        await db.from("viko_paper_trades").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-        await db.from("viko_paper_events").delete().neq("id", 0);
+        await db.from("viko_paper_trades").delete().eq("account", "main"); // the Uptrend test account is not reset from here
+        await db.from("viko_paper_events").delete().eq("account", "main");
         await db.from("viko_pending").update({ status: "cancelled", note: "Paper account was reset.", done_at: new Date().toISOString() }).eq("kind", "paper").in("status", ["waiting", "asking"]);
         Object.assign(patch, { balance: sb, starting_balance: sb });
       }
@@ -577,16 +647,19 @@ Deno.serve(async (req) => {
       return json({ account: data });
     }
     if (route === "tick") {
+      // Manages open trades of BOTH accounts (main and the Uptrend test) with the same rules: deliberately not scoped to 'main'.
       const { data: open } = await db.from("viko_paper_trades").select("*").eq("status", "open");
       await manage(db, open ?? []);
       let opened: string[] = [];
+      let uptrendOpened: string[] = [];
+      try { uptrendOpened = await uptrendPass(db, b.force === true); } catch { /* the test never blocks the main account's tick */ }
       const due = !acc.last_scan || Date.now() - new Date(acc.last_scan).getTime() > 10 * 60 * 1000;
       if (acc.autopilot && (due || b.force)) {
         opened = await autopilot(db, acc);
         await db.from("viko_paper_account").update({ last_scan: new Date().toISOString() }).eq("id", "main");
       }
       await db.from("viko_paper_account").update({ last_tick: new Date().toISOString() }).eq("id", "main");
-      return json({ ok: true, managed: (open ?? []).length, opened });
+      return json({ ok: true, managed: (open ?? []).length, opened, uptrendOpened });
     }
     return json({ error: "not found" }, 404);
   } catch (e) {
@@ -595,4 +668,4 @@ Deno.serve(async (req) => {
 });
 
 // For the management tests.
-export { manage, closePart, checkPending, approvePending, editPending };
+export { manage, closePart, checkPending, approvePending, editPending, uptrendPass };

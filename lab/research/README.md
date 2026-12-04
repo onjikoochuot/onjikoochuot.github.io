@@ -221,3 +221,13 @@ same per-market 70/30 cut, only within each market's edge period. Difference tes
 - Stocks/indices: rule +0.212R vs random +0.239R (−0.028R). Commodities: rule +0.353R vs random +0.193R (+0.159R, t 0.93, n=154 — suggestive, not significant).
 - **Reading:** the profit comes from "long, liquid, above EMA200, wide ATR stop, Viko's exit management". The wave-3 timing adds nothing measurable (Phase 1 alpha check agrees). The rule is still profitable — it just isn't the waves doing it.
 - **Owner decision (not changed):** a plain "close above EMA200 + same stop/targets/management" entry would earn the same per trade with many more trades to pick from (more choice inside MAX_OPEN = 5). Any switch needs its own full evidence pass (paper first) and your yes. Commodities: re-test the wave filter when more commodity trades exist.
+
+## Dec 5 2026 — Uptrend rule (owner: "build and paper-test the simpler rule") — PASSES the bar on stocks/indices; paper test built
+Rule (`lab/uptrend.ts`): daily close > EMA200, long, stop 2.95×ATR14, T1 2.02R, T2 3.83R, same management as the edge (whole position to T2 or trailing stop, 60-day limit), one position per market.
+Results (`uptrend-2026-12-05.txt`): 3,925 trades, 47 markets. Older 70%: 2,725 trades, +0.224R, t 7.9, month-cluster t 4.0. Newest 30%: 1,200 trades, +0.196R, t 4.6, cluster t 2.5.
+By type: stocks/indices 3,083 trades, +0.264R (cluster t 4.8); **commodities 842 trades, +0.037R (cluster t 0.6) — too weak, so commodities are left out of the paper test** (energy −0.02R, farm −0.05R).
+Portfolio (`uptrend-portfolio-2026-12-05.txt`, 3 seeds): it fires about 4× as often as the edge, so with the real-money cap of 5 it fills every slot on 99% of days and 55–61% of days hold ≥3 trades in one group.
+Adding **max 2 per group** keeps 527 of the trades at +0.27–0.30R per trade (cap 5 without the group limit: +0.23–0.26R; edge at cap 5: +0.15–0.21R). Max drawdown at 0.5% risk is 8.7–14.1%.
+Paper cap 25 without a group limit: 32–34% drawdown, so this is unsafe. Monte Carlo (cap 5 + group 2, shuffled, 10% of winners dropped, costs doubled): 95th-percentile drawdown 13.5% at 0.5% risk (ok); 25.6% at 1% risk (FLAG).
+Decision: paper only, a separate 'uptrend' account, 0.5% risk, max 5 open, max 2 per sector group, stocks/indices/funds only, financing exclusions applied. Real money stays off.
+Caveat: under the same management, wave-3 timing ≈ random uptrend entries (randbench), so this is the same exit edge at a higher frequency, not a new edge.

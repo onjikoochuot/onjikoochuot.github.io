@@ -24,6 +24,7 @@ const TF_HOURS: Record<string, number> = { "5m": 1 / 12, "15m": 0.25, "30m": 0.5
 export const MAX_PAIRS = 20;
 
 import { UNIVERSE } from "./universe.ts";
+import { lastClosed, uptrendSetup } from "./uptrend.ts"; // Uptrend rule paper test (app/src/engine/uptrend.ts, copied by scripts/build-functions.sh)
 const BY_ID = new Map(UNIVERSE.map((u) => [u[0], u]));
 
 type CalEvent = { title: string; currency: string; impact: string; at: number };
@@ -140,10 +141,12 @@ Deno.serve(async (req) => {
           let setup = null;
           // Only what the Picks screen needs, to keep the list small for phones.
           if (s) setup = { name: s.name, degree: s.degree, dir: s.dir, entry: s.entry, stop: s.stop, invalidation: s.invalidation, target1: s.target1, target2: s.target2, score: s.score, verdict: s.verdict, hardFail: s.hardFail, triggered: s.triggered, rr1: s.rr1, rr2: s.rr2, expectBars: s.expectBars, edge: s.edge };
+          // Uptrend rule (paper test): daily charts only, judged on the last CLOSED daily candle; null = no signal.
+          const uptrend = tf === "1d" ? uptrendSetup(lastClosed(k, Math.floor(now / 1000)), id) : null;
           rows.push({
             symbol: id, tf, label, market, price: last.c, candle_t: last.t, scanned_at: new Date().toISOString(),
             verdict: s?.verdict ?? null, dir: s?.dir ?? null, score: s?.score ?? null, hard_fail: s?.hardFail ?? null,
-            triggered: s?.triggered ?? null, rr1: s?.rr1 ?? null, setup, news_warn,
+            triggered: s?.triggered ?? null, rr1: s?.rr1 ?? null, setup, news_warn, uptrend,
           });
         } catch { failed++; }
       }

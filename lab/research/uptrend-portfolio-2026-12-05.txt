@@ -1,0 +1,29 @@
+uptrend stocks/indices cap 5 groupCap none seed 7: taken 535 avgR 0.250 totalR 134 maxDD@0.5% 9.1% full 99% days3+same 61% maxSame 5 corr med 0.31 p90 0.67
+uptrend stocks/indices cap 5 groupCap none seed 8: taken 530 avgR 0.255 totalR 135 maxDD@0.5% 9.0% full 99% days3+same 57% maxSame 5 corr med 0.35 p90 0.69
+uptrend stocks/indices cap 5 groupCap none seed 9: taken 558 avgR 0.225 totalR 125 maxDD@0.5% 9.4% full 99% days3+same 55% maxSame 5 corr med 0.31 p90 0.65
+edge cap 5 groupCap none seed 7: taken 447 avgR 0.173 totalR 77 maxDD@0.5% 7.1% full 78% days3+same 31% maxSame 4 corr med 0.25 p90 0.69
+edge cap 5 groupCap none seed 8: taken 448 avgR 0.175 totalR 78 maxDD@0.5% 6.7% full 78% days3+same 34% maxSame 4 corr med 0.26 p90 0.69
+edge cap 5 groupCap none seed 9: taken 444 avgR 0.205 totalR 91 maxDD@0.5% 6.5% full 79% days3+same 36% maxSame 4 corr med 0.25 p90 0.68
+uptrend stocks/indices cap 5 groupCap 2 seed 7: taken 527 avgR 0.276 totalR 145 maxDD@0.5% 14.1% full 95% days3+same 0% maxSame 2 corr med 0.34 p90 0.70
+uptrend stocks/indices cap 5 groupCap 2 seed 8: taken 527 avgR 0.298 totalR 157 maxDD@0.5% 9.2% full 95% days3+same 0% maxSame 2 corr med 0.33 p90 0.70
+uptrend stocks/indices cap 5 groupCap 2 seed 9: taken 533 avgR 0.273 totalR 146 maxDD@0.5% 8.7% full 94% days3+same 0% maxSame 2 corr med 0.29 p90 0.68
+edge cap 5 groupCap 2 seed 7: taken 428 avgR 0.191 totalR 82 maxDD@0.5% 7.0% full 69% days3+same 0% maxSame 2 corr med 0.22 p90 0.67
+edge cap 5 groupCap 2 seed 8: taken 428 avgR 0.153 totalR 65 maxDD@0.5% 7.2% full 68% days3+same 0% maxSame 2 corr med 0.22 p90 0.65
+edge cap 5 groupCap 2 seed 9: taken 428 avgR 0.165 totalR 71 maxDD@0.5% 6.8% full 68% days3+same 0% maxSame 2 corr med 0.22 p90 0.67
+uptrend stocks/indices cap 25 groupCap none seed 7: taken 2485 avgR 0.292 totalR 725 maxDD@0.5% 33.8% full 66% days3+same 100% maxSame 13 corr med 0.31 p90 0.67
+uptrend stocks/indices cap 25 groupCap none seed 8: taken 2470 avgR 0.291 totalR 718 maxDD@0.5% 32.4% full 67% days3+same 100% maxSame 13 corr med 0.32 p90 0.67
+uptrend stocks/indices cap 25 groupCap none seed 9: taken 2486 avgR 0.277 totalR 688 maxDD@0.5% 32.5% full 65% days3+same 100% maxSame 13 corr med 0.30 p90 0.66
+edge cap 25 groupCap none seed 7: taken 975 avgR 0.234 totalR 228 maxDD@0.5% 13.9% full 0% days3+same 86% maxSame 9 corr med 0.24 p90 0.63
+edge cap 25 groupCap none seed 8: taken 975 avgR 0.234 totalR 228 maxDD@0.5% 13.9% full 0% days3+same 86% maxSame 9 corr med 0.24 p90 0.63
+edge cap 25 groupCap none seed 9: taken 975 avgR 0.234 totalR 228 maxDD@0.5% 13.9% full 0% days3+same 86% maxSame 9 corr med 0.24 p90 0.63
+uptrend stocks/indices cap 25 groupCap 6 seed 7: taken 2093 avgR 0.271 totalR 568 maxDD@0.5% 27.5% full 0% days3+same 100% maxSame 6 corr med 0.30 p90 0.67
+uptrend stocks/indices cap 25 groupCap 6 seed 8: taken 2092 avgR 0.263 totalR 551 maxDD@0.5% 29.1% full 0% days3+same 100% maxSame 6 corr med 0.30 p90 0.68
+uptrend stocks/indices cap 25 groupCap 6 seed 9: taken 2092 avgR 0.257 totalR 537 maxDD@0.5% 26.8% full 0% days3+same 100% maxSame 6 corr med 0.29 p90 0.67
+edge cap 25 groupCap 6 seed 7: taken 942 avgR 0.232 totalR 218 maxDD@0.5% 13.9% full 0% days3+same 86% maxSame 6 corr med 0.23 p90 0.62
+edge cap 25 groupCap 6 seed 8: taken 942 avgR 0.231 totalR 218 maxDD@0.5% 14.6% full 0% days3+same 86% maxSame 6 corr med 0.23 p90 0.62
+edge cap 25 groupCap 6 seed 9: taken 942 avgR 0.237 totalR 223 maxDD@0.5% 13.9% full 0% days3+same 86% maxSame 6 corr med 0.23 p90 0.62
+
+## Monte Carlo, uptrend stocks/indices, cap 5 + max 2 per group (527 trades, 2,000 runs: shuffled, 10% of winners dropped, costs doubled ~ -0.05R/trade)
+historical order at 0.5%: max DD 14.1%
+risk 0.5%: median DD 8.5%, 95th pct 13.5% ok (<=20%) | total R 5th pct +65, profitable in 100.0% of runs
+risk 1.0%: median DD 16.7%, 95th pct 25.6% FLAG >20% | total R 5th pct +64, profitable in 100.0% of runs
