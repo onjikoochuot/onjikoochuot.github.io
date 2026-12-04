@@ -1,0 +1,42 @@
+name: Daily Money data
+# Downloads intraday history (Dukascopy, via dukascopy-node) for the Daily Money lab and saves it to the dm-data branch.
+# Runs when this file or lab/dm-fetch.mjs changes on main, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/dm-data.yml", "lab/dm-fetch.mjs"]
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        inst: [eurusd, gbpusd, usdjpy, audusd, usdcad, usdchf, nzdusd, eurjpy, gbpjpy, eurgbp, xauusd, usa500idxusd, usatechidxusd, deuidxeur, gbridxgbp, jpnidxjpy, lightcmdusd]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir -p /tmp/dk && cd /tmp/dk && npm init -y >/dev/null && npm i --silent dukascopy-node@1.52.0 && cp $GITHUB_WORKSPACE/lab/dm-fetch.mjs .
+      - run: cd /tmp/dk && node dm-fetch.mjs ${{ matrix.inst }} /tmp/data
+      - uses: actions/upload-artifact@v4
+        with: { name: "dm-${{ matrix.inst }}", path: "/tmp/data" }
+  collect:
+    needs: fetch
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/art }
+      - name: Save to the dm-data branch
+        run: |
+          mkdir -p /tmp/out && for d in /tmp/art/*/; do cp -r "$d"* /tmp/out/; done
+          ls -R /tmp/out | head -80 && du -sh /tmp/out
+          git config user.name "viko-lab" && git config user.email "lab@viko.local"
+          git switch --orphan dm-data-new && rm -rf ./* .github && cp -r /tmp/out/* .
+          git add -A && git commit -qm "Daily Money data ${{ github.run_id }}" && git push -f origin HEAD:dm-data
