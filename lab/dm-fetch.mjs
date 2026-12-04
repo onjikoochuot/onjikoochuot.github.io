@@ -1,5 +1,5 @@
-// Daily Money data: intraday history from Dukascopy (free, MIT-licensed dukascopy-node), run in GitHub Actions (blocked from the owner's PC).
-// Usage: node lab/dm-fetch.mjs <instrument> <outdir>
+// Daily Money data: intraday history from Dukascopy (free; MIT-licensed dukascopy-node). Run locally: data stays OUT of the public repo.
+// Usage (from a folder with dukascopy-node@1.52.0 installed): node dm-fetch.mjs <instrument> <outdir>
 // Writes <outdir>/<instrument>/m5.csv.gz (bid, from 2023), h1.csv.gz (bid, from 2012) and spread.json (median ask-bid by UTC hour, last 6 months, m5 closes).
 // Rows: t (UTC ms),o,h,l,c,v. 15m/30m are built from m5 and 4h from h1 in the lab (no look-ahead: a bar is only used after it closes).
 import { getHistoricalRates } from "dukascopy-node";
@@ -14,7 +14,7 @@ const get = async (timeframe, from, priceType = "bid") => {
     const a = new Date(Math.max(Date.parse(from), Date.UTC(y, 0, 1))), b = new Date(Math.min(now.getTime(), Date.UTC(y + 1, 0, 1)));
     if (a >= b) continue;
     let r = [];
-    try { r = await getHistoricalRates({ instrument: inst, dates: { from: a, to: b }, timeframe, priceType, format: "array", volumes: true, ignoreFlats: true, batchSize: 15, pauseBetweenBatchesMs: 300, retryCount: 5, pauseBetweenRetriesMs: 2000, retryOnEmpty: true }); }
+    try { r = await getHistoricalRates({ instrument: inst, dates: { from: a, to: b }, timeframe, priceType, format: "array", volumes: true, ignoreFlats: true, batchSize: 15, pauseBetweenBatchesMs: 300, retryCount: 5, pauseBetweenRetriesMs: 2000 }); }
     catch (e) { console.log("ERROR", inst, timeframe, priceType, y, String(e?.stack ?? e).slice(0, 600)); }
     rows.push(...r); console.log(inst, timeframe, priceType, y, r.length);
   }
