@@ -1,0 +1,63 @@
+probe fetch failed: UND_ERR_CONNECT_TIMEOUT
+ERROR eurgbp m5 bid 2023 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/EUR-GBP/BID/2023/1/14
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 13)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async ge
+eurgbp m5 bid 2023 0
+ERROR eurgbp m5 bid 2024 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/EUR-GBP/BID/2024/1/6
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 5)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+eurgbp m5 bid 2024 0
+ERROR eurgbp m5 bid 2025 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/EUR-GBP/BID/2025/1/11
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 10)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async ge
+eurgbp m5 bid 2025 0
+ERROR eurgbp m5 bid 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/EUR-GBP/BID/2026/1/10
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 9)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get
+eurgbp m5 bid 2026 0
+eurgbp h1 bid 2012 6260
+eurgbp h1 bid 2013 6230
+eurgbp h1 bid 2014 6228
+eurgbp h1 bid 2015 6226
+eurgbp h1 bid 2016 6240
+eurgbp h1 bid 2017 6225
+eurgbp h1 bid 2018 6226
+eurgbp h1 bid 2019 6226
+eurgbp h1 bid 2020 6249
+eurgbp h1 bid 2021 6240
+eurgbp h1 bid 2022 6240
+eurgbp h1 bid 2023 6224
+eurgbp h1 bid 2024 6248
+eurgbp h1 bid 2025 6226
+eurgbp h1 bid 2026 5762
+ERROR eurgbp m5 ask 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/EUR-GBP/ASK/2026/6/6
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 1)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+eurgbp m5 ask 2026 0
+eurgbp done 0 93050 0
+exit 0

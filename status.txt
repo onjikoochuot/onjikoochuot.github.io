@@ -1,0 +1,118 @@
+==> /tmp/out/logs/audusd.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get
+audusd m5 ask 2026 0
+audusd done 0 93050 0
+exit 0
+
+==> /tmp/out/logs/deuidxeur.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async 
+deuidxeur m5 ask 2026 0
+deuidxeur done 0 69980 0
+exit 0
+
+==> /tmp/out/logs/eurgbp.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+eurgbp m5 ask 2026 0
+eurgbp done 0 93050 0
+exit 0
+
+==> /tmp/out/logs/eurjpy.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+eurjpy m5 ask 2026 0
+eurjpy done 0 93055 0
+exit 0
+
+==> /tmp/out/logs/eurusd.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get
+eurusd m5 ask 2026 0
+eurusd done 0 93052 0
+exit 0
+
+==> /tmp/out/logs/gbpjpy.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get
+gbpjpy m5 ask 2026 0
+gbpjpy done 0 93053 0
+exit 0
+
+==> /tmp/out/logs/gbpusd.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get
+gbpusd m5 ask 2026 0
+gbpusd done 0 93049 0
+exit 0
+
+==> /tmp/out/logs/gbridxgbp.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async 
+gbridxgbp m5 ask 2026 0
+gbridxgbp done 0 71376 0
+exit 0
+
+==> /tmp/out/logs/jpnidxjpy.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async 
+jpnidxjpy m5 ask 2026 0
+jpnidxjpy done 0 72391 0
+exit 0
+
+==> /tmp/out/logs/lightcmdusd.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at asyn
+lightcmdusd m5 ask 2026 0
+lightcmdusd done 0 82147 0
+exit 0
+
+==> /tmp/out/logs/nzdusd.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+nzdusd m5 ask 2026 0
+nzdusd done 0 93033 0
+exit 0
+
+==> /tmp/out/logs/usa500idxusd.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at as
+usa500idxusd m5 ask 2026 0
+usa500idxusd done 0 71716 0
+exit 0
+
+==> /tmp/out/logs/usatechidxusd.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at as
+usatechidxusd m5 ask 2026 0
+usatechidxusd done 0 71925 0
+exit 0
+
+==> /tmp/out/logs/usdcad.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+usdcad m5 ask 2026 0
+usdcad done 0 93046 0
+exit 0
+
+==> /tmp/out/logs/usdchf.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+usdchf m5 ask 2026 0
+usdchf done 0 93045 0
+exit 0
+
+==> /tmp/out/logs/usdjpy.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get
+usdjpy m5 ask 2026 0
+usdjpy done 0 93053 0
+exit 0
+
+==> /tmp/out/logs/xauusd.log <==
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+xauusd m5 ask 2026 0
+xauusd done 0 88867 0
+exit 0

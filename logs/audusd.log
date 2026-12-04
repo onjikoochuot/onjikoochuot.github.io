@@ -1,0 +1,63 @@
+probe HTTP 200
+ERROR audusd m5 bid 2023 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/AUD-USD/BID/2023/1/7
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 6)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+audusd m5 bid 2023 0
+ERROR audusd m5 bid 2024 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/AUD-USD/BID/2024/1/6
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 5)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+audusd m5 bid 2024 0
+ERROR audusd m5 bid 2025 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/AUD-USD/BID/2025/1/11
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 10)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async ge
+audusd m5 bid 2025 0
+ERROR audusd m5 bid 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/AUD-USD/BID/2026/1/3
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 2)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+audusd m5 bid 2026 0
+audusd h1 bid 2012 6258
+audusd h1 bid 2013 6230
+audusd h1 bid 2014 6227
+audusd h1 bid 2015 6226
+audusd h1 bid 2016 6240
+audusd h1 bid 2017 6225
+audusd h1 bid 2018 6226
+audusd h1 bid 2019 6226
+audusd h1 bid 2020 6250
+audusd h1 bid 2021 6240
+audusd h1 bid 2022 6240
+audusd h1 bid 2023 6225
+audusd h1 bid 2024 6249
+audusd h1 bid 2025 6226
+audusd h1 bid 2026 5762
+ERROR audusd m5 ask 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/AUD-USD/ASK/2026/6/13
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 8)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get
+audusd m5 ask 2026 0
+audusd done 0 93050 0
+exit 0

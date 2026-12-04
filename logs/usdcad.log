@@ -1,0 +1,63 @@
+probe HTTP 200
+ERROR usdcad m5 bid 2023 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USD-CAD/BID/2023/1/7
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 6)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+usdcad m5 bid 2023 0
+ERROR usdcad m5 bid 2024 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USD-CAD/BID/2024/1/6
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 5)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+usdcad m5 bid 2024 0
+ERROR usdcad m5 bid 2025 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USD-CAD/BID/2025/1/4
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 3)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+usdcad m5 bid 2025 0
+ERROR usdcad m5 bid 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USD-CAD/BID/2026/1/3
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 2)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+usdcad m5 bid 2026 0
+usdcad h1 bid 2012 6258
+usdcad h1 bid 2013 6228
+usdcad h1 bid 2014 6226
+usdcad h1 bid 2015 6226
+usdcad h1 bid 2016 6240
+usdcad h1 bid 2017 6225
+usdcad h1 bid 2018 6226
+usdcad h1 bid 2019 6226
+usdcad h1 bid 2020 6250
+usdcad h1 bid 2021 6240
+usdcad h1 bid 2022 6239
+usdcad h1 bid 2023 6224
+usdcad h1 bid 2024 6250
+usdcad h1 bid 2025 6226
+usdcad h1 bid 2026 5762
+ERROR usdcad m5 ask 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USD-CAD/ASK/2026/6/6
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 1)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+usdcad m5 ask 2026 0
+usdcad done 0 93046 0
+exit 0

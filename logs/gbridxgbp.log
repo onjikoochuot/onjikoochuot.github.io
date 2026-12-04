@@ -1,0 +1,71 @@
+probe HTTP 429
+ERROR gbridxgbp m5 bid 2023 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/GBR.IDX-GBP/BID/2023/1/1
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 0)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async 
+gbridxgbp m5 bid 2023 0
+ERROR gbridxgbp m5 bid 2024 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/GBR.IDX-GBP/BID/2024/1/6
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 5)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async 
+gbridxgbp m5 bid 2024 0
+ERROR gbridxgbp m5 bid 2025 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/GBR.IDX-GBP/BID/2025/1/1
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 0)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async 
+gbridxgbp m5 bid 2025 0
+ERROR gbridxgbp m5 bid 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/GBR.IDX-GBP/BID/2026/1/3
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 2)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async 
+gbridxgbp m5 bid 2026 0
+gbridxgbp h1 bid 2012 2596
+ERROR gbridxgbp h1 bid 2013 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/hour/GBR.IDX-GBP/BID/2013/2
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 1)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async get 
+gbridxgbp h1 bid 2013 0
+gbridxgbp h1 bid 2014 5900
+gbridxgbp h1 bid 2015 4089
+gbridxgbp h1 bid 2016 3774
+gbridxgbp h1 bid 2017 3658
+gbridxgbp h1 bid 2018 5202
+gbridxgbp h1 bid 2019 5811
+gbridxgbp h1 bid 2020 5668
+gbridxgbp h1 bid 2021 5774
+gbridxgbp h1 bid 2022 5878
+gbridxgbp h1 bid 2023 5785
+gbridxgbp h1 bid 2024 5926
+gbridxgbp h1 bid 2025 5860
+gbridxgbp h1 bid 2026 5455
+ERROR gbridxgbp m5 ask 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/GBR.IDX-GBP/ASK/2026/6/6
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 1)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async 
+gbridxgbp m5 ask 2026 0
+gbridxgbp done 0 71376 0
+exit 0

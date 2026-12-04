@@ -1,0 +1,71 @@
+probe fetch failed: UND_ERR_CONNECT_TIMEOUT
+ERROR usa500idxusd m5 bid 2023 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USA500.IDX-USD/BID/2023/1/14
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 13)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at a
+usa500idxusd m5 bid 2023 0
+ERROR usa500idxusd m5 bid 2024 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USA500.IDX-USD/BID/2024/1/13
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 12)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at a
+usa500idxusd m5 bid 2024 0
+ERROR usa500idxusd m5 bid 2025 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USA500.IDX-USD/BID/2025/1/4
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 3)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at asy
+usa500idxusd m5 bid 2025 0
+ERROR usa500idxusd m5 bid 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USA500.IDX-USD/BID/2026/1/3
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 2)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at asy
+usa500idxusd m5 bid 2026 0
+usa500idxusd h1 bid 2012 2073
+ERROR usa500idxusd h1 bid 2013 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/hour/USA500.IDX-USD/BID/2013/2
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 1)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at async g
+usa500idxusd h1 bid 2013 0
+usa500idxusd h1 bid 2014 5797
+usa500idxusd h1 bid 2015 4338
+usa500idxusd h1 bid 2016 3783
+usa500idxusd h1 bid 2017 3710
+usa500idxusd h1 bid 2018 5250
+usa500idxusd h1 bid 2019 5900
+usa500idxusd h1 bid 2020 5898
+usa500idxusd h1 bid 2021 5923
+usa500idxusd h1 bid 2022 5903
+usa500idxusd h1 bid 2023 5872
+usa500idxusd h1 bid 2024 5920
+usa500idxusd h1 bid 2025 5882
+usa500idxusd h1 bid 2026 5467
+ERROR usa500idxusd m5 ask 2026 Error: Request returned an empty dataset for https://jetta.dukascopy.com/v1/candles/minute/USA500.IDX-USD/ASK/2026/6/13
+    at BufferFetcher.fetchBuffer (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16290:21)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async /tmp/dk/node_modules/dukascopy-node/dist/index.js:16180:20
+    at async Promise.all (index 8)
+    at async BufferFetcher.fetch (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16232:20)
+    at async getHistoricalRates (/tmp/dk/node_modules/dukascopy-node/dist/index.js:16852:25)
+    at as
+usa500idxusd m5 ask 2026 0
+usa500idxusd done 0 71716 0
+exit 0
