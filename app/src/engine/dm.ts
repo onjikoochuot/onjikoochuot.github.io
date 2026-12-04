@@ -204,7 +204,7 @@ export function dmManage(bars: Bar[], iEntry: number, sig: Sig, o: ManageOpts): 
     const sh = long ? b.l <= sig.stop : b.h >= sig.stop;
     if (sh) { exitRaw = long ? Math.min(sig.stop, b.o) : Math.max(sig.stop, b.o); exitK = k; how = "stop"; break; }
     if (long ? b.h >= sig.target : b.l <= sig.target) { exitRaw = sig.target; exitK = k; how = "target"; market = false; break; }
-    if (b.t < cut && (bars[k + 1]?.t ?? Infinity) >= cut) { exitRaw = b.c; exitK = k; how = "friday"; break; }
+    if (cut !== Infinity && b.t < cut && (bars[k + 1]?.t ?? Infinity) >= cut) { exitRaw = b.c; exitK = k; how = "friday"; break; }
   }
   let exitT = bars[exitK].t;
   if (Number.isNaN(exitRaw)) return null; // data ran out before any barrier: outcome unknown, not a trade

@@ -1,7 +1,7 @@
 """Daily Money (DM) lab analysis. Usage: python lab/dm_analyze.py trades.jsonl [--log] [--top N]
 Per variant: n, win%, avgR, t; per-instrument time-ordered 70/30 split (older / newest) with n, avgR, t and cluster-robust t
 (clusters = entry week); avgR per kind; weekend-spanning vs not; trades/day. PASS = n>=100 and t>=2 and cluster t>=2 in BOTH halves
-and avgR>0 in >=2 of 3 kinds (or in every kind with >=30 trades). Then CSCV PBO (S=16, weekly R series) and deflated Sharpe across ALL variants
+and avgR>0 in every kind with >=30 trades. Then CSCV PBO (S=16, weekly R series) and deflated Sharpe across ALL variants
 (N = variants + 'daily-money' lines in lab/research/trials.jsonl). --log appends one line per variant to lab/research/trials.jsonl.
 Read-only research: changes nothing in the app."""
 import json, math, sys, os, datetime as dt
@@ -80,7 +80,7 @@ def main():
         kinds = {k: [r for r in rs if r["kind"] == k] for k in ("fx", "commod", "index")}
         kavg = {k: avg(g) for k, g in kinds.items() if g}
         big = [k for k, g in kinds.items() if len(g) >= 30]
-        kind_ok = sum(1 for k in kavg if kavg[k] > 0) >= 2 or (len(big) > 0 and all(kavg[k] > 0 for k in big))
+        kind_ok = len(big) > 0 and all(kavg[k] > 0 for k in big)  # every market type with >= 30 trades must be positive (CLAUDE.md: holds across market types)
         to, tn = tstat([r["rNet"] for r in old]), tstat([r["rNet"] for r in new])
         co, cn = cluster_t(old), cluster_t(new)
         ok = len(old) >= 100 and len(new) >= 100 and to >= 2 and tn >= 2 and co >= 2 and cn >= 2 and kind_ok
