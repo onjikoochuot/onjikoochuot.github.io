@@ -8,6 +8,7 @@ import json, math, random, statistics as st, sys
 from collections import defaultdict
 
 rows = [json.loads(l) for l in open(sys.argv[1])]
+rows = [r for r in rows if r.get("variant", "main") == "main"]  # variant rows (other degrees) carry no checks and are not the approved rule
 by = defaultdict(list)
 for r in rows: by[(r["sym"], r["tf"])].append(r)
 for v in by.values():
@@ -48,6 +49,36 @@ for risk in (0.005, 0.01, 0.02):
         random.shuffle(seq); dds.append(max_dd(seq, risk)); tots.append(sum(seq))
     dds.sort(); tots.sort()
     print(f"risk {risk * 100:.1f}%/trade: median max DD {dds[1000] * 100:4.1f}%, 95th pct {dds[1900] * 100:4.1f}% | total R 5th pct {tots[100]:+.0f}, median {tots[1000]:+.0f} | profitable in {sum(t > 0 for t in tots) / 20:.1f}% of runs")
+
+# ---------- 1b. Drawdown episodes and concentration (historical order, 0.5% risk) ----------
+import datetime as _dt
+_day = lambda r: _dt.datetime.fromtimestamp(r["t"], _dt.timezone.utc).strftime("%Y-%m-%d")
+print("\n## 1b. Drawdown episodes (historical order, 0.5% risk): is any episode beyond 2 standard deviations worse than the usual one?")
+eq = peak = 1.0; pk_i = -1; eps = []; cur = None
+for i, r in enumerate(E_rows):
+    eq *= 1 + 0.005 * r["rNet"]
+    if eq >= peak:
+        if cur: eps.append(cur); cur = None
+        peak = eq; pk_i = i
+    else:
+        if cur is None: cur = {"start": pk_i, "trough": i, "depth": 0.0, "end": i}
+        cur["end"] = i
+        d = 1 - eq / peak
+        if d > cur["depth"]: cur["depth"] = d; cur["trough"] = i
+if cur: eps.append(cur)
+depths = [e["depth"] for e in eps]
+if len(depths) > 1:
+    mu, sd = st.mean(depths), st.pstdev(depths); lim = mu + 2 * sd
+    print(f"{len(eps)} episodes; depth mean {mu * 100:.2f}%, sd {sd * 100:.2f}%, deepest {max(depths) * 100:.1f}%; flag threshold mean+2sd = {lim * 100:.1f}%")
+    for e in sorted(eps, key=lambda e: -e["depth"]):
+        if e["depth"] <= lim: break
+        a = E_rows[e["start"] + 1 if e["start"] >= 0 else 0]; z = E_rows[e["trough"]]
+        inside = sorted(E_rows[(e["start"] + 1 if e["start"] >= 0 else 0):e["trough"] + 1], key=lambda r: r["rNet"])[:3]
+        print(f"  FLAG depth {e['depth'] * 100:.1f}% {_day(a)} -> trough {_day(z)} (needs a causal explanation). Biggest losers: " + "; ".join(f"{r['sym']} {_day(r)} {r['rNet']:+.2f}R" for r in inside))
+srt = sorted(base, reverse=True); tot = sum(base)
+for share in (0.01, 0.05):
+    k = max(1, int(len(base) * share))
+    print(f"Top {share * 100:.0f}% of trades ({k}) give {sum(srt[:k]) / tot * 100:.0f}% of total R; avgR with them removed {sum(srt[k:]) / (len(base) - k):+.3f} (all trades {tot / len(base):+.3f})")
 
 # ---------- 2. Report card per timeframe ----------
 print("\n## 2. Report card: same rule (long, wave 3, above EMA200, stop >= 1.5 ATR, not crypto/forex) on each timeframe")

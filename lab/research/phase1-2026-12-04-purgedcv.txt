@@ -1,0 +1,15 @@
+# Purged 6-fold CV: 975 edge trades, embargo 1.0% of span = 50 days, 38 candidate filters
+fold 1: test n=163 purged  16 train n=796 | picked 'rr1 >= 2.5' train +0.497 -> test -0.303 (n=42) vs baseline test +0.102
+fold 2: test n=163 purged  35 train n=777 | picked 'rr2 >= 4' train +0.381 -> test +0.137 (n=77) vs baseline test +0.192
+fold 3: test n=163 purged  30 train n=782 | picked 'rr2 >= 4' train +0.389 -> test +0.380 (n=63) vs baseline test +0.282
+fold 4: test n=162 purged  23 train n=790 | picked 'rr2 >= 4' train +0.305 -> test +0.798 (n=78) vs baseline test +0.349
+fold 5: test n=162 purged  33 train n=780 | picked 'rr2 >= 4' train +0.342 -> test +0.479 (n=78) vs baseline test +0.202
+fold 6: test n=162 purged   6 train n=807 | picked 'rr1 >= 2.5' train +0.387 -> test +0.243 (n=34) vs baseline test +0.278
+
+Selected-filter test avgR mean +0.289 vs baseline +0.234; beat baseline in 3/6 folds
+
+Fixed rules, test-fold avgR per fold:
+baseline edge        +0.102 +0.192 +0.282 +0.349 +0.202 +0.278 | mean +0.234 | positive 6/6
+edge & rr2>=4        -0.083 +0.137 +0.380 +0.798 +0.479 +0.498 | mean +0.368 | positive 5/6
+edge & stopAtr>=2    +0.118 +0.209 +0.270 +0.304 +0.166 +0.235 | mean +0.217 | positive 6/6
+Training trades purged per fold: [16, 35, 30, 23, 33, 6] (total 143)

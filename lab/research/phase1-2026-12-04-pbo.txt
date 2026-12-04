@@ -1,0 +1,13 @@
+# PBO / DSR: 975 edge trades, 38 filters defined, 37 with >=100 trades kept as trials, 166 months, 0 extra trials from file
+
+## 1. CSCV with S=16: 12870 splits, 37 trials
+PBO = 0.602; median OOS rank of the in-sample winner = 16 of 37; P(OOS loss of the winner) = 0.013
+Most often the in-sample winner: EMA20>EMA50 check (21%); ADX >= 20 (18%); count stable 2 bars (13%)
+
+## 2. Deflated Sharpe Ratio (per-trade Sharpe, trade-level skew/kurtosis)
+baseline (live rule)                          T=975 SR=0.162 SR0=0.065 N=37  DSR=0.999 pass
+baseline (live rule)                          T=975 SR=0.162 SR0=0.071 N=60  DSR=0.999 pass
+best trial: rr2 >= 4                          T=427 SR=0.221 SR0=0.065 N=37  DSR=1.000 pass
+best trial: rr2 >= 4                          T=427 SR=0.221 SR0=0.071 N=60  DSR=1.000 pass
+
+VERDICT: PBO>0.5 overfit (PBO 0.60); baseline DSR at N=60 is 0.999 -> pass (>=0.95).

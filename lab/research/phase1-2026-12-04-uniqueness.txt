@@ -1,0 +1,28 @@
+# Uniqueness: 975 edge trades. Uniqueness is computed on the full edge set (weights from the population shown).
+
+## Concurrency over ALL markets
+population                             n    avgR      t    wAvgR  wt(N1)  wt(N2)      N1      N2  perm p
+all edge                             975  +0.234  +5.06   +0.169   +3.18   +1.23     719     108  0.0006  mean u=0.11
+train (older 70%)                    662  +0.201  +3.71   +0.145   +2.37   +0.89     508      71  0.0058  mean u=0.11
+test (newest 30%)                    313  +0.304  +3.49   +0.216   +2.10   +0.87     218      37  0.0180  mean u=0.12
+kind commod                          154  +0.353  +2.67   +0.314   +1.89   +0.84      95      19  0.0272  mean u=0.12
+kind stock/index                     821  +0.212  +4.32   +0.139   +2.53   +0.95     636      89  0.0044  mean u=0.11
+edge & rr2>=4                        427  +0.372  +4.56   +0.267   +2.80   +1.11     303      48  0.0016  mean u=0.11
+  rr2>=4 train                       287  +0.253  +2.71   +0.127   +1.20   +0.46     213      31  0.0926  mean u=0.11
+  rr2>=4 test                        140  +0.614  +3.92   +0.531   +2.78   +1.18      92      17  0.0020  mean u=0.12
+
+## Concurrency within the same KIND
+population                             n    avgR      t    wAvgR  wt(N1)  wt(N2)      N1      N2  perm p
+all edge                             975  +0.234  +5.06   +0.180   +2.73   +1.71     480     188  0.0024  mean u=0.19
+train (older 70%)                    662  +0.201  +3.71   +0.141   +1.77   +1.13     309     126  0.0318  mean u=0.19
+test (newest 30%)                    313  +0.304  +3.49   +0.261   +2.22   +1.33     173      62  0.0098  mean u=0.20
+kind commod                          154  +0.353  +2.67   +0.248   +1.82   +1.48     126      84  0.0250  mean u=0.54
+kind stock/index                     821  +0.212  +4.32   +0.126   +2.24   +0.94     595     105  0.0114  mean u=0.13
+edge & rr2>=4                        427  +0.372  +4.56   +0.322   +2.76   +1.74     210      83  0.0016  mean u=0.20
+  rr2>=4 train                       287  +0.253  +2.71   +0.142   +1.06   +0.69     133      56  0.1224  mean u=0.20
+  rr2>=4 test                        140  +0.614  +3.92   +0.694   +3.25   +1.91      79      27  0.0010  mean u=0.19
+
+## Cluster-robust t (dependence estimated from the data, not assumed)
+all edge     n= 975  t clustered by month +3.92 (165 months)  by quarter +3.30 (56 quarters)
+older 70%    n= 662  t clustered by month +3.18 (124 months)  by quarter +2.62 (47 quarters)
+newest 30%   n= 313  t clustered by month +2.48 (73 months)  by quarter +2.33 (27 quarters)

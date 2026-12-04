@@ -1,0 +1,11 @@
+# Alpha vs buy-and-hold: 975 of 975 edge trades matched to daily closes
+all         strategy n= 975 avg=+0.234R t=+5.06 | hold same window n= 975 avg=+0.237R t=+4.73 | alpha n= 975 avg=-0.003R t=-0.27
+older 70%   strategy n= 662 avg=+0.201R t=+3.71 | hold same window n= 662 avg=+0.198R t=+3.41 | alpha n= 662 avg=+0.003R t=+0.20
+newest 30%  strategy n= 313 avg=+0.304R t=+3.49 | hold same window n= 313 avg=+0.319R t=+3.33 | alpha n= 313 avg=-0.016R t=-0.65
+stock/index strategy n= 821 avg=+0.212R t=+4.32 | hold n= 821 avg=+0.220R t=+4.17 | alpha n= 821 avg=-0.009R t=-0.72
+commod      strategy n= 154 avg=+0.353R t=+2.68 | hold n= 154 avg=+0.327R t=+2.23 | alpha n= 154 avg=+0.025R t=+0.66
+
+## Random entries: every close above EMA200, same markets/period, each market's median edge hold and stop
+all         n=107379 avg=+0.282R t=+60.33   (t is inflated: overlapping daily entries are not independent; compare the AVERAGE)
+older 70%   n=74281 avg=+0.279R t=+52.15   (t is inflated: overlapping daily entries are not independent; compare the AVERAGE)
+newest 30%  n=33098 avg=+0.290R t=+31.18   (t is inflated: overlapping daily entries are not independent; compare the AVERAGE)
