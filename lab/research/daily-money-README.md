@@ -44,3 +44,17 @@ Sources and evidence grades: `web-2026-12-05.md`. Market entry/exit at fixed clo
 | TOD2 sell each currency in its home hours | same | 10,182 | −0.039 | −5.9 / −3.4 |
 - **0/7 pass.** Gross −0.001R across 48,544 trades: these effects (documented on 1990s–2013 samples) are not present in 2023–2026 after costs. Deflated Sharpe 0.00 at N=291 Daily Money trials.
 - Skipped with reason: overnight drift (faded 2021–25, the ETFs built on it closed), pre-FOMC drift (too few events for 100 trades/half, weaker after 2015), turn-of-month (gone in S&P futures after 1990).
+
+## Round 3 (Dec 5 2026) — one capped meta-labeling attempt (`lab/dm_meta.py`, `dm-meta-2026-12-05.txt`), 6 trials
+Primary (fixed in advance): round-1 "momentum|1h|n=50, both ways, stop 1.5 ATR, target 1.5 ATR" trades on EURUSD, USDJPY, gold, S&P 500
+(52,791 trades, 2012→2026, exact engine costs; unfiltered −0.078R, t −17.7). 16 features from closed 1h bars only (returns 1/4/24/72h, ATR%,
+RSI, bandwidth percentile, Corwin-Schultz spread, CUSUM count, fractionally differentiated price d=0.4, EMA distances, hour/weekday, vol ratio).
+Purged 6-fold CV with 1% embargo, uniqueness weights (mean 0.25), scaler/models fit on training folds only, plus one final 70/30 holdout.
+- AUC out-of-fold 0.504 (logistic) / 0.504 (boosting); holdout 0.493 / 0.499 → **chance**. Best kept set (boosting p>0.55, 603 trades): +0.004R / +0.013R (t 0.07 / 0.21), holdout −0.004R. 0/6 pass, DSR ≤ 0.008 at N=297.
+- Per the brief this was the single capped attempt; not repeated.
+
+## Where Daily Money stands (end of the brief's candidate list)
+297 trials, 0 passed. Every family is ≈0R before costs on 5m–4h charts in 2023–2026 (1h/4h back to 2012), so costs decide the sign. The section
+ships honestly: its own Picks / Approved (empty, explained), Tested (this log), Paper (separate account, not started), How it works.
+Not built (only worth it once a rule passes): the intraday scanner, the paper engine with idempotent client order IDs and OCO handling on Deriv/MT5,
+dollar bars / CUSUM / SADF entries. Next round needs the owner's go-ahead (brief §1).

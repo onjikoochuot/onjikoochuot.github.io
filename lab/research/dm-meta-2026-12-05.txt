@@ -1,0 +1,82 @@
+# DM meta-labeling: primary momentum|1h|n=50,longOnly=false,k=1.5,m=1.5; 53253 trades; load 5s
+features done 22s; trades with complete features 52791/53253 (rest dropped, warm-up)
+N=52791 base win% 49.8, avgR -0.078, mean uniqueness 0.25, span 5405 d
+fold 1: test 8799 train 43460 71s
+fold 2: test 8799 train 43506 124s
+fold 3: test 8799 train 43470 162s
+fold 4: test 8798 train 43373 200s
+fold 5: test 8798 train 43392 237s
+fold 6: test 8798 train 43990 276s
+holdout: train 36397 (first 70% purged+embargo), test 15838 trades from 2022-09-28
+
+## logreg: OOF AUC 0.5040 (unweighted), weighted 0.5041; holdout AUC 0.4927
+
+## gb: OOF AUC 0.5038 (unweighted), weighted 0.5040; holdout AUC 0.4986
+
+## Unfiltered primary
+  all     n=52791 win=49.8% avgR=-0.078 t=-17.67 ct=-16.59 /day=9.77 | eurusd:14036/-0.09 usdjpy:13907/-0.06 xauusd:13260/-0.08 usa500:11588/-0.08
+  old70   n=36952 win=49.9% avgR=-0.078 t=-14.68 ct=-13.42 /day=6.84 | eurusd:9825/-0.08 usdjpy:9734/-0.06 xauusd:9282/-0.09 usa500:8111/-0.08
+  new30   n=15839 win=49.7% avgR=-0.078 t=-9.84 ct=-9.77 /day=2.93 | eurusd:4211/-0.11 usdjpy:4173/-0.06 xauusd:3978/-0.06 usa500:3477/-0.08
+  holdout n=15838 win=49.6% avgR=-0.079 t=-9.96 ct=-10.01 /day=2.93 | eurusd:4005/-0.11 usdjpy:3969/-0.07 xauusd:3876/-0.06 usa500:3988/-0.08
+
+### meta|logreg|p>0.50  PASS=False
+  OOF all  n=22416 win=50.1% avgR=-0.069 t=-9.98 ct=-9.62 /day=4.15 | eurusd:5990/-0.09 usdjpy:5951/-0.04 xauusd:5615/-0.07 usa500:4860/-0.07
+  OOF old70 n=15453 win=50.6% avgR=-0.059 t=-6.96 ct=-6.76 /day=2.86 | eurusd:3954/-0.06 usdjpy:4089/-0.04 xauusd:4013/-0.07 usa500:3397/-0.07
+  OOF new30 n= 6963 win=49.0% avgR=-0.091 t=-7.65 ct=-7.26 /day=1.29 | eurusd:2036/-0.14 usdjpy:1862/-0.06 xauusd:1602/-0.07 usa500:1463/-0.08
+  holdout   n= 7110 win=48.9% avgR=-0.094 t=-7.96 ct=-8.07 /day=1.32 | eurusd:1991/-0.13 usdjpy:1788/-0.06 xauusd:1594/-0.08 usa500:1737/-0.09
+  kinds(OOF) {np.str_('commod'): (5615, -0.07383104185218164), np.str_('fx'): (11941, -0.06482903441922787), np.str_('index'): (4860, -0.07378384773662552)}
+
+### meta|logreg|p>0.55  PASS=False
+  OOF all  n=   55 win=54.5% avgR=+0.076 t=+0.57 ct=+0.64 /day=0.01 | eurusd:3/+0.27 usdjpy:2/-0.02 xauusd:13/-0.05 usa500:37/+0.11
+  OOF old70 n=   40 win=57.5% avgR=+0.131 t=+0.84 ct=+0.89 /day=0.01 | eurusd:1/+0.91 usdjpy:1/+0.98 xauusd:7/+0.16 usa500:31/+0.07
+  OOF new30 n=   15 win=46.7% avgR=-0.070 t=-0.27 ct=-0.30 /day=0.00 | eurusd:2/-0.05 usdjpy:1/-1.01 xauusd:6/-0.29 usa500:6/+0.30
+  holdout   n=   55 win=60.0% avgR=+0.168 t=+1.27 ct=+1.27 /day=0.01 | eurusd:3/+0.29 usdjpy:10/+0.36 xauusd:23/+0.02 usa500:19/+0.23
+  kinds(OOF) {np.str_('commod'): (13, -0.050230769230769225), np.str_('fx'): (5, 0.15336), np.str_('index'): (37, 0.1104162162162162)}
+
+### meta|logreg|p>0.60  PASS=False
+  OOF all  n=    6 win=16.7% avgR=-0.682 t=-2.05 ct=-2.24 /day=0.00 | xauusd:1/-1.01 usa500:5/-0.62
+  OOF old70 n=    4 win=25.0% avgR=-0.518 t=-1.03 ct=-1.19 /day=0.00 | usa500:4/-0.52
+  OOF new30 n=    2 win= 0.0% avgR=-1.010 t=-1009.80 ct=-1428.07 /day=0.00 | xauusd:1/-1.01 usa500:1/-1.01
+  holdout   n=    5 win=40.0% avgR=-0.210 t=-0.43 ct=-0.42 /day=0.00 | xauusd:1/-1.01 usa500:4/-0.01
+  kinds(OOF) {np.str_('commod'): (1, -1.0108), np.str_('index'): (5, -0.61602)}
+
+### meta|gb|p>0.50  PASS=False
+  OOF all  n=19835 win=50.3% avgR=-0.067 t=-9.08 ct=-8.87 /day=3.67 | eurusd:5071/-0.07 usdjpy:5168/-0.03 xauusd:4954/-0.09 usa500:4642/-0.08
+  OOF old70 n=13893 win=50.8% avgR=-0.057 t=-6.40 ct=-6.14 /day=2.57 | eurusd:3370/-0.05 usdjpy:3607/-0.03 xauusd:3618/-0.09 usa500:3298/-0.07
+  OOF new30 n= 5942 win=49.2% avgR=-0.090 t=-6.92 ct=-7.21 /day=1.10 | eurusd:1701/-0.11 usdjpy:1561/-0.05 xauusd:1336/-0.11 usa500:1344/-0.09
+  holdout   n= 6421 win=49.8% avgR=-0.080 t=-6.40 ct=-6.61 /day=1.19 | eurusd:1896/-0.12 usdjpy:1577/-0.05 xauusd:1420/-0.07 usa500:1528/-0.07
+  kinds(OOF) {np.str_('commod'): (4954, -0.09363274121921679), np.str_('fx'): (10239, -0.04936199824201582), np.str_('index'): (4642, -0.07787173632055149)}
+
+### meta|gb|p>0.55  PASS=False
+  OOF all  n=  603 win=53.7% avgR=+0.008 t=+0.19 ct=+0.17 /day=0.11 | eurusd:169/+0.01 usdjpy:139/+0.12 xauusd:159/+0.06 usa500:136/-0.17
+  OOF old70 n=  362 win=53.3% avgR=+0.004 t=+0.07 ct=+0.07 /day=0.07 | eurusd:91/-0.01 usdjpy:70/+0.06 xauusd:113/+0.17 usa500:88/-0.24
+  OOF new30 n=  241 win=54.4% avgR=+0.013 t=+0.21 ct=+0.20 /day=0.04 | eurusd:78/+0.03 usdjpy:69/+0.18 xauusd:46/-0.20 usa500:48/-0.05
+  holdout   n=  377 win=53.6% avgR=-0.004 t=-0.08 ct=-0.07 /day=0.07 | eurusd:117/-0.13 usdjpy:91/+0.07 xauusd:71/+0.02 usa500:98/+0.07
+  kinds(OOF) {np.str_('commod'): (159, 0.06471320754716982), np.str_('fx'): (308, 0.057875649350649344), np.str_('index'): (136, -0.17344117647058824)}
+
+### meta|gb|p>0.60  PASS=False
+  OOF all  n=   21 win=42.9% avgR=-0.190 t=-0.86 ct=-1.01 /day=0.00 | eurusd:6/-0.06 usdjpy:1/-1.02 xauusd:4/-0.07 usa500:10/-0.23
+  OOF old70 n=   14 win=42.9% avgR=-0.181 t=-0.66 ct=-0.72 /day=0.00 | eurusd:4/-0.06 xauusd:2/-0.05 usa500:8/-0.27
+  OOF new30 n=    7 win=42.9% avgR=-0.207 t=-0.51 ct=-0.84 /day=0.00 | eurusd:2/-0.06 usdjpy:1/-1.02 xauusd:2/-0.09 usa500:2/-0.07
+  holdout   n=   15 win=66.7% avgR=+0.268 t=+1.07 ct=+1.11 /day=0.00 | eurusd:7/+0.36 usdjpy:4/-0.55 xauusd:2/+0.93 usa500:2/+0.93
+  kinds(OOF) {np.str_('commod'): (4, -0.069575), np.str_('fx'): (7, -0.1977), np.str_('index'): (10, -0.23236000000000004)}
+
+## Deflated Sharpe (N=297 trials, SR variance across the 6 meta trials 1.33e-01, OOF kept trades)
+  meta|logreg|p>0.50: SR/trade=-0.067 DSR=0.000 -> FAIL
+  meta|logreg|p>0.55: SR/trade=+0.078 DSR=0.000 -> FAIL
+  meta|logreg|p>0.60: SR/trade=-0.915 DSR=0.008 -> FAIL
+  meta|gb|p>0.50: SR/trade=-0.064 DSR=0.000 -> FAIL
+  meta|gb|p>0.55: SR/trade=+0.008 DSR=0.000 -> FAIL
+  meta|gb|p>0.60: SR/trade=-0.192 DSR=0.000 -> FAIL
+
+## GB feature importances (mean over 6 folds), top 8
+  r24        0.107
+  r1         0.106
+  r4         0.090
+  volRatio   0.089
+  dEma200    0.089
+  fracdiff   0.089
+  rsi        0.072
+  r72        0.064
+
+runtime 311s

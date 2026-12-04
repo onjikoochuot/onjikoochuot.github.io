@@ -327,3 +327,9 @@
 {"date": "2026-12-05", "system": "daily-money", "source": "dmlab", "trial": "session|IM2", "n": 4964, "avgR": -0.0281, "sharpe": -0.1372, "t": -9.662, "tOld": -7.986, "tNew": -5.48, "kept": false}
 {"date": "2026-12-05", "system": "daily-money", "source": "dmlab", "trial": "session|TOD1", "n": 7125, "avgR": -0.0646, "sharpe": -0.078, "t": -6.583, "tOld": -3.043, "tNew": -7.839, "kept": false}
 {"date": "2026-12-05", "system": "daily-money", "source": "dmlab", "trial": "session|TOD2", "n": 10182, "avgR": -0.0393, "sharpe": -0.0673, "t": -6.793, "tOld": -5.861, "tNew": -3.441, "kept": false}
+{"date": "2026-12-05", "system": "daily-money", "source": "dm_meta", "trial": "meta|logreg|p>0.50", "n": 22416, "avgR": -0.069, "sharpe": -0.0667, "t": -9.98, "tOld": -6.96, "tNew": -7.652, "kept": false}
+{"date": "2026-12-05", "system": "daily-money", "source": "dm_meta", "trial": "meta|logreg|p>0.55", "n": 55, "avgR": 0.0763, "sharpe": 0.0781, "t": 0.574, "tOld": 0.842, "tNew": -0.27, "kept": false}
+{"date": "2026-12-05", "system": "daily-money", "source": "dm_meta", "trial": "meta|logreg|p>0.60", "n": 6, "avgR": -0.6818, "sharpe": -0.9148, "t": -2.046, "tOld": -1.034, "tNew": -1009.8, "kept": false}
+{"date": "2026-12-05", "system": "daily-money", "source": "dm_meta", "trial": "meta|gb|p>0.50", "n": 19835, "avgR": -0.0671, "sharpe": -0.0645, "t": -9.078, "tOld": -6.399, "tNew": -6.921, "kept": false}
+{"date": "2026-12-05", "system": "daily-money", "source": "dm_meta", "trial": "meta|gb|p>0.55", "n": 603, "avgR": 0.0075, "sharpe": 0.0076, "t": 0.186, "tOld": 0.07, "tNew": 0.207, "kept": false}
+{"date": "2026-12-05", "system": "daily-money", "source": "dm_meta", "trial": "meta|gb|p>0.60", "n": 21, "avgR": -0.1898, "sharpe": -0.192, "t": -0.858, "tOld": -0.663, "tNew": -0.51, "kept": false}

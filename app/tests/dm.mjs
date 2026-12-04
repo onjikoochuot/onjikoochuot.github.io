@@ -19,7 +19,7 @@ ok(/Nothing is approved/.test(t) && /will not show a trade/.test(t), "picks empt
 await pg.getByRole("tab", { name: "Approved" }).click(); t = await view();
 ok(/Nothing is approved/.test(t), "approved empty state");
 await pg.getByRole("tab", { name: "Tested" }).click(); t = await view();
-ok(/0 of 291/.test(t) && /coin flip/.test(t) && /RSI mean reversion/.test(t), "tested headline and rounds");
+ok(/0 of 297/.test(t) && /coin flip/.test(t) && /RSI mean reversion/.test(t), "tested headline and rounds");
 await pg.getByRole("tab", { name: "Paper" }).click(); t = await view();
 ok(/Not started/.test(t) && /\$10,000/.test(t), "paper not started");
 await pg.getByRole("tab", { name: "How it works" }).click(); t = await view();
