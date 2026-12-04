@@ -20,18 +20,19 @@ function nyToLocal(hh: number, mm: number): string {
   return t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function Empty({ what, goTested }: { what: string; goTested: () => void }) {
+function Empty({ what, goTested, goTry }: { what: string; goTested: () => void; goTry?: () => void }) {
   return (
     <div className="card dm-empty" role="note">
       <p><b>Nothing is approved, so there is no {what} to show.</b></p>
       <p className="sub">No Daily Money rule has passed testing yet: {DM_TOTAL_VARIANTS} rule variants were tried and {DM_TOTAL_PASSED} passed. Viko will not show a trade just to fill the page.</p>
       <p className="sub">Picks appear here automatically only after a rule passes the same bar as the main system: at least 100 trades in both the older 70% and the newest 30% of history, t of 2 or more in both, holding across market types, after costs, plus the overfitting checks.</p>
       <button className="btn" onClick={goTested}>See what was tested</button>
+      {goTry && <p className="sub">Nothing passes in Daily Money yet — see Try a trade for daily trades you can practise on paper. <button className="btn primary" onClick={goTry}>Try a trade</button></p>}
     </div>
   );
 }
 
-export default function DailyMoney() {
+export default function DailyMoney({ onGoTry }: { onGoTry?: () => void } = {}) {
   const [tab, setTab] = useState<Tab>("picks");
   const approved = DM_APPROVED_RULES;
   const void1 = useMemo(() => `${nyToLocal(16, 45)} to ${nyToLocal(17, 30)}`, []);
@@ -49,11 +50,11 @@ export default function DailyMoney() {
       </div>
 
       {tab === "picks" && (approved.length === 0
-        ? <Empty what="pick" goTested={goTested} />
+        ? <Empty what="pick" goTested={goTested} goTry={onGoTry} />
         : <div className="card"><p>{approved.length} approved rule{approved.length === 1 ? "" : "s"}: {approved.map((r) => r.name).join(", ")}. Live picks will list here.</p></div>)}
 
       {tab === "approved" && (approved.length === 0
-        ? <Empty what="approved trade" goTested={goTested} />
+        ? <Empty what="approved trade" goTested={goTested} goTry={onGoTry} />
         : <div className="card"><p>{approved.length} approved rule{approved.length === 1 ? "" : "s"}: {approved.map((r) => r.name).join(", ")}. Trades waiting for your approval will list here.</p></div>)}
 
       {tab === "tested" && (

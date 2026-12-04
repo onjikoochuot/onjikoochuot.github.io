@@ -209,14 +209,17 @@ export async function getNews(inst: Instrument, tf: string, technical: { verdict
 // ---------- Background picks (scanned every 15 minutes on the server) ----------
 export const PICKS = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-picks";
 export type PickSetup = Pick<Setup, "name" | "degree" | "dir" | "entry" | "stop" | "invalidation" | "target1" | "target2" | "score" | "verdict" | "hardFail" | "triggered" | "rr1" | "rr2" | "expectBars"> & { edge?: Setup["edge"] };
-export type PickRow = { symbol: string; tf: Tf; label: string; market: string; price: number; candle_t: number; scanned_at: string; verdict: Setup["verdict"] | null; dir: "long" | "short" | null; score: number | null; hard_fail: boolean | null; triggered: boolean | null; rr1: number | null; setup: PickSetup | null; news_warn: string | null; approved_since?: string | null };
-export function getPicks(): Promise<{ rows: PickRow[]; now: number }> {
+export type PickRow = { symbol: string; tf: Tf; label: string; market: string; price: number; candle_t: number; scanned_at: string; verdict: Setup["verdict"] | null; dir: "long" | "short" | null; score: number | null; hard_fail: boolean | null; triggered: boolean | null; rr1: number | null; setup: PickSetup | null; news_warn: string | null; approved_since?: string | null; uptrend?: { dir: "long"; stop: number; target1: number; target2: number; atr: number; ema200: number; close: number; signalT: number } | null };
+/** rows = what the screens always used (approved, or no hard fail and score >= 55); all = rows plus Uptrend-rule rows below that bar (only "Try a trade" uses them). */
+export function getPicks(): Promise<{ rows: PickRow[]; all: PickRow[]; now: number }> {
   return shared("picks", 60_000, fetchPicks); // Picks, Plan the day and High performers share one download
 }
-async function fetchPicks(): Promise<{ rows: PickRow[]; now: number }> {
+async function fetchPicks(): Promise<{ rows: PickRow[]; all: PickRow[]; now: number }> {
   const r = await fetch(`${PICKS}/list`);
   if (!r.ok) throw new Error(`Couldn't load today's picks (${r.status}).`);
-  return r.json();
+  const j = await r.json() as { rows: PickRow[]; now: number };
+  const all = j.rows ?? [];
+  return { ...j, all, rows: all.filter((x) => x.verdict === "APPROVED" || (!x.hard_fail && (x.score ?? 0) >= 55)) };
 }
 
 // ---------- Quartermaster AI assistant ----------
