@@ -13,12 +13,16 @@ const get = async (timeframe, from, priceType = "bid") => {
   for (let y = new Date(from).getUTCFullYear(); y <= now.getUTCFullYear(); y++) { // one call per year keeps memory and retries small
     const a = new Date(Math.max(Date.parse(from), Date.UTC(y, 0, 1))), b = new Date(Math.min(now.getTime(), Date.UTC(y + 1, 0, 1)));
     if (a >= b) continue;
-    const r = await getHistoricalRates({ instrument: inst, dates: { from: a, to: b }, timeframe, priceType, format: "array", volumes: true, ignoreFlats: true, batchSize: 15, pauseBetweenBatchesMs: 300, retryCount: 5, pauseBetweenRetriesMs: 2000, retryOnEmpty: true });
+    let r = [];
+    try { r = await getHistoricalRates({ instrument: inst, dates: { from: a, to: b }, timeframe, priceType, format: "array", volumes: true, ignoreFlats: true, batchSize: 15, pauseBetweenBatchesMs: 300, retryCount: 5, pauseBetweenRetriesMs: 2000, retryOnEmpty: true }); }
+    catch (e) { console.log("ERROR", inst, timeframe, priceType, y, String(e?.stack ?? e).slice(0, 600)); }
     rows.push(...r); console.log(inst, timeframe, priceType, y, r.length);
   }
   return rows;
 };
 const csv = (rows) => gzipSync("t,o,h,l,c,v\n" + rows.map((r) => r.join(",")).join("\n"));
+const probe = await fetch("https://datafeed.dukascopy.com/datafeed/EURUSD/2024/00/02/BID_candles_min_1.bi5").then((r) => `HTTP ${r.status}`, (e) => `fetch failed: ${e?.cause?.code ?? e}`);
+console.log("probe", probe);
 const m5 = await get("m5", "2023-01-01"); writeFileSync(`${dir}/m5.csv.gz`, csv(m5));
 const h1 = await get("h1", "2012-01-01"); writeFileSync(`${dir}/h1.csv.gz`, csv(h1));
 const from6 = new Date(now.getTime() - 182 * 86400000).toISOString().slice(0, 10);

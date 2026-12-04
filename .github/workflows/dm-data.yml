@@ -20,8 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: mkdir -p /tmp/dk && cd /tmp/dk && npm init -y >/dev/null && npm i --silent dukascopy-node@1.52.0 && cp $GITHUB_WORKSPACE/lab/dm-fetch.mjs .
-      - run: cd /tmp/dk && node dm-fetch.mjs ${{ matrix.inst }} /tmp/data
+      - run: mkdir -p /tmp/data/logs && cd /tmp/dk && (node dm-fetch.mjs ${{ matrix.inst }} /tmp/data 2>&1; echo "exit $?") | tee /tmp/data/logs/${{ matrix.inst }}.log
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: "dm-${{ matrix.inst }}", path: "/tmp/data" }
   collect:
     needs: fetch
@@ -35,7 +36,7 @@ jobs:
         with: { path: /tmp/art }
       - name: Save to the dm-data branch
         run: |
-          mkdir -p /tmp/out && for d in /tmp/art/*/; do cp -r "$d"* /tmp/out/; done
+          mkdir -p /tmp/out/logs && for d in /tmp/art/*/; do cp -r "$d"* /tmp/out/ || true; done; tail -n 5 /tmp/out/logs/*.log > /tmp/out/status.txt || true
           ls -R /tmp/out | head -80 && du -sh /tmp/out
           git config user.name "viko-lab" && git config user.email "lab@viko.local"
           git switch --orphan dm-data-new && rm -rf ./* .github && cp -r /tmp/out/* .
