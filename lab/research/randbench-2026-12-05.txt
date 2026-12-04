@@ -1,0 +1,6 @@
+# Edge vs random uptrend entries (same management): 975 edge trades, 108173 random entries, 47 markets
+all         edge n= 975 avg +0.234R | random n=108173 avg +0.232R | edge - random +0.002R, t +0.03 (cluster-robust by month)
+older 70%   edge n= 662 avg +0.201R | random n= 74273 avg +0.233R | edge - random -0.032R, t -0.40 (cluster-robust by month)
+newest 30%  edge n= 313 avg +0.304R | random n= 33900 avg +0.230R | edge - random +0.074R, t +0.52 (cluster-robust by month)
+stock/index edge +0.212R (n=821) | random +0.239R (n=90964) | diff -0.028R, t -0.35
+commod      edge +0.353R (n=154) | random +0.193R (n=17209) | diff +0.159R, t +0.93
