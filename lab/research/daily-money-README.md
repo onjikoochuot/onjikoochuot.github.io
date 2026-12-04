@@ -58,3 +58,15 @@ Purged 6-fold CV with 1% embargo, uniqueness weights (mean 0.25), scaler/models 
 ships honestly: its own Picks / Approved (empty, explained), Tested (this log), Paper (separate account, not started), How it works.
 Not built (only worth it once a rule passes): the intraday scanner, the paper engine with idempotent client order IDs and OCO handling on Deriv/MT5,
 dollar bars / CUSUM / SADF entries. Next round needs the owner's go-ahead (brief §1).
+
+## Round 4 (Dec 5 2026, owner's brief) — 1h/4h only, and exits instead of entries: 108 trials, 0 pass
+Standing rules from now on (enforced in `app/src/engine/dm.ts`: `assertDmMarket` throws on crypto): no Elliott Wave entry logic and no crypto in Daily Money. Standing bias: fewer, higher-conviction entries (a volatility/liquidity filter next to every signal).
+**4a: round-1 ideas re-run on 1h/4h, all 17 markets** (`dm-round4-1h4h-2026-12-05.txt`): 88 variants (mean reversion, breakout, momentum × 1h, 4h), 3.73M trades, 2012–2026.
+- Pooled −0.081R (gross −0.005R, cost 0.076R). Best: mean reversion 4h RSI14<30 with trend, −0.002R, t −0.1. 0/88 pass, DSR 0.013 at N=385.
+- Moving to slower charts did not change the result: gross is still ≈0R, and costs as a fraction of R stay about the same because stops widen with ATR.
+**4b: exit sweep on one simple, filtered entry** (`lab/dmlab4.ts`, pre-registered, `dm-round4-exits-2026-12-05.txt`).
+- Entry: first close across EMA50 in the EMA50/EMA200 trend direction, with ATR(14) at or above its 100-bar median, during 07–20 UTC.
+- Exits tested: 5 fixed stop/target pairs (including the book's wide-stop/small-target), 3 chandelier trails (2/3.5/5 ATR), Viko's daily staged trail, and a time-only exit. Each on 1h and 4h: 20 trials, 165k trades.
+- Results: pooled −0.068R (gross −0.002R). Best: chandelier 5 ATR on 4h, −0.045R. Trailing exits lose least, but none is positive in either half. 0/20 pass, PBO 0.30, DSR 0.000 at N=405.
+- Conclusion: the daily system's "edge from the exit" does not carry over to 1h/4h. A trailing exit can only harvest a drift the entry market has; on 1h/4h of these 17 markets the drift before costs is ≈0, while daily stocks and indices have a long-run upward drift.
+Total Daily Money trials: 405, 0 passed. Real money stays off. Backlog unchanged: dollar bars, CUSUM/structural breaks.

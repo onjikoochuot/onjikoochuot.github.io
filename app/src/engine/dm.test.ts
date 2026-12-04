@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resample, nyTime, inSettlementVoid, rolloversBetween, spansWeekend, dmManage, mkCtx, meanRev, breakout, settleRef, momentum, atr, rsi, type Bar, type Sig } from "./dm";
+import { resample, nyTime, inSettlementVoid, rolloversBetween, spansWeekend, dmManage, mkCtx, meanRev, breakout, settleRef, momentum, atr, rsi, assertDmMarket, type Bar, type Sig } from "./dm";
 
 const M5 = 300000, H1 = 3600000;
 const U = (y: number, mo: number, d: number, h = 0, mi = 0) => Date.UTC(y, mo - 1, d, h, mi);
@@ -122,5 +122,21 @@ describe("no look-ahead", () => {
   it("indicators are causal", () => {
     const a = atr(bars, 14), r = rsi(bars.map((b) => b.c), 14), a2 = atr(bars.slice(0, 300), 14), r2 = rsi(bars.slice(0, 300).map((b) => b.c), 14);
     expect(a[299]).toBeCloseTo(a2[299], 12); expect(r[299]).toBeCloseTo(r2[299], 12);
+  });
+});
+
+describe("Daily Money exits and standing rules", () => {
+  it("chandelier trail ratchets up only, applies from the next bar, and exits at the trailed stop", () => {
+    const t0 = U(2024, 7, 9, 10), atrS = Array(10).fill(0.01);
+    // entry 1.00 (bar0 open); bar0 high 1.05 -> stop trails to 1.05-0.02=1.03 for bar1; bar1 dips to 1.02 -> stopped at 1.03
+    const bars = [bar(t0, 1, 1.05, 0.995, 1.04), bar(t0 + H1, 1.04, 1.045, 1.02, 1.03), bar(t0 + 2 * H1, 1.03, 1.03, 1.0, 1.0)];
+    const t = dmManage(bars, 0, sig("long", 0.97, 2), { ...free, trail: { kind: "chandelier", k: 2, atrSeries: atrS } })!;
+    expect(t.how).toBe("stop"); expect(t.exitI).toBe(1); expect(t.rGross).toBeCloseTo((1.03 - 1) / 0.03, 2);
+    // same bars, the first bar's own low does not hit the trailed stop (stop moves only after the bar closes)
+    const t2 = dmManage([bar(t0, 1, 1.05, 1.0, 1.04), bar(t0 + H1, 1.04, 1.06, 1.04, 1.05), ...flat(t0 + 2 * H1, 1.05, 80)], 0, sig("long", 0.97, 2), { ...free, trail: { kind: "chandelier", k: 2, atrSeries: Array(100).fill(0.01) } })!;
+    expect(t2.exitI).toBeGreaterThan(1);
+  });
+  it("never trades crypto", () => {
+    expect(() => assertDmMarket("crypto:BTCUSDT")).toThrow(); expect(() => assertDmMarket("eurusd")).not.toThrow(); expect(() => assertDmMarket("usdcad")).not.toThrow(); expect(() => assertDmMarket("ETHUSDT")).toThrow();
   });
 });

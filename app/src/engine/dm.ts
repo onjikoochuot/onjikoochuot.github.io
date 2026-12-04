@@ -1,10 +1,14 @@
 // "Daily Money" (DM) intraday engine: pure and shared by the research lab (lab/dmlab.ts) and, later, the live paper function.
 // Bars are bid candles, t = UTC ms of the bar OPEN. Every signal looks only at bars[0..i]; the trade enters at the OPEN of bar i+1.
+// STANDING RULES (owner, Dec 5 2026): Daily Money never uses Elliott Wave entry logic and never trades crypto. assertDmMarket() enforces the second.
+import { trailStop } from "./trail";
 export type Bar = { t: number; o: number; h: number; l: number; c: number; v: number };
 export type Tf = "5m" | "15m" | "30m" | "1h" | "4h";
 export type Kind = "fx" | "commod" | "index";
 export type Dir = "long" | "short";
-export type Sig = { dir: Dir; stop: number; target: number };
+export type Sig = { dir: Dir; stop: number; target: number; target1?: number };
+/** Standing rule: Daily Money markets are forex, metals/energy and index CFDs only — never crypto. */
+export function assertDmMarket(inst: string): void { if (/^crypto:|usdt$|usdc$|busd$|^(btc|eth)/i.test(inst)) throw new Error(`Daily Money never trades crypto: ${inst}`); }
 export const TF_MS: Record<Tf, number> = { "5m": 300000, "15m": 900000, "30m": 1800000, "1h": 3600000, "4h": 14400000 };
 const H = 3600000, D = 86400000;
 
@@ -184,7 +188,9 @@ export function dmCosts(kind: Kind, spread: Spread, hour: number, commission = 0
 }
 
 // ---------- trade management ----------
-export type ManageOpts = { kind: Kind; tripleWed?: boolean; spread?: Spread; atr: number; barMs?: number; avoidVoid?: boolean; flatFriday?: boolean; commission?: number; swapAnnual?: number; exitAt?: number };
+export type ManageOpts = { kind: Kind; tripleWed?: boolean; spread?: Spread; atr: number; barMs?: number; avoidVoid?: boolean; flatFriday?: boolean; commission?: number; swapAnnual?: number; exitAt?: number;
+  /** Exit style. chandelier: stop trails k x ATR (atrSeries, closed bars only) behind the best price since entry. viko: the daily system's staged trailStop (needs sig.target1). */
+  trail?: { kind: "chandelier"; k: number; atrSeries: number[] } | { kind: "viko" } };
 export type Trade = { rNet: number; rGross: number; costR: number; how: "stop" | "target" | "time" | "friday"; exitI: number; exitT: number; holdMs: number; rollovers: number; weekend: boolean; entry: number; risk: number };
 const SEVENTY_TWO = 72 * H, EIGHTY = 80 * H;
 /** Enter at the open of bars[iEntry] (plus slippage), then manage stop/target as an OCO pair, bar by bar. Null when the signal is rejected. */
@@ -200,7 +206,7 @@ export function dmManage(bars: Bar[], iEntry: number, sig: Sig, o: ManageOpts): 
   if (!(o.atr > 0) || risk < minDist || tgtDist < minDist) return null;
   const barMs = o.barMs ?? 3600000;
   let cut = Infinity; if (o.flatFriday) { const w = new Date(t0).getUTCDay(); let add = (5 - w + 7) % 7; let c0 = Math.floor(t0 / D) * D + add * D + 20 * H; if (c0 <= t0) c0 += 7 * D; cut = c0; }
-  let exitRaw = NaN, exitK = iEntry, how: Trade["how"] = "time", market = true;
+  let exitRaw = NaN, exitK = iEntry, how: Trade["how"] = "time", market = true, stop = sig.stop, peak = entry, t1Hit = false;
   for (let k = iEntry; k < bars.length; k++) {
     const b = bars[k];
     if (o.exitAt !== undefined && o.exitAt < t0 + SEVENTY_TWO && b.t >= o.exitAt) { exitRaw = b.o; exitK = k; how = "time"; break; } // fixed exit time (session rules), market order at that bar's open
@@ -208,10 +214,18 @@ export function dmManage(bars: Bar[], iEntry: number, sig: Sig, o: ManageOpts): 
       const nextT = bars[k + 1]?.t ?? Infinity;
       if (!inSettlementVoid(b.t) || nextT > t0 + EIGHTY) { exitRaw = b.o; exitK = k; how = "time"; break; }
     }
-    const sh = long ? b.l <= sig.stop : b.h >= sig.stop;
-    if (sh) { exitRaw = long ? Math.min(sig.stop, b.o) : Math.max(sig.stop, b.o); exitK = k; how = "stop"; break; }
+    const sh = long ? b.l <= stop : b.h >= stop;
+    if (sh) { exitRaw = long ? Math.min(stop, b.o) : Math.max(stop, b.o); exitK = k; how = "stop"; break; }
     if (long ? b.h >= sig.target : b.l <= sig.target) { exitRaw = sig.target; exitK = k; how = "target"; market = false; break; }
     if (cut !== Infinity && b.t < cut && (bars[k + 1]?.t ?? Infinity) >= cut) { exitRaw = b.c; exitK = k; how = "friday"; break; }
+    // trailing exits move the stop only after this bar has closed (used from the next bar on), and only in the trade's favour
+    peak = long ? Math.max(peak, b.h) : Math.min(peak, b.l);
+    if (o.trail?.kind === "chandelier") { const a = o.trail.atrSeries[k]; if (a > 0) { const s2 = long ? peak - o.trail.k * a : peak + o.trail.k * a; stop = long ? Math.max(stop, s2) : Math.min(stop, s2); } }
+    else if (o.trail?.kind === "viko" && sig.target1 !== undefined) {
+      if (!t1Hit && (long ? b.h >= sig.target1 : b.l <= sig.target1)) t1Hit = true;
+      const tr = trailStop({ dir: sig.dir, entry, initialStop: sig.stop, stop, target1: sig.target1, target2: sig.target, peak, price: b.c, t1Hit });
+      if (tr) stop = long ? Math.max(stop, tr.stop) : Math.min(stop, tr.stop);
+    }
   }
   let exitT = bars[exitK].t;
   if (Number.isNaN(exitRaw)) return null; // data ran out before any barrier: outcome unknown, not a trade
