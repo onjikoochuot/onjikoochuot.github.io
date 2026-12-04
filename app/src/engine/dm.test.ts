@@ -80,7 +80,7 @@ describe("dmManage", () => {
     const t = dmManage(bars, 1, sig("long", 0.9, 1.1), free)!;
     expect(t.how).toBe("time"); expect(t.holdMs).toBe(72 * H1);
     expect(dmManage([bar(U(2024, 7, 9, 20, 45), 1, 1, 1, 1)], 0, sig("long", 0.9, 1.1), free)).toBeNull();
-    expect(dmManage([bar(U(2024, 7, 9, 20, 45), 1, 1, 1, 1)], 0, sig("long", 0.9, 1.1), { ...free, avoidVoid: false })).not.toBeNull();
+    expect(dmManage(flat(U(2024, 7, 9, 20, 45), 1, 90), 0, sig("long", 0.9, 1.1), { ...free, avoidVoid: false })).not.toBeNull(); // enough bars to reach a barrier (a series that ends first is an unknown outcome, not a trade)
   });
   it("hard-closes at the last bar within 80h when the 72h bar is in the void", () => {
     // 72h after entry at 20:15 UTC is 20:15 (void starts 20:45), so use entry 20:45-72h = Sat... pick entry 20:50 UTC Tue minus: make the 72h bar land at 21:00 UTC (NY 17:00 EDT)
