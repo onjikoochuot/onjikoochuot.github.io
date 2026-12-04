@@ -45,6 +45,9 @@
 - [x] Count stability — dropped (count unchanged on the previous bar: +0.22R, test +0.14R; brand-new count: +0.23R, test +0.31R; no gain)
 - [x] Weekly timeframe — dropped (only 62 setups in 30 markets with enough weekly history; the edge rule averaged −0.11R, recent −0.31R; no edge, too few trades)
 - [x] Funding-rate caution for crypto longs — closed without testing (Nov 26): crypto is no longer approved at all, so the filter can't change any approval; reopen only if crypto returns to the edge
+- [ ] (added Dec 4) Time stop: close an edge trade that has not reached halfway to target 1 after N daily bars (try N = 10, 20, 30); exit variant, paired test on the same entries like `lab/exit-paired.mjs`
+- [ ] (added Dec 4) Wyckoff spring at the wave-2 low: wave 2's low dipped below the prior swing low / range support and the bar closed back above it (filter on edge setups)
+- [ ] (added Dec 4) Re-check "reward to target 2 ≥ 4R" (Sprint 6 improvement t 1.72, Dec 1 slice +0.391R n=425) on the next full lab run; adopt as a rule only if the improvement t reaches 2 and frequency stays findable
 
 _Note: the lab-data branch holds only the latest run (the Nov 25 evening run was weekly-only). Re-run the full lab before comparing._
 
