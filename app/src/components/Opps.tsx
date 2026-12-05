@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { Setup, Tf } from "../engine/types";
 import { fmt } from "../engine/analyze";
 import { makeTip, TF_HOURS } from "../engine/layman";
 import type { PaperPick } from "./PaperTicket";
+import { itemKey, useSelect } from "../lib/useSelect";
+import type { PickItem } from "./PickCard";
+import BulkBar from "./BulkBar";
 import { CATALOG, MARKETS, save, store, type AutoPick, type Market, type PickSetup } from "../lib/api";
 
 /** One market + timeframe + its best setup, from the background scan or a live scan. */
@@ -72,33 +75,31 @@ export function FilterBar({ f, set, showTf = true, counts }: { f: Filters; set: 
 
 /** Ranked list with select, open, paper and real-money actions. */
 export function OppList({ list, account, riskPct, onOpen, onReal, onPaper, empty }: { list: Opp[]; appKey: string; account: number; riskPct: number; onNeedKey: () => void; onOpen: (id: string, tf: Tf) => void; onReal: (p: AutoPick[]) => void; onPaper: (p: PaperPick[]) => void; empty: React.ReactNode }) {
-  const [sel, setSel] = useState<Record<string, Opp>>({});
-  const key = (o: Opp) => o.symbol + o.tf;
-  const chosen = Object.values(sel);
-  const toggle = (o: Opp) => setSel((m) => { const n = { ...m }; if (n[key(o)]) delete n[key(o)]; else n[key(o)] = o; return n; });
-
-  const paperIt = (os: Opp[]) => onPaper(os.map((o) => {
-    const tip = makeTip({ ...o.setup, checks: [], labels: [] } as unknown as Setup, o.label, o.tf, Math.floor(Date.now() / 1000), account, riskPct);
-    return { ...pickOfOpp(o), entry: o.price, tip: [tip.headline, ...tip.steps].join("\n") };
-  }));
-  const allReady = useMemo(() => chosen.every((o) => ready(o) || waitable(o)), [chosen]);
+  const sel = useSelect<PickItem>();
+  const itemOf = (o: Opp): PickItem => {
+    const s = o.setup, tip = makeTip({ ...s, checks: [], labels: [] } as unknown as Setup, o.label, o.tf, Math.floor(Date.now() / 1000), account, riskPct);
+    const approved = s.verdict === "APPROVED";
+    return { key: itemKey(o.symbol, o.tf, s.name), symbol: o.symbol, label: o.label, market: o.market, tf: o.tf, dir: s.dir, score: s.score, name: s.name, entry: s.entry, stop: s.stop, t1: s.target1, t2: s.target2, price: o.price,
+      approved, realOk: approved && ready(o), paperOk: ready(o) || waitable(o), pick: { ...pickOfOpp(o), entry: o.price, tip: [tip.headline, ...tip.steps].join("\n") } };
+  };
+  const paperIt = (os: Opp[]) => onPaper(os.map((o) => itemOf(o).pick));
 
   if (!list.length) return <div className="empty-pick">{empty}</div>;
   return (
     <>
       <ol className="opp-list">
         {list.map((o, i) => {
-          const s = o.setup, [st, tone] = status(o), on = !!sel[key(o)], can = ready(o) || waitable(o), wait = !ready(o) && waitable(o);
+          const s = o.setup, [st, tone] = status(o), it = itemOf(o), on = sel.has(it.key), can = ready(o) || waitable(o), wait = !ready(o) && waitable(o);
           const h = (s.expectBars ?? 3) * TF_HOURS[o.tf];
           return (
-            <li key={key(o)} className={`opp ${on ? "picked" : ""}`}>
-              <label className="opp-sel" title="Select"><input type="checkbox" checked={on} onChange={() => toggle(o)} aria-label={`Select ${o.label} ${o.tf}`} /></label>
+            <li key={it.key} className={`opp ${on ? "picked" : ""}`} onClick={(e) => { if (!(e.target as HTMLElement).closest("button, a, input, label")) sel.toggle(it); }}>
+              <label className="opp-sel" title="Select"><input type="checkbox" checked={on} onChange={() => sel.toggle(it)} aria-label={`Select ${o.label} ${o.tf}`} /></label>
               <span className="opp-rank mono">{i + 1}</span>
               <div className="opp-name">
                 <b>{o.label}</b> <span className={`tag ${s.dir === "long" ? "ok" : "sell"}`}>{s.dir === "long" ? "Buy" : "Sell"}</span>
                 <span className="sub">{o.name || o.market} · {TF_LABEL[o.tf]} · {s.name}</span>
               </div>
-              <div className="opp-score"><span className="mono">{s.score}%</span><span className="opp-bar" aria-hidden><i style={{ width: `${s.score}%` }} /></span><span className={`tag ${tone}`}>{st}</span></div>
+              <div className="opp-score">{s.verdict === "APPROVED" ? <span className="mono" title="Approved setup: how many of Viko's checks pass">Approval: {s.score}%</span> : <span className="opp-conf mono" title="Rule-check score, not a win chance">Confluence: {s.score}%</span>}<span className="opp-bar" aria-hidden><i style={{ width: `${s.score}%` }} /></span><span className={`tag ${tone}`}>{st}</span></div>
               <dl className="opp-lv mono">
                 <div><dt>Entry</dt><dd>{fmt(s.entry)}</dd></div>
                 <div><dt>Stop</dt><dd className="neg">{pc(move(o, s.stop))}</dd></div>
@@ -116,16 +117,7 @@ export function OppList({ list, account, riskPct, onOpen, onReal, onPaper, empty
           );
         })}
       </ol>
-      {chosen.length > 0 && (
-        <div className="sel-bar" role="region" aria-label="Selected markets">
-          <span><b>{chosen.length}</b> selected{allReady ? "" : " (some aren't tradeable now; untick them to continue)"}</span>
-          <span className="pick-btns">
-            <button className="btn" onClick={() => setSel({})}>Clear</button>
-            <button className="btn" disabled={!allReady} onClick={() => paperIt(chosen)}>Paper trade all</button>
-            <button className="btn primary" disabled={!allReady} onClick={() => onReal(chosen.map(pickOfOpp))}>Trade {chosen.length === 1 ? "it" : `all ${chosen.length}`} with real money</button>
-          </span>
-        </div>
-      )}
+      <BulkBar items={sel.items} onClear={sel.clear} onPaper={onPaper} onReal={onReal} />
     </>
   );
 }
