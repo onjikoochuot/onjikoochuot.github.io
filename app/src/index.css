@@ -807,3 +807,16 @@ body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; poi
   .top .rail-toggle, .top .btn.ghost { min-height: 40px; }
   .top .theme-toggle { width: 40px; height: 40px; }
 }
+/* More menu */
+.sheet.bottom.more-sheet { padding: 0; max-height: min(88vh, calc(100% - 24px - env(safe-area-inset-top))); max-height: min(88dvh, calc(100% - 24px - env(safe-area-inset-top))); overflow: hidden; }
+.more-head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 4px 20px; background: var(--hull); border-bottom: 1px solid var(--rule); }
+.more-head b { font: 500 22px var(--serif); }
+.more-x { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--foam); cursor: pointer; border-radius: 50%; }
+.more-x:hover, .more-x:focus-visible { background: var(--hull-2); }
+.more-x svg { width: 22px; height: 22px; }
+.more-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 12px calc(14px + env(safe-area-inset-bottom)); }
+.sheet .more-h { font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--mist); margin: 14px 8px 2px; }
+.sheet-item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 8px; color: var(--foam); }
+.sheet-item svg { width: 22px; height: 22px; flex: none; color: var(--mist); }
+.sheet-item.on, .sheet-item.on svg { color: var(--brass); }
+

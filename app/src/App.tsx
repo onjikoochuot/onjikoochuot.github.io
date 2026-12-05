@@ -58,6 +58,27 @@ const ICONS: Partial<Record<View | "more", string>> = {
   scan: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5",
   more: "M5 12h.01M12 12h.01M19 12h.01",
 };
+/** Extra icons for the More menu rows. */
+const MORE_ICONS: Record<string, string> = {
+  try: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M8 15h8",
+  dm: "M12 3v18M16.5 7.5C15.7 6.5 14 6 12 6c-2.5 0-4.2 1-4.2 2.800 0 4 8.600 1.700 8.600 5.700 0 1.800-1.800 3-4.400 3-2.100 0-3.800-.6-4.700-1.800",
+  approve: "M5 12.500l4.500 4.500L19 7.500",
+  plan: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.500l3 2",
+  top: "M7 4h10v4a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 13v4M8.500 20h7",
+  record: "M4 20V10M10 20V4M16 20v-8M22 20H2",
+  alerts: "M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21h4",
+  brokers: "M9 4v5M15 4v5M6 9h12v4a6 6 0 0 1-12 0zM12 19v2",
+  guide: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.400-1 .9-1 1.700M12 17h.01",
+  backtest: "M3 12a9 9 0 1 0 3-6.700M3 4v5h5M12 8v4l3 2",
+  journal: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h3",
+  rules: "M4 5h16M4 12h10M4 19h16M17 11l2 2 3-4",
+  settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.100a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.100a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.100a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z",
+};
+const MORE_GROUPS: { title: string; items: (View | "settings")[] }[] = [
+  { title: "Trading", items: ["try", "dm", "approve", "auto", "backtest"] },
+  { title: "Research", items: ["top", "scan", "markets", "journal", "record", "rules", "plan"] },
+  { title: "Account", items: ["brokers", "alerts", "settings", "guide"] },
+];
 
 export default function App() {
   const [view, setView] = useState<View>(viewFromHash);
@@ -139,8 +160,9 @@ export default function App() {
     addEventListener("focus", check); document.addEventListener("visibilitychange", onVis);
     return () => { stop(); removeEventListener("focus", check); document.removeEventListener("visibilitychange", onVis); };
   }, []);
-  useEffect(() => { const f = () => setView(viewFromHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => { const f = () => setView(viewFromHash()); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
   useEffect(() => installHScroll(), []);
+  useEffect(() => { if (!moreOpen) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") setMoreOpen(false); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [moreOpen]);
   useEffect(() => { setRealPicks(null); setPaperPicks(null); setBnIdea(null); }, [view]); // a ticket never follows you to another page
   useEffect(() => save("watchlist2", list), [list]);
   useEffect(() => save("ind", ind), [ind]);
@@ -345,9 +367,23 @@ export default function App() {
 
       {moreOpen && (
         <div className="modal sheet-modal" role="dialog" aria-modal="true" aria-label="More" onClick={() => setMoreOpen(false)}>
-          <div className="sheet bottom" onClick={(e) => e.stopPropagation()}>
-            {(["try", "dm", "approve", "plan", "auto", "top", "record", "alerts", "brokers", "guide", "scan", "markets", "backtest", "journal", "rules"] as const).map((v) => <button key={v} className="sheet-item" onClick={() => go(v)}>{VIEW_LABEL[v]}</button>)}
-            <button className="sheet-item" onClick={() => { setMoreOpen(false); setSettingsOpen(true); }}>Settings</button>
+          <div className="sheet bottom more-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="more-head">
+              <b>More</b>
+              <button type="button" className="more-x" aria-label="Close" onClick={() => setMoreOpen(false)} autoFocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>
+            </div>
+            <div className="more-body">
+              {MORE_GROUPS.map((g) => (
+                <section key={g.title} aria-label={g.title}>
+                  <h3 className="more-h">{g.title}</h3>
+                  {g.items.map((v) => (
+                    <button key={v} className={`sheet-item${v === view ? " on" : ""}`} onClick={() => (v === "settings" ? (setMoreOpen(false), setSettingsOpen(true)) : go(v))}>
+                      <Icon d={(MORE_ICONS[v] ?? ICONS[v as View])!} /><span>{v === "settings" ? "Settings" : VIEW_LABEL[v]}</span>
+                    </button>
+                  ))}
+                </section>
+              ))}
+            </div>
           </div>
         </div>
       )}
