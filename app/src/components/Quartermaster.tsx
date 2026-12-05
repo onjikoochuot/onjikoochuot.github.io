@@ -1,3 +1,4 @@
+import { useBackClose } from "../lib/hist";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { fmt } from "../engine/analyze";
 import { costsFor, roundTripPct } from "../engine/costs";
@@ -108,6 +109,7 @@ const matchSym = (r: { symbol: string; label: string }, s: string) => matchRows(
 
 export default function Quartermaster(p: Props) {
   const [open, setOpen] = useState(false);
+  useBackClose(open, () => setOpen(false));
   const [msgs, setMsgs] = useState<Msg[]>(() => { const m = store<Msg[]>("qm", []); return Array.isArray(m) ? m.slice(-30) : []; });
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
