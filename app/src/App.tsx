@@ -36,7 +36,11 @@ import Guide from "./components/Guide";
 import DailyMoney from "./components/DailyMoney";
 import TryTrades from "./components/TryTrades";
 import ConfirmButton from "./components/Confirm";
-import { every } from "./lib/poll";
+import { clearShared, every } from "./lib/poll";
+import { formatHash, parseHash } from "./lib/route";
+import { navigate, savedScroll, useBackClose } from "./lib/hist";
+import { whenIdle } from "./lib/refresh";
+import PullToRefresh from "./components/PullToRefresh";
 import { installHScroll } from "./lib/hscroll";
 import { activeTab, BOTTOM_TABS } from "./lib/nav";
 
@@ -45,7 +49,15 @@ const TF_LABEL: Record<Tf, string> = { "5m": "5 minutes", "15m": "15 minutes", "
 const VIEWS = ["analyse", "picks", "approve", "plan", "top", "auto", "trades", "paper", "brokers", "alerts", "scan", "markets", "backtest", "record", "journal", "rules", "guide", "dm", "try"] as const;
 type View = typeof VIEWS[number];
 const VIEW_LABEL: Record<View, string> = { analyse: "Analyse", picks: "Today's picks", approve: "Approve trades", plan: "Plan my time", top: "High performers", trades: "My trades", alerts: "Alerts", auto: "Auto-trade", brokers: "Brokers", guide: "How to use", markets: "Markets", paper: "Paper trading", scan: "Scan", backtest: "Backtest", record: "Track record", journal: "Journal", rules: "How it decides", dm: "Daily Money", try: "Try a trade" };
-const viewFromHash = (): View => { const raw = location.hash.slice(1); const h = (raw === "binance" ? "brokers" : raw) as View; return VIEWS.includes(h) ? h : "analyse"; };
+const readRoute = () => parseHash(location.hash, VIEWS, TFS);
+const viewFromHash = (): View => readRoute().view as View;
+/** A market from its id (for links like #analyse/yahoo%3AAAPL/1d): the known one, or one built from the id. */
+const instFromId = (id: string, known: Instrument[]): Instrument => {
+  const k = [...known, ...CATALOG].find((x) => x.id === id);
+  if (k) return k;
+  const sym = id.replace(/^[a-z]+:/, "");
+  return id.startsWith("crypto:") ? { id, label: `${sym.replace(/USDT$/, "")}/USDT`, name: "Crypto (Binance)", market: "Crypto" } : { id, label: sym, name: sym, market: "Stocks" };
+};
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const ICONS: Partial<Record<View | "more", string>> = {
@@ -83,8 +95,8 @@ const MORE_GROUPS: { title: string; items: (View | "settings")[] }[] = [
 export default function App() {
   const [view, setView] = useState<View>(viewFromHash);
   const [list, setList] = useState<Instrument[]>(() => store("watchlist2", DEFAULT_WATCHLIST));
-  const [inst, setInst] = useState<Instrument>(() => store("inst", DEFAULT_WATCHLIST[0]));
-  const [tf, setTf] = useState<Tf>(() => store("tf", "1d"));
+  const [inst, setInst] = useState<Instrument>(() => { const r = readRoute(); return r.id ? instFromId(r.id, store("watchlist2", DEFAULT_WATCHLIST)) : store("inst", DEFAULT_WATCHLIST[0]); });
+  const [tf, setTf] = useState<Tf>(() => (readRoute().tf as Tf | undefined) ?? store("tf", "1d"));
   const [base, setBase] = useState<Candle[]>([]);
   const [htfC, setHtfC] = useState<Candle[] | undefined>();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -160,7 +172,22 @@ export default function App() {
     addEventListener("focus", check); document.addEventListener("visibilitychange", onVis);
     return () => { stop(); removeEventListener("focus", check); document.removeEventListener("visibilitychange", onVis); };
   }, []);
-  useEffect(() => { const f = () => setView(viewFromHash()); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
+  const listRef = useRef(list); listRef.current = list;
+  // Back/Forward (and edited links): show the page, market and timeframe the address says, and the scroll position that entry had.
+  useEffect(() => {
+    const apply = (e?: PopStateEvent) => {
+      const r = readRoute();
+      setView(r.view as View);
+      if (r.view === "analyse") {
+        if (r.id) setInst((cur) => (cur.id === r.id ? cur : instFromId(r.id!, listRef.current)));
+        if (r.tf) setTf(r.tf as Tf);
+      }
+      const y = e ? savedScroll(e.state) : undefined;
+      if (y !== undefined) { setTimeout(() => window.scrollTo({ top: y }), 60); setTimeout(() => window.scrollTo({ top: y }), 500); }
+    };
+    const hc = () => apply(); addEventListener("hashchange", hc); addEventListener("popstate", apply);
+    return () => { removeEventListener("hashchange", hc); removeEventListener("popstate", apply); };
+  }, []);
   useEffect(() => installHScroll(), []);
   useEffect(() => { if (!moreOpen) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") setMoreOpen(false); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [moreOpen]);
   useEffect(() => { setRealPicks(null); setPaperPicks(null); setBnIdea(null); }, [view]); // a ticket never follows you to another page
@@ -175,12 +202,12 @@ export default function App() {
     return () => clearTimeout(id);
   }, [list, jkey]);
 
-  const load = async () => {
+  const load = async (fresh = false) => {
     setLoading(true); setErr(""); setPick(null); setSaving(""); setNote("");
     try {
-      const c = await getCandles(inst.id, tf);
+      const c = await getCandles(inst.id, tf, fresh);
       const h = HTF[tf];
-      const hc = h ? await getCandles(inst.id, h).catch(() => undefined) : undefined;
+      const hc = h ? await getCandles(inst.id, h, fresh).catch(() => undefined) : undefined;
       setHtfC(hc); setBase(c);
       setAnalysis(analyze(c, tf, hc, inst.id));
     } catch (e) { setErr((e as Error).message); setAnalysis(null); setBase([]); }
@@ -219,10 +246,46 @@ export default function App() {
   useEffect(() => { setNews(null); }, [inst.id]);
   const newsCtx = news ? { events: news.events, stance: news.opinion.stance, moodLabel: news.moodLabel } : undefined;
   const tip = useMemo(() => (analysis ? makeTip(setup, inst.label, tf, Math.floor(Date.now() / 1000), account, riskPct, newsCtx) : null), [analysis, setup, inst.label, tf, account, riskPct, news]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (v: View) => { location.hash = v; setView(v); setMoreOpen(false); window.scrollTo({ top: 0 }); };
+  const go = (v: View) => { navigate(formatHash(v, inst.id, tf)); setView(v); setMoreOpen(false); window.scrollTo({ top: 0 }); };
   const [railOpen, setRailOpen] = useState(false);
-  const open = (i: Instrument) => { setInst(i); go("analyse"); setRailOpen(false); };
-  const openById = (id: string) => { const i = [...list, ...CATALOG].find((x) => x.id === id); if (i) open(i); };
+  const nav = (v: View) => (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); go(v); };
+  // Opening a market adds one history entry (so Back returns to the page or market you came from).
+  const open = (i: Instrument, t?: Tf) => { setInst(i); if (t) setTf(t); navigate(formatHash("analyse", i.id, t ?? tf)); setView("analyse"); setMoreOpen(false); setRailOpen(false); window.scrollTo({ top: 0 }); };
+  const openById = (id: string, t?: Tf) => open(instFromId(id, list), t);
+  // A timeframe change edits the current entry instead of adding one, so Back isn't clogged with timeframe clicks.
+  const changeTf = (t: Tf) => { setTf(t); navigate(formatHash("analyse", inst.id, t), "replace"); };
+  // Refresh: forget what was downloaded, re-run the page's own loading (remount) and reload this market. No page reload.
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const [updatedMsg, setUpdatedMsg] = useState(false);
+  const busyRef = useRef(false);
+  const refresh = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true; setSpinning(true); setUpdatedMsg(false);
+    clearShared(); // load(true) below skips the candle cache for this market
+    setRefreshKey((k) => k + 1); setNewsTick((n) => n + 1);
+    await load(true).catch(() => {});
+    await whenIdle();
+    busyRef.current = false; setSpinning(false); setUpdatedMsg(true);
+    window.setTimeout(() => setUpdatedMsg(false), 1500);
+  };
+  const refreshRef = useRef(refresh); refreshRef.current = refresh;
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "r" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (/^(input|textarea|select)$/i.test(t.tagName) || t.isContentEditable)) return;
+      e.preventDefault(); refreshRef.current();
+    };
+    addEventListener("keydown", f); return () => removeEventListener("keydown", f);
+  }, []);
+  useBackClose(moreOpen, () => setMoreOpen(false));
+  useBackClose(railOpen, () => setRailOpen(false));
+  useBackClose(settingsOpen, () => setSettingsOpen(false));
+  useBackClose(!!ticket, () => setTicket(null));
+  useBackClose(!!paperPicks, () => setPaperPicks(null));
+  useBackClose(!!realPicks, () => setRealPicks(null));
+  useBackClose(!!bnIdea, () => setBnIdea(null));
   const toggle = (i: Instrument) => setList((l) => (l.some((x) => x.id === i.id) ? l.filter((x) => x.id !== i.id) : [...l, i]));
   const [expanded, setExpanded] = useState<string[]>(() => store("railOpen", []));
   useEffect(() => save("railOpen", expanded), [expanded]);
@@ -272,28 +335,33 @@ export default function App() {
       )}
       <header className="top">
         <button className="rail-toggle" onClick={() => setRailOpen(true)} aria-expanded={railOpen} aria-controls="markets-panel"><Icon d="M4 6h16M4 12h16M4 18h16" /><span>Markets</span></button>
-        <a className="brand" href="#analyse" onClick={() => go("analyse")} aria-label="Viko home">
+        <a className="brand" href="#analyse" onClick={nav("analyse")} aria-label="Viko home">
           <svg viewBox="0 0 40 20" aria-hidden="true"><path d="M1 15 L8 5 L13 11 L22 2 L27 9 L32 6 L39 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
           <span>Viko</span>
         </a>
         <nav className="tabs" aria-label="Sections">
-          {VIEWS.map((v) => <a key={v} href={`#${v}`} className={view === v ? "on" : ""} aria-current={view === v ? "page" : undefined} onClick={() => go(v)}>{VIEW_LABEL[v]}</a>)}
+          {VIEWS.map((v) => <a key={v} href={`#${v}`} className={view === v ? "on" : ""} aria-current={view === v ? "page" : undefined} onClick={nav(v)}>{VIEW_LABEL[v]}</a>)}
         </nav>
         <div className="top-actions">
+          <button type="button" className={`refresh-btn${spinning ? " spin" : ""}`} onClick={() => refresh()} aria-label="Refresh" title="Refresh (R)" aria-busy={spinning}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3.5v4.2h-4.2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          <button className="btn ghost" onClick={() => setSettingsOpen(true)}>Settings</button>
+          <button className="btn ghost settings-btn" onClick={() => setSettingsOpen(true)} aria-label="Settings"><span className="st-label">Settings</span><svg className="st-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d={MORE_ICONS.settings} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         </div>
       </header>
 
+      {updatedMsg && <div className="upd-toast" role="status">Updated</div>}
+      <PullToRefresh onRefresh={() => refreshRef.current()} />
       <div className="body">
         {railOpen && <div className="rail-backdrop" onClick={() => setRailOpen(false)} aria-hidden="true" />}
         <aside id="markets-panel" className={`rail ${railOpen ? "open" : ""}`} aria-label="Markets">
           <div className="rail-head"><b>Markets</b><button className="link" onClick={() => setRailOpen(false)}>Close</button></div>
           <SymbolSearch onPick={(i) => { if (!list.some((x) => x.id === i.id)) setList([...list, i]); open(i); }} />
-          <RailList list={list} expanded={expanded} setExpanded={setExpanded} railItems={railItems} current={inst.id} open={open} />
+          <RailList key={refreshKey} list={list} expanded={expanded} setExpanded={setExpanded} railItems={railItems} current={inst.id} open={open} />
         </aside>
 
-        <main className="main">
+        <main className="main" key={refreshKey}>
           {jkey && <ApprovalBanner appKey={jkey} go={(v) => { go(v); setTimeout(() => document.getElementById("waiting")?.scrollIntoView({ behavior: "smooth" }), 400); }} />}
           {setupNote && !setupDone && <p className="ok-msg setup-note">{setupNote} <button className="link" onClick={() => { setSetupDone(true); setSettingsOpen(true); }}>Open Settings</button></p>}
           {view === "analyse" && (
@@ -302,7 +370,7 @@ export default function App() {
                 <h1>{inst.label}<span>{inst.name}</span></h1>
                 <p className={`live ${status}`} title={tickAt ? `Last update ${new Date(tickAt).toLocaleTimeString()}` : undefined}><i aria-hidden="true" />{liveText}{lastPrice !== undefined && <b className="mono">{fmt(lastPrice)}</b>}<Countdown tf={tf} crypto={inst.id.startsWith("crypto:")} /></p>
                 <div className="seg" role="radiogroup" aria-label="Timeframe">
-                  {TFS.map((t) => <button key={t} role="radio" aria-checked={tf === t} className={tf === t ? "on" : ""} onClick={() => setTf(t)}>{t}</button>)}
+                  {TFS.map((t) => <button key={t} role="radio" aria-checked={tf === t} className={tf === t ? "on" : ""} onClick={() => changeTf(t)}>{t}</button>)}
                 </div>
                 <div className="ind-chips" role="group" aria-label="Indicators">
                   {([["ema", "EMA"], ["bb", "Bollinger"], ["rsi", "RSI"]] as const).map(([k, l]) => <button key={k} aria-pressed={ind[k]} className={`chip sm ${ind[k] ? "on" : ""}`} onClick={() => setInd({ ...ind, [k]: !ind[k] })}>{l}</button>)}
@@ -335,30 +403,30 @@ export default function App() {
               {setup && <Ledger setup={setup} />}
             </>
           )}
-          {view === "picks" && <Picks appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} onOpen={(id, t) => { setTf(t); openById(id); }} onBinance={setBnIdea} onReal={setRealPicks} onPaper={setPaperPicks} onGoPlan={() => go("plan")} />}
-          {view === "approve" && <Approve appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { setTf(t as Tf); openById(id); }} onReal={setRealPicks} />}
-          {view === "plan" && <PlanDay appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} onOpen={(id, t) => { setTf(t as Tf); openById(id); }} />}
-          {view === "auto" && <AutoTrade appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { setTf(t as Tf); openById(id); }} />}
+          {view === "picks" && <Picks appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} onOpen={(id, t) => { openById(id, t); }} onBinance={setBnIdea} onReal={setRealPicks} onPaper={setPaperPicks} onGoPlan={() => go("plan")} />}
+          {view === "approve" && <Approve appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t as Tf); }} onReal={setRealPicks} />}
+          {view === "plan" && <PlanDay appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} onOpen={(id, t) => { openById(id, t as Tf); }} />}
+          {view === "auto" && <AutoTrade appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t as Tf); }} />}
           {view === "brokers" && <Brokers appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "guide" && <Guide go={go} />}
-          {view === "trades" && <MyTrades appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { setTf(t as Tf); openById(id); }} go={go} />}
+          {view === "trades" && <MyTrades appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t as Tf); }} go={go} />}
           {view === "alerts" && <Alerts appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "markets" && <Markets list={list} onOpen={open} onToggle={toggle} />}
           {view === "paper" && <Paper appKey={jkey} onNeedKey={() => setSettingsOpen(true)} watchlist={list.map((x) => ({ id: x.id, label: x.label }))} onOpenMarket={openById} />}
-          {view === "scan" && <LiveScan watchlist={list} appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { setTf(t); openById(id); }} onReal={setRealPicks} onPaper={setPaperPicks} />}
-          {view === "top" && <HighPerformers appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { setTf(t); openById(id); }} onReal={setRealPicks} onPaper={setPaperPicks} />}
+          {view === "scan" && <LiveScan watchlist={list} appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={setRealPicks} onPaper={setPaperPicks} />}
+          {view === "top" && <HighPerformers appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={setRealPicks} onPaper={setPaperPicks} />}
           {view === "backtest" && <Backtest symbol={inst.id} label={inst.label} tf={tf} />}
           {view === "record" && <TrackRecord appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "journal" && <Journal keyValue={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "rules" && <Rulebook />}
           {view === "dm" && <DailyMoney onGoTry={() => go("try")} />}
-          {view === "try" && <TryTrades account={account} riskPct={riskPct} onOpen={(id, t) => { setTf(t); openById(id); }} onPaper={setPaperPicks} />}
+          {view === "try" && <TryTrades account={account} riskPct={riskPct} onOpen={(id, t) => { openById(id, t); }} onPaper={setPaperPicks} />}
         </main>
       </div>
 
       <nav className="bottom-nav" aria-label="Main">
         {BOTTOM_TABS.map((v) => (
-          <a key={v} href={`#${v}`} className={view === v ? "on" : ""} aria-current={view === v ? "page" : undefined} onClick={() => go(v)}>
+          <a key={v} href={`#${v}`} className={view === v ? "on" : ""} aria-current={view === v ? "page" : undefined} onClick={nav(v)}>
             <Icon d={ICONS[v]!} /><span>{v === "paper" ? "Paper" : v === "picks" ? "Picks" : v === "trades" ? "My trades" : VIEW_LABEL[v]}</span>
           </a>
         ))}
@@ -395,7 +463,7 @@ export default function App() {
         <OrderTicket side={ticket} label={inst.label} price={lastPrice} atr={analysis.ind.atr[analysis.ind.atr.length - 1]} setup={setup} account={account} riskPct={riskPct} busy={placing} onClose={() => setTicket(null)} onPlace={placeOrder} />
       )}
 
-      <Quartermaster view={view} go={(v) => go(v as View)} appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} market={{ id: inst.id, label: inst.label, tf }} setup={setup} onOpenMarket={(id, t) => { if (t) setTf(t as Tf); openById(id); }} />
+      <Quartermaster view={view} go={(v) => go(v as View)} appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} market={{ id: inst.id, label: inst.label, tf }} setup={setup} onOpenMarket={(id, t) => { openById(id, t as Tf | undefined); }} />
       {settingsOpen && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="set-h" onKeyDown={(e) => e.key === "Escape" && setSettingsOpen(false)}>
           <div className="sheet">
