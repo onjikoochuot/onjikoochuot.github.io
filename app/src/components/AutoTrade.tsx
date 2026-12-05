@@ -1,3 +1,4 @@
+import { PctBadge } from "./PickCard";
 import { useEffect, useMemo, useState } from "react";
 import ConfirmButton from "./Confirm";
 import { fmt } from "../engine/analyze";
@@ -136,12 +137,13 @@ function Start({ appKey, onStarted }: { appKey: string; onStarted: () => void })
           </div>
         ) : (
           <>
+            <p className="picks-note">Confluence is a rule-check score, not a win chance. The preview does not carry the tested Approval badge, so no row here counts as an approved setup.</p>
             <div className="pick-grid">
               {trades.map((t) => (
                 <article key={t.symbol} className={`card pick ${t.below ? "dim" : ""}`}>
                   <div className="pick-head">
                     <div><h3>{t.label} <span className="sub">{t.tf} chart</span></h3><p className="sub">{t.setup}</p></div>
-                    <div className="pick-badges"><span className={`tag ${t.dir === "long" ? "ok" : "sell"}`}>{t.dir === "long" ? "Buy" : "Sell"}</span><span className="pick-score mono">{t.score}%</span></div>
+                    <div className="pick-badges"><span className={`tag ${t.dir === "long" ? "ok" : "sell"}`}>{t.dir === "long" ? "Buy" : "Sell"}</span><PctBadge approved={false} score={t.score} /></div>
                   </div>
                   <p className="auto-venue"><span className="tag no">{t.broker === "binance" ? "Binance" : "Deriv"} · {t.brokerSymbol}</span>{t.below && <span className="tag watch">Below your bar</span>}</p>
                   <dl className="pick-levels mono">
