@@ -1,0 +1,28 @@
+## default (APPROVED, gap-aware, old half-at-T1 exit as in the published 975/+0.234R figure)
+  all             n= 976 win=43.0% avgR=+0.232 t=+5.03 cl-t=+3.90
+  older 70%       n= 662 win=42.7% avgR=+0.204 t=+3.75 cl-t=+3.24
+  newest 30%      n= 314 win=43.6% avgR=+0.292 t=+3.37 cl-t=+2.40
+  stocks/indices  n= 822 win=43.7% avgR=+0.210 t=+4.28 cl-t=+3.40
+  commodities     n= 154 win=39.6% avgR=+0.353 t=+2.67 cl-t=+2.26
+  all, live T2-only exit  n= 976 win=43.0% avgR=+0.255 t=+5.20 cl-t=+4.11
+  older    live exit      n= 662 win=42.7% avgR=+0.223 t=+3.89 cl-t=+3.40
+  newest   live exit      n= 314 win=43.6% avgR=+0.322 t=+3.47 cl-t=+2.50
+  bar (>=100 trades, t>=2 both halves, both types positive): PASS
+## complete (APPROVED, gap-aware, old half-at-T1 exit as in the published 975/+0.234R figure)
+  all             n= 977 win=43.1% avgR=+0.233 t=+5.05 cl-t=+3.91
+  older 70%       n= 663 win=42.8% avgR=+0.205 t=+3.77 cl-t=+3.26
+  newest 30%      n= 314 win=43.6% avgR=+0.292 t=+3.37 cl-t=+2.40
+  stocks/indices  n= 823 win=43.7% avgR=+0.210 t=+4.30 cl-t=+3.42
+  commodities     n= 154 win=39.6% avgR=+0.353 t=+2.67 cl-t=+2.26
+  all, live T2-only exit  n= 977 win=43.1% avgR=+0.256 t=+5.22 cl-t=+4.12
+  older    live exit      n= 663 win=42.8% avgR=+0.224 t=+3.91 cl-t=+3.42
+  newest   live exit      n= 314 win=43.6% avgR=+0.322 t=+3.47 cl-t=+2.50
+  bar (>=100 trades, t>=2 both halves, both types positive): PASS
+## Paired: shared entries 976; only default 0; only complete 1
+  only default:  n=0
+  only complete: n=1
+  shared, rNet differs between variants (same entry, different exit path)? 0
+  older: avgR default +0.204 (n=662) vs complete +0.205 (n=663); diff +0.001
+  newest: avgR default +0.292 (n=314) vs complete +0.292 (n=314); diff +0.000
+  older: complete - default = +0.001R, Welch SE 0.077, t +0.01
+  newest: complete - default = +0.000R, Welch SE 0.122, t +0.00

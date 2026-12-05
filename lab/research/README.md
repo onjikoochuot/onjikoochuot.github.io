@@ -231,3 +231,18 @@ Adding **max 2 per group** keeps 527 of the trades at +0.27–0.30R per trade (c
 Paper cap 25 without a group limit: 32–34% drawdown, so this is unsafe. Monte Carlo (cap 5 + group 2, shuffled, 10% of winners dropped, costs doubled): 95th-percentile drawdown 13.5% at 0.5% risk (ok); 25.6% at 1% risk (FLAG).
 Decision: paper only, a separate 'uptrend' account, 0.5% risk, max 5 open, max 2 per sector group, stocks/indices/funds only, financing exclusions applied. Real money stays off.
 Caveat: under the same management, wave-3 timing ≈ random uptrend entries (randbench), so this is the same exit edge at a higher frequency, not a new edge.
+
+## 2026-12-05 — Higher timeframe from COMPLETE chunks only (`htfCompleteOnly`): DROPPED (no effect, nothing to ship)
+Question: `analyze()` builds the higher-timeframe trend with `aggregate(c, HTF_FACTOR[tf])`, whose last chunk is usually unfinished (fewer than 7 daily bars). Does using only completed higher bars change the tested edge?
+Method: opt-in `AnalyzeOpts.htfCompleteOnly` (default false = byte-identical; when true and no htfCandles are passed, drop the trailing `c.length % factor` bars before aggregating; fewer than 30 HTF bars falls back). `lab/htfstudy.ts` replays the 47 edge markets twice exactly like gapstudy (15y daily, APPROVED, gap-aware, one trade at a time, old half-at-T1 exit to match the published figures); stats by `lab/htf_bar.py`; full output `htf-complete-2026-12-05.txt`.
+Decision rule (set before running): ship as default ONLY if it passes the bar (both halves >= 100 trades, t >= 2, positive in both market types) AND is not worse than the default by more than noise on avgR in both halves; otherwise keep the default.
+Baseline reproduction: default n=976 (published 975; the extra trade is from uncommitted engine edits in the working tree), 43.0% wins, +0.232R, newest 30% +0.292R (published +0.304R). Matches.
+| | default | complete-only |
+|---|---|---|
+| all | n=976, 43.0%, +0.232R, t 5.03 | n=977, 43.1%, +0.233R, t 5.05 |
+| older 70% | n=662, +0.204R, t 3.75 | n=663, +0.205R, t 3.77 |
+| newest 30% | n=314, +0.292R, t 3.37 | n=314, +0.292R, t 3.37 |
+| stocks/indices | n=822, +0.210R | n=823, +0.210R |
+| commodities | n=154, +0.353R | n=154, +0.353R |
+Paired: 976 shared entries with identical outcomes, 0 only in default, 1 only in complete-only. Difference older +0.001R (t 0.01), newest +0.000R (t 0.00).
+Result: DROPPED. Both pass the bar, but they are the same: only 1 of 976 approvals changed, so there is no measurable gain (the higher-timeframe check carries weight 3 and rarely flips an approval). The option stays in the code (default off) for research and the rule is unchanged. Consider adopting it later purely as hygiene (no look-ahead concern either way) since it costs nothing.

@@ -113,7 +113,8 @@ function finish(ctx: Ctx, baseIn: Omit<Setup, "score" | "hardFail" | "rr1" | "rr
   const risk = entry - base.stop;
   const rr1 = risk > 0 ? (base.target1 - entry) / risk : 0;
   const rr2 = risk > 0 ? (base.target2 - entry) / risk : 0;
-  const stale = base.triggered && (lastClose >= base.target1 || (trig.at >= 0 && n - 1 - trig.at > 25));
+  // stale: the move has mostly happened, or (not triggered yet) the entry level already sits at or beyond target 1, so there is no reward left
+  const stale = base.triggered ? (lastClose >= base.target1 || (trig.at >= 0 && n - 1 - trig.at > 25)) : entry >= base.target1;
   const checks: Check[] = [...base.checks,
     { id: "rr", group: "Risk", weight: 2, hard: false, label: `Reward is at least ${MIN_RR}× the risk to target 1`, pass: rr1 >= MIN_RR, detail: `Risk ${risk.toPrecision(5)} per unit, reward to target 1 is ${rr1.toFixed(2)}R (target 2: ${rr2.toFixed(2)}R).`, source: `${WY}, ch. 27 position management (app policy: ${MIN_RR}R minimum)` },
     { id: "trigger", group: "Risk", weight: 3, hard: false, label: "Entry trigger has fired", pass: base.triggered, detail: base.triggerNote, source: `${WY}, ch. 27 "significant bar" and "reversal of movement"` },
@@ -322,7 +323,7 @@ function setupsForDegree(ctx: Ctx, pv: Pivot[]): Setup[] {
       let T1 = p4.p, T2 = p5.p + 0.618 * (p0.p - p5.p);
       if (failure5) { T1 = p4.p; T2 = p0.p; }
       else if (longest === 1) { T1 = p4.p; T2 = p1.p + 0.5 * (p2.p - p1.p); }
-      else if (longest === 5) { T1 = p5.p + 0.618 * w5; T2 = p4.p + 0.5 * w4; }
+      else if (longest === 5) { T1 = p5.p + 0.618 * w5; T2 = p4.p; } // 5th extension: at least 61.8% of wave 5, then all of it back to the end of wave 4 (was p4 + half of wave 4: above wave 4's own high)
       const checks: Check[] = [
         { id: "e-w2", group: "Neely: essential", hard: true, weight: 1, label: "Wave 2 never retraces all of wave 1", pass: p2.p < p0.p, detail: `Wave 2 retraced ${pct(w2 / w1)}.`, source: N("5-2, rule 3") },
         { id: "e-w3", group: "Neely: essential", hard: true, weight: 1, label: "Wave 3 is longer than wave 2", pass: w3 > w2, detail: `Wave 3 is ${pct(w3 / w2)} of wave 2.`, source: N("5-2, rule 4") },
@@ -417,13 +418,18 @@ function experimentalEdge(s: Pick<Setup, "degree">, close: number, atr: number):
 }
 
 /** Options for research: which wave degrees to count (default: the three live degrees). */
-export type AnalyzeOpts = { degrees?: { key: string; name: string; mult: number }[] };
+export type AnalyzeOpts = { degrees?: { key: string; name: string; mult: number }[]; /** Research (default false): build the higher-timeframe trend from COMPLETE chunks only (drop the unfinished trailing chunk). Lab result 2026-12-05 in lab/research/README.md. */ htfCompleteOnly?: boolean };
 export function analyze(c: Candle[], tf: Tf, htfCandles?: Candle[], symbol?: string, opts: AnalyzeOpts = {}): Analysis {
   const ind = computeIndicators(c);
   const mc = mirror(c);
   const indM = computeIndicators(mc);
   const wy = readWyckoff(c, ind.atr);
-  const htf = htfTrend(htfCandles && htfCandles.length >= 30 ? htfCandles : aggregate(c, HTF_FACTOR[tf]));
+  let htfSeries = htfCandles && htfCandles.length >= 30 ? htfCandles : aggregate(c, HTF_FACTOR[tf]);
+  if (opts.htfCompleteOnly && !(htfCandles && htfCandles.length >= 30)) {
+    const f = HTF_FACTOR[tf], complete = aggregate(c.slice(0, c.length - (c.length % f)), f);
+    if (complete.length >= 30) htfSeries = complete;
+  }
+  const htf = htfTrend(htfSeries);
   const useVol = wy.volumeUsable;
   const setups: Setup[] = [];
   const pivotsByDegree: Record<string, Pivot[]> = {};
@@ -433,7 +439,7 @@ export function analyze(c: Candle[], tf: Tf, htfCandles?: Candle[], symbol?: str
     const base = { atr: ind.atr, useVol, wy, htf: htf.dir, degreeName: d.name, degreeKey: d.key };
     for (const s of setupsForDegree({ ...base, c, ind, dir: "long", wyBias: wy.bias }, pvUp)) setups.push(s);
     const pvDn = monowaves(mc, ind.atr, d.mult);
-    for (const s of setupsForDegree({ ...base, c: mc, ind: indM, dir: "short", wyBias: wy.bias === null ? null : wy.bias === "long" ? "short" : "long", htf: htf.dir === null ? null : htf.dir === "long" ? "short" : "long" }, pvDn)) {
+    for (const s of setupsForDegree({ ...base, c: mc, ind: indM, dir: "short", wyBias: wy.bias, htf: htf.dir }, pvDn)) {
       // un-mirror prices for shorts
       setups.push({ ...s, dir: "short", id: s.id + "-s", entry: -s.entry, stop: -s.stop, invalidation: -s.invalidation, target1: -s.target1, target2: -s.target2, labels: s.labels.map((l) => ({ ...l, p: -l.p })) });
     }

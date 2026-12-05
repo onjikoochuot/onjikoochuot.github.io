@@ -441,3 +441,4 @@
 {"date": "2026-12-05", "system": "daily-money", "source": "dmlab", "trial": "exit|4h|F5", "n": 3594, "avgR": -0.0841, "sharpe": -0.0658, "t": -3.944, "tOld": -3.637, "tNew": -1.655, "kept": false}
 {"date": "2026-12-05", "system": "daily-money", "source": "dmlab", "trial": "exit|4h|T", "n": 3212, "avgR": -0.0477, "sharpe": -0.0955, "t": -5.413, "tOld": -4.728, "tNew": -2.675, "kept": false}
 {"date": "2026-12-05", "system": "daily-money", "source": "dmlab", "trial": "exit|4h|V", "n": 3299, "avgR": -0.07, "sharpe": -0.09, "t": -5.169, "tOld": -4.586, "tNew": -2.444, "kept": false}
+{"date": "2026-12-05", "system": "daily", "source": "htfstudy", "trial": "HTF from complete chunks only (htfCompleteOnly)", "n": 977, "avgR": 0.233, "sharpe": null, "t": 5.05, "tOld": 3.77, "tNew": 3.37, "kept": false}
