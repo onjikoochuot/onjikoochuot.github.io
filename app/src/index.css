@@ -60,6 +60,7 @@ html[data-theme="dark"] .theme-toggle::before { border-bottom-color: #FFFFFF; }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
+html, body { overscroll-behavior-y: contain; } /* the app does its own pull-to-refresh; no second browser reload */
 body { background: var(--abyss); color: var(--foam); font: 400 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
@@ -829,3 +830,25 @@ body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; poi
 
 /* Daily Money: the "Try a trade" button sits on its own line instead of squeezing into the sentence */
 @media (max-width: 760px) { .dm p.sub .btn { display: block; margin-top: 8px; } }
+
+/* Refresh button, "Updated" note and pull-to-refresh */
+.refresh-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--mist); cursor: pointer; }
+.refresh-btn:hover { color: var(--foam); background: var(--hull-2); }
+.refresh-btn.spin svg { animation: rf-spin .8s linear infinite; }
+@keyframes rf-spin { to { transform: rotate(360deg); } }
+.settings-btn .st-icon { display: none; }
+.upd-toast { position: fixed; z-index: 30; top: calc(60px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: var(--hull-2); border: 1px solid var(--rule); color: var(--foam); font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.25); pointer-events: none; }
+.ptr { position: fixed; z-index: 4; left: 50%; top: calc(52px + env(safe-area-inset-top)); width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--hull-2); border: 1px solid var(--rule); color: var(--foam); box-shadow: 0 3px 10px rgba(0,0,0,.25); transform: translate(-50%, -46px); opacity: 0; pointer-events: none; will-change: transform; }
+.ptr svg { grid-area: 1 / 1; width: 20px; height: 20px; }
+.ptr .ptr-spin { display: none; }
+.ptr[data-state="ready"] .ptr-arrow, .ptr[data-state="busy"] .ptr-arrow { display: none; }
+.ptr[data-state="ready"] .ptr-spin, .ptr[data-state="busy"] .ptr-spin { display: block; }
+.ptr[data-state="busy"] .ptr-spin { animation: rf-spin .8s linear infinite; }
+@media (min-width: 761px) { .ptr { top: 56px; } }
+@media (prefers-reduced-motion: reduce) { .refresh-btn.spin svg, .ptr[data-state="busy"] .ptr-spin { animation: none; opacity: .6; } }
+@media (max-width: 760px) {
+  .top .refresh-btn { width: 40px; height: 40px; }
+  .top .settings-btn { width: 40px; padding: 0; justify-content: center; }
+  .top .settings-btn .st-label { display: none; }
+  .top .settings-btn .st-icon { display: block; }
+}

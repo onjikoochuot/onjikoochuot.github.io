@@ -33,3 +33,5 @@ export function shared<T>(key: string, ttl: number, fn: () => Promise<T>): Promi
 }
 /** Drop shared results whose key starts with `prefix` (after anything that changes them). */
 export function forget(prefix: string) { for (const k of [...memo.keys()]) if (k.startsWith(prefix)) memo.delete(k); }
+/** Forget every shared result (used by the Refresh button so the next request goes to the server). */
+export function clearShared() { memo.clear(); }
