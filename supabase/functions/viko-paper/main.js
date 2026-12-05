@@ -487,7 +487,7 @@ function marketGroup(symbol, market) {
 }
 
 // supabase/functions/viko-paper/index.ts
-import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@220e67bb476fa6ddc8b6b14db96860898a2160b7/supabase/functions/viko-paper/engine.js";
+import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@8d84b7a230df92105a0ba9d5a1ddbb96a8fa0d57/supabase/functions/viko-paper/engine.js";
 var { analyze, makeTip } = ENGINE;
 var CORS = {
   "Access-Control-Allow-Origin": "*",

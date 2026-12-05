@@ -17,7 +17,7 @@ import { costsFor, financingPct, marketFill, setFinancing } from "./costs.ts";
 import { candles, quotes, sha256, type Candle, type Tf } from "./market.ts";
 import { marketGroup, uptrendMarket, UPTREND_MAX_OPEN, UPTREND_MAX_PER_GROUP, UPTREND_NAME } from "./uptrend.ts"; // Uptrend rule paper test (app/src/engine/uptrend.ts)
 // @ts-ignore engine bundle (scripts/build-functions.sh), pinned to a commit
-import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@220e67bb476fa6ddc8b6b14db96860898a2160b7/supabase/functions/viko-paper/engine.js";
+import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@8d84b7a230df92105a0ba9d5a1ddbb96a8fa0d57/supabase/functions/viko-paper/engine.js";
 const { analyze, makeTip } = ENGINE;
 
 const CORS = {

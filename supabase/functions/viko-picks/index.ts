@@ -7,7 +7,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { candles, sha256, TF, type Memo, type Tf } from "./market.ts";
 // @ts-ignore engine bundle, pinned to a commit (built by scripts/build-functions.sh)
-import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@220e67bb476fa6ddc8b6b14db96860898a2160b7/supabase/functions/viko-paper/engine.js";
+import * as ENGINE from "https://cdn.jsdelivr.net/gh/onjikoochuot/onjikoochuot.github.io@8d84b7a230df92105a0ba9d5a1ddbb96a8fa0d57/supabase/functions/viko-paper/engine.js";
 const { analyze } = ENGINE;
 /** Load your broker's financing exclusions (viko-auto /financing) so the scanner never approves a market financing has pushed out of the edge. */
 async function loadFinancing(db: any) { const { data } = await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle(); (ENGINE as any).setFinancingExcluded?.((data?.v as any)?.excluded ?? {}); (ENGINE as any).setFinancing?.(Object.fromEntries(Object.entries((data?.v as any)?.rates ?? {}).map(([k, v]: [string, any]) => [k, v?.annual ?? null]))); }
