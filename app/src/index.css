@@ -826,3 +826,6 @@ body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; poi
   .main .btn, .main .btn.small { min-height: 40px; }
   .main label.check { min-height: 40px; align-items: center; }
 }
+
+/* Daily Money: the "Try a trade" button sits on its own line instead of squeezing into the sentence */
+@media (max-width: 760px) { .dm p.sub .btn { display: block; margin-top: 8px; } }
