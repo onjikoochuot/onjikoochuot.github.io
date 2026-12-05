@@ -1,17 +1,18 @@
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { join, extname } from "node:path";
-const dist = new URL("../dist/", import.meta.url).pathname;
+const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" };
-const srv = createServer((q, r) => { let p = join(dist, q.url.split("?")[0]); if (!existsSync(p) || p.endsWith("/")) p = join(dist, "index.html"); r.writeHead(200, { "content-type": types[extname(p)] ?? "text/plain" }); r.end(readFileSync(p)); }).listen(4329);
+const srv = createServer((q, r) => { let p = join(dist, q.url.split("?")[0]); if (!existsSync(p) || p.endsWith("/") || p.endsWith("\\")) p = join(dist, "index.html"); r.writeHead(200, { "content-type": types[extname(p)] ?? "text/plain" }); r.end(readFileSync(p)); }).listen(4329);
 const now = Date.now(), iso = (ms) => new Date(ms).toISOString();
 const mk = (symbol, label, market, tf, dir, score, e) => { const st = dir === "long" ? e * 0.97 : e * 1.03, t1 = dir === "long" ? e * 1.06 : e * 0.94, t2 = dir === "long" ? e * 1.1 : e * 0.9;
   return { symbol, label, market, tf, price: e, candle_t: Math.floor(now / 1000) - 300, scanned_at: iso(now - 4 * 60e3), verdict: "APPROVED", dir, score, hard_fail: false, triggered: true, rr1: 2, news_warn: null,
     setup: { name: "Wave 3 entry", degree: "Minor", dir, entry: e, stop: st, invalidation: st, target1: t1, target2: t2, score, verdict: "APPROVED", hardFail: false, triggered: true, rr1: 2, rr2: 3.3, expectBars: 6, edge: { ok: !String(symbol).endsWith("=X") && !String(symbol).startsWith("crypto:"), why: "test" } } }; };
 const rows = [mk("yahoo:TGT", "TGT", "Stocks", "30m", "long", 93, 168.78), mk("yahoo:HD", "HD", "Stocks", "1d", "long", 87, 405.2), mk("yahoo:GC=F", "Gold", "Commodities", "1d", "long", 85, 4012.5)];
 const opened = [];
-const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome" });
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome" });
 const errs = [];
 const ctx = await b.newContext({ viewport: { width: 1300, height: 950 } });
 await ctx.addInitScript(() => { localStorage.setItem("viko:jkey", JSON.stringify("test-key")); localStorage.setItem("viko:picksBar", "80"); localStorage.setItem("viko:picksTab", JSON.stringify("top")); });
