@@ -780,3 +780,10 @@ html[data-theme="light"] .btn.bn-btn { border-color: #8A6416; color: #8A6416; }
 .dm .tbl-wrap { overflow-x: auto; }
 .dm-big { font-size: 1.3rem; }
 .dm-how ul { padding-left: 18px; display: grid; gap: 8px; }
+
+/* QM button on phones: a small pill that lives in a reserved slot at the right end of the bottom bar, so it is never on top of the page content; hidden while a sheet or panel is open */
+body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; pointer-events: none; }
+@media (max-width: 760px) {
+  .bottom-nav { padding-right: 68px; }
+  .qm-fab { width: 52px; height: 40px; border-radius: 999px; font-size: 14px; right: 8px; bottom: calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+}
