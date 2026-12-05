@@ -38,6 +38,7 @@ import TryTrades from "./components/TryTrades";
 import ConfirmButton from "./components/Confirm";
 import { every } from "./lib/poll";
 import { installHScroll } from "./lib/hscroll";
+import { activeTab, BOTTOM_TABS } from "./lib/nav";
 
 const TFS: Tf[] = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 const TF_LABEL: Record<Tf, string> = { "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "2h": "2 hours", "4h": "4 hours", "1d": "Daily", "1w": "Weekly", "1M": "Monthly" };
@@ -334,12 +335,12 @@ export default function App() {
       </div>
 
       <nav className="bottom-nav" aria-label="Main">
-        {(["analyse", "picks", "trades", "paper"] as const).map((v) => (
+        {BOTTOM_TABS.map((v) => (
           <a key={v} href={`#${v}`} className={view === v ? "on" : ""} aria-current={view === v ? "page" : undefined} onClick={() => go(v)}>
             <Icon d={ICONS[v]!} /><span>{v === "paper" ? "Paper" : v === "picks" ? "Picks" : v === "trades" ? "My trades" : VIEW_LABEL[v]}</span>
           </a>
         ))}
-        <button className={["approve", "plan", "auto", "top", "alerts", "guide", "brokers", "markets", "scan", "backtest", "record", "journal", "rules", "dm"].includes(view) ? "on" : ""} onClick={() => setMoreOpen(true)} aria-haspopup="dialog"><Icon d={ICONS.more!} /><span>More</span></button>
+        <button className={activeTab(view) === "more" ? "on" : ""} aria-current={activeTab(view) === "more" ? "page" : undefined} onClick={() => setMoreOpen(true)} aria-haspopup="dialog" aria-expanded={moreOpen}><Icon d={ICONS.more!} /><span>More</span></button>
       </nav>
 
       {moreOpen && (
