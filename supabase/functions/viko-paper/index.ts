@@ -534,6 +534,13 @@ async function editPending(db: DB, b: any) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Daily usage guard (migration 20261205_usage_guard.sql): one cheap RPC per request; fails open if the guard is unavailable.
+  // Safety routes still run over the cap (counted, never blocked): tick (stops and targets), close, pending-cancel, pending-skip.
+  {
+    const r0 = new URL(req.url).pathname.split("/").filter(Boolean).pop() ?? "";
+    const over = await db.rpc("viko_usage_hit", { p_fn: "viko-paper" }).then(({ data, error }: any) => !error && data === false, () => false);
+    if (over && !["tick", "close", "pending-cancel", "pending-skip"].includes(r0)) return json({ error: "Daily usage limit reached; paused until tomorrow (UTC)." }, 429);
+  }
   // Your broker's overnight financing (viko-auto /financing): charged on paper closes and used to exclude markets from approval.
   await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle().then(({ data }: any) => { const v = data?.v ?? {}; setFinancing(Object.fromEntries(Object.entries(v.rates ?? {}).map(([k, x]: [string, any]) => [k, x?.annual ?? null]))); (ENGINE as any).setFinancingExcluded?.(v.excluded ?? {}); }, () => {});
   if (!(await authed(req, db))) return json({ error: "Your app key is missing or wrong. Add it in Settings." }, 401);

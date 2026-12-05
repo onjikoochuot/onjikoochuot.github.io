@@ -82,6 +82,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
+  // Daily usage guard (migration 20261205_usage_guard.sql): one cheap RPC per request; fails open if the guard is unavailable.
+  // "scan" is already counted (and budgeted) by viko_private.scan_minute() before it fires, so it is not counted twice here.
+  if (route !== "scan") {
+    const over = await db.rpc("viko_usage_hit", { p_fn: "viko-picks" }).then(({ data, error }: any) => !error && data === false, () => false);
+    if (over) return json({ error: "Daily usage limit reached; paused until tomorrow (UTC)." }, 429);
+  }
 
   if (route === "list") {
     // Closed markets keep their daily/weekly/monthly rows fresh (re-read every 2-24 h); their short-timeframe rows

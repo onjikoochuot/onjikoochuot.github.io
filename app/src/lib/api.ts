@@ -129,10 +129,13 @@ export async function searchSymbols(q: string): Promise<Instrument[]> {
 
 export type JournalRow = { id: string; created_at: string; symbol: string; timeframe: string; direction: string; verdict: string; score: number; entry: number; stop: number; target1: number; target2: number | null; rr: number; setup: string; outcome: string; notes: string };
 
+// A key the server already rejected (401) is not sent again until the key changes: stops repeat failing calls (usage guard).
+let rejectedJournalKey: string | null = null;
 async function jfetch(key: string, init: RequestInit & { query?: string } = {}) {
+  if (rejectedJournalKey === key) throw new Error("Your app key is missing or wrong. Add it in Settings.");
   const r = await fetch(`${API}/journal${init.query ?? ""}`, { ...init, headers: { "content-type": "application/json", "x-viko-key": key } });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) throw new Error("Your app key is missing or wrong. Add it in Settings.");
+  if (r.status === 401) { rejectedJournalKey = key; throw new Error("Your app key is missing or wrong. Add it in Settings."); }
   if (!r.ok) throw new Error(j.error ?? "Journal request failed.");
   return j;
 }

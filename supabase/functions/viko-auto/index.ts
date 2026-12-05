@@ -1169,6 +1169,13 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const url = new URL(req.url);
   const rt = url.pathname.split("/").filter(Boolean).pop();
+  // Daily usage guard (migration 20261205_usage_guard.sql): one cheap RPC per request; fails open if the guard is unavailable.
+  // Safety routes are counted but never blocked: manage (stops, trailing, closes), close, close-check, deriv-close, limits, state?refresh (runs manage).
+  {
+    const over = await db.rpc("viko_usage_hit", { p_fn: "viko-auto" }).then(({ data, error }: any) => !error && data === false, () => false);
+    const safety = ["manage", "close", "close-check", "deriv-close", "limits"].includes(rt ?? "") || (rt === "state" && !!url.searchParams.get("refresh"));
+    if (over && !safety) return json({ error: "Daily usage limit reached; paused until tomorrow (UTC)." }, 429);
+  }
   try {
     if (rt === "markets") {
       const { data } = await db.from("viko_picks").select("symbol,market").eq("tf", "1d");

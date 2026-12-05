@@ -207,6 +207,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
+  if (route !== "scan") {
+    const over = await db.rpc("viko_usage_hit", { p_fn: "viko-picks" }).then(({ data, error }) => !error && data === false, () => false);
+    if (over) return json({ error: "Daily usage limit reached; paused until tomorrow (UTC)." }, 429);
+  }
   if (route === "list") {
     const since = (h) => new Date(Date.now() - h * 36e5).toISOString();
     const data = [];

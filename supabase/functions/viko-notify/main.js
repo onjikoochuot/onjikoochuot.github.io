@@ -211,6 +211,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
   const rt = new URL(req.url).pathname.split("/").filter(Boolean).pop();
+  {
+    const over = await db.rpc("viko_usage_hit", { p_fn: "viko-notify" }).then(({ data, error }) => !error && data === false, () => false);
+    if (over && rt !== "send") return json({ error: "Daily usage limit reached; paused until tomorrow (UTC)." }, 429);
+  }
   try {
     if (rt === "public-key") return json({ key: (await vapidKeysFrom(keysFromDb(db)))?.pub ?? "" });
     if (rt === "send") {

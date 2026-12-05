@@ -1,6 +1,7 @@
 // Viko news & events. POST /viko-news  {symbol, name, market, tf, technical?:{verdict,dir,score,setup,price}}
 // Returns fresh headlines with a sentiment score, upcoming market-moving events, and a plain-English opinion.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -143,6 +144,12 @@ const cache = new Map<string, { at: number; body: unknown }>();
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  // Daily usage guard (migration 20261205_usage_guard.sql): one cheap RPC; fails open if the guard is unavailable.
+  try {
+    const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data, error } = await db.rpc("viko_usage_hit", { p_fn: "viko-news" });
+    if (!error && data === false) return json({ error: "Daily usage limit reached; paused until tomorrow (UTC)." }, 429);
+  } catch { /* guard unavailable: carry on */ }
   try {
     const b = await req.json();
     const symbol = String(b.symbol ?? ""), name = String(b.name ?? "").slice(0, 60), market = String(b.market ?? "Stocks"), tf = String(b.tf ?? "1d");

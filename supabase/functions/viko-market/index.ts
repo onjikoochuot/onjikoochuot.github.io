@@ -22,8 +22,15 @@ async function auth(req: Request, db: ReturnType<typeof createClient>) {
   return !!data && data.v === (await sha256(given));
 }
 
+// Daily usage guard (migration 20261205_usage_guard.sql): one cheap RPC per request; fails open if the guard is unavailable.
+async function overCap(db: ReturnType<typeof createClient>, fn: string) {
+  try { const { data, error } = await db.rpc("viko_usage_hit", { p_fn: fn }); return !error && data === false; } catch { return false; }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  if (await overCap(db, "viko-market")) return json({ error: "Daily usage limit reached; paused until tomorrow (UTC)." }, 429);
   const url = new URL(req.url);
   const route = url.pathname.split("/").filter(Boolean).pop();
   try {
@@ -45,7 +52,6 @@ Deno.serve(async (req) => {
       return json({ quotes: (j.quotes ?? []).filter((x: any) => x.symbol).map((x: any) => ({ symbol: x.symbol, name: x.shortname ?? x.longname ?? x.symbol, type: x.quoteType })) });
     }
     if (route === "journal") {
-      const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
       if (!(await auth(req, db))) return json({ error: "journal key required" }, 401);
       if (req.method === "GET") {
         const { data, error } = await db.from("viko_signals").select("*").order("created_at", { ascending: false }).limit(200);

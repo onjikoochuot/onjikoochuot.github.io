@@ -1042,6 +1042,11 @@ async function editPending(db, b) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+  {
+    const r0 = new URL(req.url).pathname.split("/").filter(Boolean).pop() ?? "";
+    const over = await db.rpc("viko_usage_hit", { p_fn: "viko-paper" }).then(({ data, error }) => !error && data === false, () => false);
+    if (over && !["tick", "close", "pending-cancel", "pending-skip"].includes(r0)) return json({ error: "Daily usage limit reached; paused until tomorrow (UTC)." }, 429);
+  }
   await db.from("viko_settings").select("v").eq("k", "financing").maybeSingle().then(({ data }) => {
     const v = data?.v ?? {};
     setFinancing(Object.fromEntries(Object.entries(v.rates ?? {}).map(([k, x]) => [k, x?.annual ?? null])));

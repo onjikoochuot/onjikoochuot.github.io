@@ -11,9 +11,11 @@ function assertAlmostEquals(a: number, b: number, eps = 1e-7) { if (Math.abs(a -
 Deno.env.set("BINANCE_DEMO_KEY", "k"); Deno.env.set("BINANCE_DEMO_SECRET", "s");
 Deno.env.set("BYBIT_DEMO_KEY", "k"); Deno.env.set("BYBIT_DEMO_SECRET", "s");
 Deno.env.set("METAAPI_TOKEN", "t"); Deno.env.set("METAAPI_ACCOUNT_DEMO", "acc");
-(Deno as any).serve = () => ({ finished: Promise.resolve(), shutdown() {} });
+const handlers: any[] = [];
+(Deno as any).serve = (h: any) => { handlers.push(h); return { finished: Promise.resolve(), shutdown() {} }; };
 const auto: any = await import("../viko-auto/index.ts");
 const paper: any = await import("../viko-paper/index.ts");
+const [autoHandler, paperHandler] = handlers;
 
 const J = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json" } });
 function fakeDb(rows: Record<string, any> = {}) {
@@ -298,7 +300,7 @@ Deno.test("Lab rule: paper size is by risk (at most 0.5% of the balance), an amo
   const riskUsd = ins.qty * Math.abs(ins.entry - ins.stop);
   assertAlmostEquals(riskUsd, 50, 1e-6); // 0.5% of 10,000 even though the account setting says 1% and the amount says $5,000
   const days = (Date.parse(ins.close_by) - Date.now()) / 86400000;
-  assert(days > 83 && days < 87, `60 trading days is ~84 calendar days, got ${days.toFixed(1)}`);
+  assert(days >= 82 && days <= 87, `60 trading days is 82-87 calendar days (depends on the weekday it starts), got ${days.toFixed(1)}`);
   assertEquals(new Date(paper.afterTradingDays(Date.UTC(2026, 11, 4), 1)).getUTCDay(), 1, "a Friday + 1 trading day is Monday");
 });
 
@@ -465,4 +467,26 @@ Deno.test("Uptrend test: at most 5 open in total, and nothing happens while uptr
   db = fakeDb({ viko_paper_account: { ...upAcc, uptrend_test: false }, "viko_picks[]": picks, "viko_paper_trades[]": [] });
   assertEquals(await paper.uptrendPass(db, true), []);
   assertEquals(upInserts(db).length, 0);
+});
+
+// ---------------------------------------------------------------- Daily usage guard
+Deno.test("Usage guard: over the daily cap normal routes get 429, safety routes (manage, close, tick) still run", async () => {
+  const mk = (over: boolean) => { const db: any = fakeDb(); db.rpc = (fn: string) => { db.rpcs.push(fn); return Promise.resolve({ data: !over, error: null }); }; db.rpcs = []; (globalThis as any).__fakeDb = db; return db; };
+  const call = (h: any, name: string, route: string, q = "") => h(new Request(`https://x.test/functions/v1/${name}/${route}${q}`, { method: "POST", body: "{}" }));
+  const db = mk(true);
+  for (const [h, name, normal, safety] of [[autoHandler, "viko-auto", ["state", "preview", "start"], ["manage", "close", "close-check", "deriv-close", "limits"]], [paperHandler, "viko-paper", ["state", "pending-list", "open"], ["tick", "close", "pending-cancel"]]] as any[]) {
+    for (const r of normal) { const res = await call(h, name, r); assertEquals(res.status, 429, `${name}/${r}`); assertEquals((await res.json()).error, "Daily usage limit reached; paused until tomorrow (UTC)."); }
+    for (const r of safety) { const res = await call(h, name, r); assert(res.status !== 429, `${name}/${r} must not be blocked by the guard`); }
+  }
+  assert((await call(autoHandler, "viko-auto", "state", "?refresh=1")).status !== 429, "state?refresh runs manage, so it is exempt");
+  assert(db.rpcs.every((f: string) => f === "viko_usage_hit"), "one cheap guard call per request");
+  // under the cap, nothing is blocked by the guard
+  mk(false);
+  assert((await call(autoHandler, "viko-auto", "state")).status !== 429);
+  assert((await call(paperHandler, "viko-paper", "state")).status !== 429);
+  // OPTIONS preflights are not counted
+  const db2 = mk(true);
+  assertEquals((await autoHandler(new Request("https://x.test/functions/v1/viko-auto/state", { method: "OPTIONS" }))).status, 200);
+  assertEquals(db2.rpcs.length, 0);
+  (globalThis as any).__fakeDb = null;
 });
