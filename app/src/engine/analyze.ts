@@ -273,12 +273,13 @@ function setupsForDegree(ctx: Ctx, pv: Pivot[]): Setup[] {
       const flat = bRet >= 0.618 && cRel >= 0.382;
       let kind = "Unclassified";
       if (zig) kind = cRel < 0.618 ? "Truncated zigzag" : cRel > 1.618 ? "Elongated zigzag" : "Normal zigzag";
+      else if (flat && bRet > 2) kind = "Not a flat (b over 200% of a)"; // outer bound: a running flat's b is at most about twice wave a; bigger means wave a is part of a larger pattern
       else if (flat) {
         if (bRet > 1) kind = bRet > 1.382 || cLen < bLen ? (pc.p <= pa.p ? "Irregular failure flat" : "Running flat") : cRel > 1.618 ? "Elongated flat" : "Irregular flat";
         else if (bRet >= 0.81) kind = cOfB < 1 ? "C-failure flat" : cOfB > 1.382 ? "Elongated flat" : "Common flat";
         else kind = cOfB < 1 ? "Double-failure flat" : cOfB > 1.382 ? "Elongated flat" : "B-failure flat";
       }
-      const usable = (zig && kind === "Normal zigzag") || (flat && kind !== "Elongated flat");
+      const usable = (zig && kind === "Normal zigzag") || (flat && kind !== "Elongated flat" && bRet <= 2);
       const depth = (s.p - pc.p) / imp;
       const sb = simBalance([{ len: aLen, bars: ta, name: "a" }, { len: bLen, bars: tb, name: "b" }, { len: cLen, bars: tc, name: "c" }]);
       // Stage 1 confirmation (p. 6-3): break of the 0-B trendline in no more time than wave c took.

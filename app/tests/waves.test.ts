@@ -498,6 +498,12 @@ describe("a-b-c correction classification (Neely p.5-17..5-21)", () => {
     console.log("b=1.2, c fails:", kindOf(s));
     expect(kindOf(s)).toBe("Irregular failure flat");
   });
+  it("b over 200% of a is not a flat: e-cls fails (audit: TSLA 2016, gold 2015 had b ~250% of a labelled flat)", () => {
+    const s = mk(2.5, 1.2);
+    expect(kindOf(s)).toBe("Not a flat (b over 200% of a)");
+    expect(chk(s!, "e-cls").pass).toBe(false);
+    expect(s!.verdict).toBe("NO TRADE");
+  });
   it("b > 138.2% of a and c fails to reach a's end -> Running flat", () => {
     const run = mk(1.5, 1.2);
     expect(kindOf(run)).toBe("Running flat");
