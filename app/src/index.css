@@ -787,3 +787,17 @@ body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; poi
   .bottom-nav { padding-right: 68px; }
   .qm-fab { width: 52px; height: 40px; border-radius: 999px; font-size: 14px; right: 8px; bottom: calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 1px 6px rgba(0,0,0,.25); }
 }
+
+/* ---------- Phone polish (Dec 2026): QM button, scroll cues, More menu ---------- */
+/* Scroll cue for horizontal scrollers (lib/hscroll.ts sets class "hscroll" and data-hs = none | start | mid | end). */
+.hscroll { overscroll-behavior-x: contain; }
+.hscroll[data-hs="start"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 30px), rgba(0,0,0,.45)); mask-image: linear-gradient(to right, #000 calc(100% - 30px), rgba(0,0,0,.45)); }
+.hscroll[data-hs="mid"] { -webkit-mask-image: linear-gradient(to right, rgba(0,0,0,.45), #000 30px, #000 calc(100% - 30px), rgba(0,0,0,.45)); mask-image: linear-gradient(to right, rgba(0,0,0,.45), #000 30px, #000 calc(100% - 30px), rgba(0,0,0,.45)); }
+.hscroll[data-hs="end"] { -webkit-mask-image: linear-gradient(to right, rgba(0,0,0,.45), #000 30px); mask-image: linear-gradient(to right, rgba(0,0,0,.45), #000 30px); }
+.seg.hscroll, .chips.hscroll { scroll-snap-type: x proximity; scroll-padding-inline: 24px; }
+.seg.hscroll > *, .chips.hscroll > * { scroll-snap-align: start; }
+.seg.hscroll[data-hs="start"]::after, .seg.hscroll[data-hs="mid"]::after, .chips.hscroll[data-hs="start"]::after, .chips.hscroll[data-hs="mid"]::after {
+  content: "\203A"; position: sticky; right: 0; flex: none; align-self: stretch; width: 24px; margin-left: -24px; display: flex; align-items: center; justify-content: center;
+  color: var(--foam); font: 700 22px/1 var(--sans); pointer-events: none;
+}
+

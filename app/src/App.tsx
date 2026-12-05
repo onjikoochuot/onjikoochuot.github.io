@@ -37,6 +37,7 @@ import DailyMoney from "./components/DailyMoney";
 import TryTrades from "./components/TryTrades";
 import ConfirmButton from "./components/Confirm";
 import { every } from "./lib/poll";
+import { installHScroll } from "./lib/hscroll";
 
 const TFS: Tf[] = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 const TF_LABEL: Record<Tf, string> = { "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "2h": "2 hours", "4h": "4 hours", "1d": "Daily", "1w": "Weekly", "1M": "Monthly" };
@@ -138,6 +139,7 @@ export default function App() {
     return () => { stop(); removeEventListener("focus", check); document.removeEventListener("visibilitychange", onVis); };
   }, []);
   useEffect(() => { const f = () => setView(viewFromHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => installHScroll(), []);
   useEffect(() => { setRealPicks(null); setPaperPicks(null); setBnIdea(null); }, [view]); // a ticket never follows you to another page
   useEffect(() => save("watchlist2", list), [list]);
   useEffect(() => save("ind", ind), [ind]);
