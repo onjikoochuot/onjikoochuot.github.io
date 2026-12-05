@@ -7,6 +7,7 @@ import { isTested } from "../lib/tested";
 import { EDGE_TRACK, trackFor, type Track } from "../lib/edgeTrack";
 import ConfirmButton from "./Confirm";
 import { isFresh } from "./Picks";
+import { PctBadge } from "./PickCard";
 
 /** Live positions allowed at once across everything (MAX_OPEN in viko-auto); paper follows the same limit here. */
 const MAX_OPEN = 5;
@@ -170,7 +171,7 @@ export default function Approve({ appKey, onNeedKey, onOpen, onReal }: { appKey:
               <li key={k} className={`card approve-row${on ? " on" : ""}`}>
                 <label className="pd-check"><input type="checkbox" checked={on} onChange={() => toggle(k)} aria-label={`Select ${r.label}`} /></label>
                 <div className="approve-main">
-                  <button className="link" onClick={() => onOpen(r.symbol, r.tf)}><b>{r.label}</b></button> <span className="sub">{r.market} · Daily · Buy · {s.name} ({s.degree})</span>
+                  <button className="link" onClick={() => onOpen(r.symbol, r.tf)}><b>{r.label}</b></button> <PctBadge approved score={r.score} /> <span className="sub">{r.market} · Daily · Buy · {s.name} ({s.degree})</span>
                   <span className="sub mono">Price {fmt(r.price)} · Stop {fmt(s.stop)} · Target 2 {fmt(s.target2)} · {s.rr2.toFixed(1)}R to target 2</span>
                   <span className="approve-track">Historical win rate <b>{pct(x.track.win)}</b> over <b>{x.track.n.toLocaleString("en-US")}</b> similar past trades · average <b>{x.track.avgR >= 0 ? "+" : ""}{x.track.avgR.toFixed(2)}R</b> after costs · chance of a loss <b>{pct(1 - x.track.win)}</b> · worst losing streak <b>{x.track.worstStreak}</b></span>
                   <span className="sub">Lab group: {x.track.label}</span>
