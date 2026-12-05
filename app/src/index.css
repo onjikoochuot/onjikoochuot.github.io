@@ -801,3 +801,9 @@ body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; poi
   color: var(--foam); font: 700 22px/1 var(--sans); pointer-events: none;
 }
 
+/* Header on phones: every control at least 40px tall, with even spacing */
+@media (max-width: 760px) {
+  .top { gap: 8px; }
+  .top .rail-toggle, .top .btn.ghost { min-height: 40px; }
+  .top .theme-toggle { width: 40px; height: 40px; }
+}
