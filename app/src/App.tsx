@@ -3,7 +3,7 @@ import type { Analysis, Candle, Tf } from "./engine/types";
 import { analyze, fmt, setFinancingExcluded } from "./engine/analyze";
 import { setFinancing } from "./engine/costs";
 import { makeTip, TF_HOURS } from "./engine/layman";
-import { auto, CATALOG, DEFAULT_WATCHLIST, getCandles, getNews, HTF, journal, MARKETS, paper, save, searchSymbols, store, type Instrument, type NewsBrief } from "./lib/api";
+import { auto, CATALOG, DEFAULT_WATCHLIST, getCandles, getNews, journal, MARKETS, paper, save, searchSymbols, store, type Instrument, type NewsBrief } from "./lib/api";
 import { useLiveCandles, useQuotes } from "./lib/live";
 import Chart, { type Indicators } from "./components/Chart";
 import NewsPanel from "./components/NewsPanel";
@@ -98,7 +98,6 @@ export default function App() {
   const [inst, setInst] = useState<Instrument>(() => { const r = readRoute(); return r.id ? instFromId(r.id, store("watchlist2", DEFAULT_WATCHLIST)) : store("inst", DEFAULT_WATCHLIST[0]); });
   const [tf, setTf] = useState<Tf>(() => (readRoute().tf as Tf | undefined) ?? store("tf", "1d"));
   const [base, setBase] = useState<Candle[]>([]);
-  const [htfC, setHtfC] = useState<Candle[] | undefined>();
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -206,10 +205,10 @@ export default function App() {
     setLoading(true); setErr(""); setPick(null); setSaving(""); setNote("");
     try {
       const c = await getCandles(inst.id, tf, fresh);
-      const h = HTF[tf];
-      const hc = h ? await getCandles(inst.id, h, fresh).catch(() => undefined) : undefined;
-      setHtfC(hc); setBase(c);
-      setAnalysis(analyze(c, tf, hc, inst.id));
+      // Higher-timeframe trend: built from these candles inside analyze(), exactly as the scanner, the paper autopilot and the lab
+      // do (passing real weekly candles here made the chart's verdict differ from Picks/Approve for the same market).
+      setBase(c);
+      setAnalysis(analyze(c, tf, undefined, inst.id));
     } catch (e) { setErr((e as Error).message); setAnalysis(null); setBase([]); }
     setLoading(false);
   };
@@ -218,7 +217,7 @@ export default function App() {
   // Live candles; re-run the rulebook on every candle close and at most every 10 s in between.
   const lastRun = useRef(0);
   const liveRef = useRef<Candle[]>([]);
-  const rerun = useCallback(() => { if (liveRef.current.length) { setAnalysis(analyze(liveRef.current, tf, htfC, inst.id)); lastRun.current = Date.now(); } }, [tf, htfC, inst.id]);
+  const rerun = useCallback(() => { if (liveRef.current.length) { setAnalysis(analyze(liveRef.current, tf, undefined, inst.id)); lastRun.current = Date.now(); } }, [tf, inst.id]);
   const { candles, status, tickAt } = useLiveCandles(inst.id, tf, base, rerun);
   liveRef.current = candles;
   // Overnight financing read from the user's MT5 broker: feed it to the engine, then re-run the rulebook.

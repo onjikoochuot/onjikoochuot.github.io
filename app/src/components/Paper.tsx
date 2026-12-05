@@ -96,7 +96,7 @@ export default function Paper({ appKey, onNeedKey, watchlist, onOpenMarket }: { 
             {(["practice", "approved"] as const).map((l) => <button key={l} role="radio" aria-checked={acc.auto_level === l} className={acc.auto_level === l ? "on" : ""} onClick={() => set({ auto_level: l }, "lvl")}>{l === "practice" ? "Practice (65%+, untested)" : "Approved only (tested edge)"}</button>)}
           </div>
           <div className="seg" role="group" aria-label="Timeframes the autopilot scans">
-            {TFS.map((t) => { const on = acc.auto_tfs.includes(t); return <button key={t} aria-pressed={on} className={on ? "on" : ""} disabled={busy === "tf"} onClick={() => set({ auto_tfs: on ? acc.auto_tfs.filter((x) => x !== t) : [...acc.auto_tfs, t] }, "tf")}>{t}</button>; })}
+            {TFS.map((t) => { const on = (acc.auto_tfs ?? []).includes(t); return <button key={t} aria-pressed={on} className={on ? "on" : ""} disabled={busy === "tf"} onClick={() => set({ auto_tfs: on ? acc.auto_tfs.filter((x) => x !== t) : [...acc.auto_tfs, t] }, "tf")}>{t}</button>; })}
           </div>
           <label className="inline">Risk per trade
             <select value={acc.risk_pct} onChange={(e) => set({ risk_pct: Number(e.target.value) }, "risk")}>{[0.5, 1, 1.5, 2].map((r) => <option key={r} value={r}>{r}%</option>)}</select>
