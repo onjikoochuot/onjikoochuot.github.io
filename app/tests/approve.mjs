@@ -61,7 +61,10 @@ await pg.getByRole("button", { name: /Take 2 paper trades/ }).click(); await pg.
 ok(opened.length === 0, "first tap only asks; nothing placed yet");
 await pg.getByRole("button", { name: "No" }).click(); await pg.waitForTimeout(150);
 ok(opened.length === 0, "answering No places nothing");
-await pg.getByRole("button", { name: /Take 2 paper trades/ }).click(); await pg.getByRole("button", { name: "Open them" }).click(); await pg.waitForTimeout(500);
+await pg.getByRole("button", { name: /Take 2 paper trades/ }).click(); await pg.getByRole("button", { name: "Open them" }).click(); await pg.waitForTimeout(300);
+ok(opened.length === 0 && await pg.getByRole("dialog", { name: "Before you open this" }).isVisible(), "the open-warning shows before any paper trade is placed");
+ok(await pg.getByRole("button", { name: "Continue" }).isDisabled(), "Continue stays off until 'I understand' is ticked");
+await pg.getByLabel("I understand").check(); await pg.getByRole("button", { name: "Continue" }).click(); await pg.waitForTimeout(500);
 ok(opened.length === 2 && opened.every((o) => o.amount > 0 && o.amount < 5000 && o.stop === 92), "after Confirm: 2 paper trades at the risk-sized amount, each with a stop-loss");
 // total mode splits
 await pg.getByRole("radio", { name: "Total, split equally" }).click(); await pg.locator('input[aria-label="Amount in dollars"]').fill("400"); await pg.waitForTimeout(150);

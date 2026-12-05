@@ -26,7 +26,7 @@ type Row = { r: PickRow; track: Track; riskShare: number; inSlice: boolean };
  * Approve trades: only setups that pass the tested edge (and, when the lab has proven it, the best slice),
  * each with its lab track record. You pick which to take and how much to put on each; nothing is placed until you confirm.
  */
-export default function Approve({ appKey, onNeedKey, onOpen, onReal }: { appKey: string; onNeedKey: () => void; onOpen: (id: string, tf: string) => void; onReal: (p: AutoPick[]) => void }) {
+export default function Approve({ appKey, onNeedKey, onOpen, onReal, paperGate }: { appKey: string; onNeedKey: () => void; onOpen: (id: string, tf: string) => void; onReal: (p: AutoPick[]) => void; /** shows the open-warning (once per session for paper) before go() */ paperGate?: (go: () => void) => void }) {
   const [rows, setRows] = useState<PickRow[]>([]);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
@@ -95,8 +95,8 @@ export default function Approve({ appKey, onNeedKey, onOpen, onReal }: { appKey:
   const overMax = account === "paper" && chosen.length > room;
 
   const toggle = (k: string) => setSel((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n; });
-  const placePaper = async (list: { x: Row; amt: number }[]) => {
-    if (!appKey) { onNeedKey(); return; }
+  const placePaper = (list: { x: Row; amt: number }[]) => { if (!appKey) { onNeedKey(); return; } if (paperGate) paperGate(() => void placeNow(list)); else void placeNow(list); };
+  const placeNow = async (list: { x: Row; amt: number }[]) => {
     setBusy(true);
     for (const { x, amt } of list) {
       const r = x.r, s = r.setup!;

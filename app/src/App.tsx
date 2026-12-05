@@ -116,7 +116,8 @@ export default function App() {
   const [bnIdea, setBnIdea] = useState<BnTradeIdea | null>(null);
   const [realPicks, setRealPicks] = useState<AutoPick[] | null>(null);
   const [paperPicks, setPaperPicks] = useState<PaperPick[] | null>(null);
-  const [warn, setWarn] = useState<{ kind: "paper"; picks: PaperPick[] } | { kind: "real"; picks: AutoPick[] } | null>(null);
+  const [warn, setWarn] = useState<{ kind: "paper"; picks: PaperPick[] } | { kind: "real"; picks: AutoPick[] } | { kind: "gate"; go: () => void } | null>(null);
+  const paperGate = (go: () => void) => { if (paperWarned()) go(); else setWarn({ kind: "gate", go }); };
   // Every way into a ticket goes through the acknowledgement: real money every time, paper once per browser session.
   const askReal = (p: AutoPick[]) => setWarn({ kind: "real", picks: p });
   const askPaper = (p: PaperPick[]) => { if (paperWarned()) setPaperPicks(p); else setWarn({ kind: "paper", picks: p }); };
@@ -408,7 +409,7 @@ export default function App() {
             </>
           )}
           {view === "picks" && <Picks appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} onOpen={(id, t) => { openById(id, t); }} onBinance={setBnIdea} onReal={askReal} onPaper={askPaper} onGoPlan={() => go("plan")} />}
-          {view === "approve" && <Approve appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t as Tf); }} onReal={askReal} />}
+          {view === "approve" && <Approve appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t as Tf); }} onReal={askReal} paperGate={paperGate} />}
           {view === "plan" && <PlanDay appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} onOpen={(id, t) => { openById(id, t as Tf); }} />}
           {view === "auto" && <AutoTrade appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t as Tf); }} />}
           {view === "brokers" && <Brokers appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
@@ -460,7 +461,7 @@ export default function App() {
         </div>
       )}
 
-      {warn && <OpenWarning kind={warn.kind} onCancel={() => setWarn(null)} onContinue={() => { const w = warn; setWarn(null); if (w.kind === "real") setRealPicks(w.picks); else { markPaperWarned(); setPaperPicks(w.picks); } }} />}
+      {warn && <OpenWarning kind={warn.kind === "real" ? "real" : "paper"} onCancel={() => setWarn(null)} onContinue={() => { const w = warn; setWarn(null); if (w.kind === "real") setRealPicks(w.picks); else if (w.kind === "gate") { markPaperWarned(); w.go(); } else { markPaperWarned(); setPaperPicks(w.picks); } }} />}
       {paperPicks && <PaperTicket picks={paperPicks} appKey={jkey} onClose={() => setPaperPicks(null)} onNeedKey={() => { setPaperPicks(null); setSettingsOpen(true); }} onDone={() => { setPaperPicks(null); go("paper"); }} />}
       {realPicks && <RealTrade picks={realPicks} appKey={jkey} onClose={() => setRealPicks(null)} onNeedKey={() => { setRealPicks(null); setSettingsOpen(true); }} onWatch={() => { setRealPicks(null); save("autoTab", "running"); go("auto"); }} />}
       {bnIdea && <BinanceTicket idea={bnIdea} appKey={jkey} onClose={() => setBnIdea(null)} onNeedKey={() => { setBnIdea(null); setSettingsOpen(true); }} />}
