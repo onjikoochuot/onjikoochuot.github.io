@@ -5,6 +5,10 @@ import { getPicks, type AutoPick, type PickRow } from "../lib/api";
 import { every } from "../lib/poll";
 import { isFresh } from "./Picks";
 import type { PaperPick } from "./PaperTicket";
+import PickCard, { type PickItem } from "./PickCard";
+import BulkBar from "./BulkBar";
+import { itemKey, useSelect } from "../lib/useSelect";
+import { isTested } from "../lib/tested";
 
 type Cat = "approved" | "uptrend" | "practice";
 type Card = { r: PickRow; cat: Cat; dir: "long" | "short"; entry: number; stop: number; t1: number; t2: number; score: number | null; name: string };
@@ -22,8 +26,6 @@ const CAT_LINE: Record<Cat, string> = {
 };
 const CAT_TAG: Record<Cat, string> = { approved: "ok", uptrend: "ok", practice: "" };
 
-const pct = (x: number) => `${x >= 0 ? "+" : "−"}${(Math.abs(x) * 100).toFixed(1)}%`;
-const gain = (dir: string, from: number, to: number) => (dir === "long" ? to - from : from - to) / from;
 const ago = (ms: number) => { const m = Math.round(ms / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
 
 /** Stocks, indices and funds only: no crypto, forex (=X) or commodities (=F). */
@@ -46,7 +48,7 @@ export function chooseTrades(rows: PickRow[]): Card[] {
   return out;
 }
 
-export default function TryTrades({ account, riskPct, onOpen, onPaper }: { account: number; riskPct: number; onOpen: (id: string, tf: Tf) => void; onPaper: (p: PaperPick[]) => void }) {
+export default function TryTrades({ account, riskPct, onOpen, onPaper, onReal }: { account: number; riskPct: number; onOpen: (id: string, tf: Tf) => void; onPaper: (p: PaperPick[]) => void; onReal: (p: AutoPick[]) => void }) {
   void account; void riskPct;
   const [rows, setRows] = useState<PickRow[]>([]);
   const [now, setNow] = useState(Date.now());
@@ -66,11 +68,18 @@ export default function TryTrades({ account, riskPct, onOpen, onPaper }: { accou
   }, [rows, now]);
   const hasUptrend = rows.some((r) => r.uptrend);
 
-  const tryPaper = (c: Card) => {
-    const { r } = c;
-    const p: AutoPick = { symbol: r.symbol, label: r.label, market: r.market, tf: r.tf, dir: c.dir, score: c.score ?? 0, name: c.cat === "practice" ? `${c.name}, practice at ${c.score ?? 0}%` : c.name, stop: c.stop, target1: c.t1, target2: c.t2, expectBars: r.setup?.expectBars ?? 3, price: r.price, entryLevel: c.entry, triggered: r.triggered ?? true };
-    onPaper([{ ...p, entry: c.entry, tip: `${CAT_LINE[c.cat]}. Paper trade only.` }]);
-  };
+  const items = useMemo(() => {
+    const m = new Map<Card, PickItem>();
+    for (const c of cards) {
+      const { r } = c;
+      const approved = c.cat === "approved";
+      const p: AutoPick = { symbol: r.symbol, label: r.label, market: r.market, tf: r.tf, dir: c.dir, score: c.score ?? 0, name: c.cat === "practice" ? `${c.name}, practice at ${c.score ?? 0}%` : c.name, stop: c.stop, target1: c.t1, target2: c.t2, expectBars: r.setup?.expectBars ?? 3, price: r.price, entryLevel: c.entry, triggered: r.triggered ?? true };
+      m.set(c, { key: itemKey(r.symbol, r.tf, c.name), symbol: r.symbol, label: r.label, market: r.market, tf: r.tf, dir: c.dir, score: c.score, name: c.name, entry: c.entry, stop: c.stop, t1: c.t1, t2: c.t2, price: r.price, approved,
+        realOk: approved && isTested(r) && (r.setup?.triggered ?? false), pick: { ...p, entry: c.entry, tip: `${CAT_LINE[c.cat]}. Paper trade only.` } });
+    }
+    return m;
+  }, [cards]);
+  const sel = useSelect<PickItem>();
 
   return (
     <section className="view picks">
@@ -81,9 +90,9 @@ export default function TryTrades({ account, riskPct, onOpen, onPaper }: { accou
         </div>
       </header>
       <div className="card" role="note">
-        <p><b>The percentage is a rule-check score, not a win chance.</b> It shows how many of Viko's checks pass. No setup wins every time, so always use the stop-loss.</p>
+        <p><b>The percentage is a rule-check score, not a win chance.</b> "Approval" marks a tested, approved setup; "Confluence" marks everything else. It shows how many of Viko's checks pass. No setup wins every time, so always use the stop-loss.</p>
         <p className="sub">Tested results after costs: the edge rule wins about 43% of trades and averages +0.23R; the Uptrend rule wins about 43% and averages +0.26R. Practice trades have no tested record.</p>
-        <p className="sub"><b>Real money stays off for anything not approved.</b> Every button here opens a paper (virtual money) ticket.</p>
+        <p className="sub"><b>Real money stays off for anything not approved.</b> The buttons on each card open a paper (virtual money) ticket; tick several to open them together.</p>
       </div>
 
       {err && <p className="err">{err}</p>}
@@ -93,42 +102,23 @@ export default function TryTrades({ account, riskPct, onOpen, onPaper }: { accou
 
       <div className="pick-grid">
         {cards.map((c) => {
-          const { r } = c;
+          const { r } = c, it = items.get(c)!;
           const rr = Math.abs(c.entry - c.stop) > 0 ? Math.abs(c.t1 - c.entry) / Math.abs(c.entry - c.stop) : null;
           const rr2 = Math.abs(c.entry - c.stop) > 0 ? Math.abs(c.t2 - c.entry) / Math.abs(c.entry - c.stop) : null;
           return (
-            <article key={r.symbol} className={`card pick ${c.cat === "practice" ? "dim" : ""}`}>
-              <div className="pick-head">
-                <div>
-                  <h3>{r.label}</h3>
-                  <p className="sub">{c.name} · {r.market}</p>
-                </div>
-                <div className="pick-badges">
-                  <span className={`tag ${c.dir === "long" ? "ok" : "sell"}`}>{c.dir === "long" ? "Buy" : "Sell"}</span>
-                  <span className="pick-score mono" style={{ fontSize: 28 }}>{c.score !== null ? `${c.score}%` : "–"}</span>
-                </div>
-              </div>
-              <p className="sub">{c.score !== null ? `Approval ${c.score}%: ${c.score}% of Viko's checks pass.` : "No approval score for this one."}</p>
+            <PickCard key={it.key} item={it} selected={sel.has(it.key)} onToggle={() => sel.toggle(it)} dim={c.cat === "practice"}
+              onOpen={() => onOpen(r.symbol, r.tf)} onPaper={() => onPaper([it.pick])} paperLabel="Try on paper"
+              checked={`Checked ${ago(now - Date.parse(r.scanned_at))} at ${fmt(r.price)}`}
+              footExtra={<>
+                <p className="sub">Reward: {rr !== null ? `${rr.toFixed(1)}R at target 1, ${rr2!.toFixed(1)}R at target 2` : "–"} · {r.tf} chart</p>
+                <p className={c.cat === "practice" ? "pick-warn" : "sub"}><b>{CAT_LINE[c.cat]}.</b></p>
+              </>}>
               <p><span className={`tag ${CAT_TAG[c.cat]}`}>{CAT_BADGE[c.cat]}</span></p>
-              <dl className="pick-levels mono">
-                <div><dt>Entry</dt><dd>{fmt(c.entry)}</dd></div>
-                <div><dt>Stop-loss</dt><dd className="neg">{fmt(c.stop)} <small>{pct(gain(c.dir, c.entry, c.stop))}</small></dd></div>
-                <div><dt>Target 1</dt><dd className="pos-c">{fmt(c.t1)} <small>{pct(gain(c.dir, c.entry, c.t1))}</small></dd></div>
-                <div><dt>Target 2</dt><dd className="pos-c">{fmt(c.t2)} <small>{pct(gain(c.dir, c.entry, c.t2))}</small></dd></div>
-              </dl>
-              <p className="sub">Reward: {rr !== null ? `${rr.toFixed(1)}R at target 1, ${rr2!.toFixed(1)}R at target 2` : "–"} · {r.tf} chart</p>
-              <p className={c.cat === "practice" ? "pick-warn" : "sub"}><b>{CAT_LINE[c.cat]}.</b></p>
-              <div className="pick-foot">
-                <span className="sub">Checked {ago(now - Date.parse(r.scanned_at))} at {fmt(r.price)}</span>
-                <span className="pick-btns">
-                  <button className="btn" onClick={() => onOpen(r.symbol, r.tf)}>Open chart</button>
-                  <button className="btn primary" onClick={() => tryPaper(c)}>Try on paper</button>
-                </span>
-              </div>
-            </article>
+            </PickCard>
           );
         })}
       </div>
+      <BulkBar items={sel.items} onClear={sel.clear} onPaper={onPaper} onReal={onReal} />
     </section>
   );
 }

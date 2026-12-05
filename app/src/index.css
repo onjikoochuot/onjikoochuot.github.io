@@ -852,3 +852,21 @@ body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; poi
   .top .settings-btn .st-label { display: none; }
   .top .settings-btn .st-icon { display: block; }
 }
+
+/* ---------- Bulk selection, percentage labels, open warning (Dec 2026) ---------- */
+.pick-badges { flex-wrap: wrap; justify-content: flex-end; }
+.pick-conf { font-size: 14px; color: var(--mist); border: 1px dashed var(--mist); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.pick { cursor: pointer; }
+.pick .pick-btns button, .pick .pick-sel { cursor: pointer; }
+.bulk-bar { max-width: calc(100% - 68px); }
+.bulk-count { display: flex; flex-direction: column; gap: 2px; }
+.bulk-why { color: var(--brass); font-size: 12px; }
+@media (max-width: 760px) {
+  .bulk-bar { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); max-width: none; margin: 0; z-index: 12; border-radius: 14px 14px 0 0; border-width: 1px 0 0; padding: 10px 12px; }
+  .bulk-bar .pick-btns { flex-wrap: wrap; width: 100%; }
+  .bulk-bar .pick-btns .btn { flex: 1 1 auto; }
+  body:has(.bulk-bar) { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+}
+.opp-conf { font-size: 13px; font-weight: 600; color: var(--mist); border: 1px dashed var(--mist); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+.open-warn .rt-actions { justify-content: flex-end; }
+.open-warn p { line-height: 1.5; }

@@ -28,6 +28,7 @@ import Quartermaster from "./components/Quartermaster";
 import { ApprovalBanner } from "./components/WhenToOpen";
 import PhoneSetup, { takeSetupKey } from "./components/PhoneSetup";
 import PaperTicket, { type PaperPick } from "./components/PaperTicket";
+import OpenWarning, { markPaperWarned, paperWarned } from "./components/OpenWarning";
 import Alerts from "./components/Alerts";
 import HighPerformers, { LiveScan } from "./components/HighPerformers";
 import type { AutoPick } from "./lib/api";
@@ -115,6 +116,10 @@ export default function App() {
   const [bnIdea, setBnIdea] = useState<BnTradeIdea | null>(null);
   const [realPicks, setRealPicks] = useState<AutoPick[] | null>(null);
   const [paperPicks, setPaperPicks] = useState<PaperPick[] | null>(null);
+  const [warn, setWarn] = useState<{ kind: "paper"; picks: PaperPick[] } | { kind: "real"; picks: AutoPick[] } | null>(null);
+  // Every way into a ticket goes through the acknowledgement: real money every time, paper once per browser session.
+  const askReal = (p: AutoPick[]) => setWarn({ kind: "real", picks: p });
+  const askPaper = (p: PaperPick[]) => { if (paperWarned()) setPaperPicks(p); else setWarn({ kind: "paper", picks: p }); };
   const [account, setAccount] = useState<number>(() => store("account", 10000));
   // Default 0.5%: the Monte Carlo stress test (Nov 2026) showed 1% risk per trade can mean a 27% drawdown in a bad run.
   const [riskPct, setRiskPct] = useState<number>(() => store("risk2", 0.5));
@@ -189,7 +194,7 @@ export default function App() {
   }, []);
   useEffect(() => installHScroll(), []);
   useEffect(() => { if (!moreOpen) return; const f = (e: KeyboardEvent) => { if (e.key === "Escape") setMoreOpen(false); }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); }, [moreOpen]);
-  useEffect(() => { setRealPicks(null); setPaperPicks(null); setBnIdea(null); }, [view]); // a ticket never follows you to another page
+  useEffect(() => { setRealPicks(null); setPaperPicks(null); setWarn(null); setBnIdea(null); }, [view]); // a ticket never follows you to another page
   useEffect(() => save("watchlist2", list), [list]);
   useEffect(() => save("ind", ind), [ind]);
   useEffect(() => { save("inst", inst); save("tf", tf); }, [inst, tf]);
@@ -301,7 +306,7 @@ export default function App() {
   };
   const paperTrade = () => {
     if (!setup || !tip) return;
-    setPaperPicks([{ symbol: inst.id, label: inst.label, market: inst.market, tf, dir: setup.dir, score: setup.score, name: `${setup.name} (${setup.degree})${setup.verdict === "APPROVED" ? "" : `, practice at ${setup.score}%`}`, stop: setup.stop, target1: setup.target1, target2: setup.target2, expectBars: setup.expectBars ?? 3, entry: lastPrice ?? setup.entry, price: lastPrice, entryLevel: setup.entry, triggered: setup.triggered, tip: [tip.headline, ...tip.steps].join("\n") }]);
+    askPaper([{ symbol: inst.id, label: inst.label, market: inst.market, tf, dir: setup.dir, score: setup.score, name: `${setup.name} (${setup.degree})${setup.verdict === "APPROVED" ? "" : `, practice at ${setup.score}%`}`, stop: setup.stop, target1: setup.target1, target2: setup.target2, expectBars: setup.expectBars ?? 3, entry: lastPrice ?? setup.entry, price: lastPrice, entryLevel: setup.entry, triggered: setup.triggered, tip: [tip.headline, ...tip.steps].join("\n") }]);
   };
   // A fired setup can be traded now; one still waiting for its trigger can be placed as a waiting order.
   const canPaper = !!setup && !setup.hardFail && setup.verdict !== "NO TRADE" && (setup.triggered ? setup.rr1 > 0 : true);
@@ -321,7 +326,7 @@ export default function App() {
 
   const liveText = status === "live" ? "Live" : status === "polling" ? "Live, every 30 s" : "Connecting";
   const lastPrice = candles.length ? candles[candles.length - 1].c : analysis?.last.c;
-  const realTrade = () => setup && setRealPicks([{ symbol: inst.id, label: inst.label, market: inst.market, tf, dir: setup.dir, score: setup.score, name: `${setup.name} (${setup.degree})`, stop: setup.stop, target1: setup.target1, target2: setup.target2, expectBars: setup.expectBars ?? 3, price: lastPrice, entryLevel: setup.entry, triggered: setup.triggered }]);
+  const realTrade = () => setup && askReal([{ symbol: inst.id, label: inst.label, market: inst.market, tf, dir: setup.dir, score: setup.score, name: `${setup.name} (${setup.degree})`, stop: setup.stop, target1: setup.target1, target2: setup.target2, expectBars: setup.expectBars ?? 3, price: lastPrice, entryLevel: setup.entry, triggered: setup.triggered }]);
   const tipEl = tip && <TipCard tip={tip} onPaper={canPaper ? paperTrade : undefined} onReal={canPaper ? realTrade : undefined} paperLabel={setup && !setup.triggered ? "Paper: wait for the entry" : setup?.verdict === "APPROVED" ? "Paper trade this" : "Practise this on paper"} busy={placing} />;
 
   return (
@@ -402,8 +407,8 @@ export default function App() {
               {setup && <Ledger setup={setup} />}
             </>
           )}
-          {view === "picks" && <Picks appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} onOpen={(id, t) => { openById(id, t); }} onBinance={setBnIdea} onReal={setRealPicks} onPaper={setPaperPicks} onGoPlan={() => go("plan")} />}
-          {view === "approve" && <Approve appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t as Tf); }} onReal={setRealPicks} />}
+          {view === "picks" && <Picks appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} riskPct={riskPct} onOpen={(id, t) => { openById(id, t); }} onBinance={setBnIdea} onReal={askReal} onPaper={askPaper} onGoPlan={() => go("plan")} />}
+          {view === "approve" && <Approve appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t as Tf); }} onReal={askReal} />}
           {view === "plan" && <PlanDay appKey={jkey} onNeedKey={() => setSettingsOpen(true)} account={account} onOpen={(id, t) => { openById(id, t as Tf); }} />}
           {view === "auto" && <AutoTrade appKey={jkey} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t as Tf); }} />}
           {view === "brokers" && <Brokers appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
@@ -412,14 +417,14 @@ export default function App() {
           {view === "alerts" && <Alerts appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "markets" && <Markets list={list} onOpen={open} onToggle={toggle} />}
           {view === "paper" && <Paper appKey={jkey} onNeedKey={() => setSettingsOpen(true)} watchlist={list.map((x) => ({ id: x.id, label: x.label }))} onOpenMarket={openById} />}
-          {view === "scan" && <LiveScan watchlist={list} appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={setRealPicks} onPaper={setPaperPicks} />}
-          {view === "top" && <HighPerformers appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={setRealPicks} onPaper={setPaperPicks} />}
+          {view === "scan" && <LiveScan watchlist={list} appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={askReal} onPaper={askPaper} />}
+          {view === "top" && <HighPerformers appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={askReal} onPaper={askPaper} />}
           {view === "backtest" && <Backtest symbol={inst.id} label={inst.label} tf={tf} />}
           {view === "record" && <TrackRecord appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "journal" && <Journal keyValue={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "rules" && <Rulebook />}
           {view === "dm" && <DailyMoney onGoTry={() => go("try")} />}
-          {view === "try" && <TryTrades account={account} riskPct={riskPct} onOpen={(id, t) => { openById(id, t); }} onPaper={setPaperPicks} />}
+          {view === "try" && <TryTrades account={account} riskPct={riskPct} onOpen={(id, t) => { openById(id, t); }} onPaper={askPaper} onReal={askReal} />}
         </main>
       </div>
 
@@ -455,6 +460,7 @@ export default function App() {
         </div>
       )}
 
+      {warn && <OpenWarning kind={warn.kind} onCancel={() => setWarn(null)} onContinue={() => { const w = warn; setWarn(null); if (w.kind === "real") setRealPicks(w.picks); else { markPaperWarned(); setPaperPicks(w.picks); } }} />}
       {paperPicks && <PaperTicket picks={paperPicks} appKey={jkey} onClose={() => setPaperPicks(null)} onNeedKey={() => { setPaperPicks(null); setSettingsOpen(true); }} onDone={() => { setPaperPicks(null); go("paper"); }} />}
       {realPicks && <RealTrade picks={realPicks} appKey={jkey} onClose={() => setRealPicks(null)} onNeedKey={() => { setRealPicks(null); setSettingsOpen(true); }} onWatch={() => { setRealPicks(null); save("autoTab", "running"); go("auto"); }} />}
       {bnIdea && <BinanceTicket idea={bnIdea} appKey={jkey} onClose={() => setBnIdea(null)} onNeedKey={() => { setBnIdea(null); setSettingsOpen(true); }} />}
