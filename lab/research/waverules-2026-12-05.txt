@@ -1,0 +1,51 @@
+## default (APPROVED, gap-aware, old half-at-T1 exit; live T2-only exit in the last lines)
+  all             n= 998 win=42.6% avgR=+0.221 t=+4.86 cl-t=+3.74
+  older 70%       n= 678 win=42.5% avgR=+0.198 t=+3.69 cl-t=+3.18
+  newest 30%      n= 320 win=42.8% avgR=+0.270 t=+3.18 cl-t=+2.19
+  stocks/indices  n= 842 win=43.2% avgR=+0.199 t=+4.14 cl-t=+3.28
+  commodities     n= 156 win=39.1% avgR=+0.337 t=+2.58 cl-t=+2.18
+  older    live exit      n= 678 win=42.5% avgR=+0.218 t=+3.84 cl-t=+3.34
+  newest   live exit      n= 320 win=42.8% avgR=+0.302 t=+3.31 cl-t=+2.31
+  bar (>=100 trades, t>=2 and cluster t>=2 both halves, both types positive): PASS
+## soft (APPROVED, gap-aware, old half-at-T1 exit; live T2-only exit in the last lines)
+  all             n=1081 win=41.7% avgR=+0.194 t=+4.46 cl-t=+3.42
+  older 70%       n= 740 win=42.2% avgR=+0.188 t=+3.65 cl-t=+2.99
+  newest 30%      n= 341 win=40.8% avgR=+0.207 t=+2.55 cl-t=+1.83
+  stocks/indices  n= 908 win=42.3% avgR=+0.172 t=+3.71 cl-t=+2.91
+  commodities     n= 173 win=38.7% avgR=+0.309 t=+2.56 cl-t=+2.30
+  older    live exit      n= 740 win=42.2% avgR=+0.209 t=+3.85 cl-t=+3.20
+  newest   live exit      n= 341 win=40.8% avgR=+0.240 t=+2.75 cl-t=+2.00
+  bar (>=100 trades, t>=2 and cluster t>=2 both halves, both types positive): FAIL
+## w1 (APPROVED, gap-aware, old half-at-T1 exit; live T2-only exit in the last lines)
+  all             n= 887 win=42.2% avgR=+0.207 t=+4.25 cl-t=+3.38
+  older 70%       n= 598 win=42.5% avgR=+0.192 t=+3.34 cl-t=+2.83
+  newest 30%      n= 289 win=41.5% avgR=+0.237 t=+2.63 cl-t=+1.93
+  stocks/indices  n= 748 win=42.8% avgR=+0.184 t=+3.58 cl-t=+2.82
+  commodities     n= 139 win=38.8% avgR=+0.327 t=+2.34 cl-t=+2.06
+  older    live exit      n= 598 win=42.5% avgR=+0.211 t=+3.47 cl-t=+2.96
+  newest   live exit      n= 289 win=41.5% avgR=+0.268 t=+2.78 cl-t=+2.08
+  bar (>=100 trades, t>=2 and cluster t>=2 both halves, both types positive): FAIL
+## rank (APPROVED, gap-aware, old half-at-T1 exit; live T2-only exit in the last lines)
+  all             n= 999 win=42.5% avgR=+0.220 t=+4.84 cl-t=+3.72
+  older 70%       n= 679 win=42.4% avgR=+0.196 t=+3.66 cl-t=+3.16
+  newest 30%      n= 320 win=42.8% avgR=+0.270 t=+3.18 cl-t=+2.19
+  stocks/indices  n= 842 win=43.2% avgR=+0.199 t=+4.14 cl-t=+3.28
+  commodities     n= 157 win=38.9% avgR=+0.328 t=+2.53 cl-t=+2.15
+  older    live exit      n= 679 win=42.4% avgR=+0.216 t=+3.81 cl-t=+3.32
+  newest   live exit      n= 320 win=42.8% avgR=+0.302 t=+3.31 cl-t=+2.31
+  bar (>=100 trades, t>=2 and cluster t>=2 both halves, both types positive): PASS
+## soft vs default: shared 954, only default 44, only soft 127
+  dropped (only default): n=  44 win=47.7% avgR=+0.425 t=+1.74 cl-t=+1.77
+  added (only soft):      n= 127 win=37.0% avgR=+0.060 t=+0.47 cl-t=+0.47
+  older: avgR +0.198 (n=678) -> +0.188 (n=740), diff -0.010R, Welch SE 0.074, t -0.14
+  newest: avgR +0.270 (n=320) -> +0.207 (n=341), diff -0.063R, Welch SE 0.117, t -0.54
+## w1 vs default: shared 864, only default 134, only w1 23
+  dropped (only default): n= 134 win=45.5% avgR=+0.334 t=+2.90 cl-t=+2.78
+  added (only w1):      n=  23 win=43.5% avgR=+0.327 t=+1.20 cl-t=+1.22
+  older: avgR +0.198 (n=678) -> +0.192 (n=598), diff -0.006R, Welch SE 0.079, t -0.08
+  newest: avgR +0.270 (n=320) -> +0.237 (n=289), diff -0.033R, Welch SE 0.124, t -0.27
+## rank vs default: shared 998, only default 0, only rank 1
+  dropped (only default): n=0
+  added (only rank):      n=1
+  older: avgR +0.198 (n=678) -> +0.196 (n=679), diff -0.002R, Welch SE 0.076, t -0.02
+  newest: avgR +0.270 (n=320) -> +0.270 (n=320), diff +0.000R, Welch SE 0.120, t +0.00

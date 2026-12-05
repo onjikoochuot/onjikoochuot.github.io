@@ -246,3 +246,14 @@ Baseline reproduction: default n=976 (published 975; the extra trade is from unc
 | commodities | n=154, +0.353R | n=154, +0.353R |
 Paired: 976 shared entries with identical outcomes, 0 only in default, 1 only in complete-only. Difference older +0.001R (t 0.01), newest +0.000R (t 0.00).
 Result: DROPPED. Both pass the bar, but they are the same: only 1 of 976 approvals changed, so there is no measurable gain (the higher-timeframe check carries weight 3 and rarely flips an approval). The option stays in the code (default off) for research and the rule is unchanged. Consider adopting it later purely as hygiene (no look-ahead concern either way) since it costs nothing.
+
+## Dec 5 2026: wave-count audit follow-up, 3 rule tests (all DROPPED)
+Pre-registered (fixed before running), `lab/waverules.ts` + `lab/waverules_bar.py`, 47 edge markets, 15y daily, APPROVED, gap-aware, one trade at a time; full output `waverules-2026-12-05.txt`. Switches stay in `AnalyzeOpts`, off by default.
+| variant | approvals | older 70% avgR (t) | newest 30% avgR (t) | bar | vs default |
+|---|---|---|---|---|---|
+| default | 998 | +0.198 (3.69) | +0.270 (3.18) | PASS | |
+| soft: Alternation + 0-2/2-4 lines soft | 1081 | +0.188 (3.65) | +0.207 (2.55, cl-t 1.83) | FAIL | the 127 added trades earn +0.06R; the 0-2 hard fail earns its keep |
+| w1: wave 1 >= median of 4 prior swings | 887 | +0.192 (3.34) | +0.237 (2.63, cl-t 1.93) | FAIL | drops 134 trades worth +0.33R |
+| rank: rank by share of Neely rules passed | 999 | +0.196 | +0.270 | PASS | 1 trade differs: no effect |
+Decision: keep all three as they are (hard 0-2 line, no wave-1 size rule, current ranking).
+Baseline note: default is 998 here vs 976 in the HTF study. Cause checked: per-bar APPROVED setups (id, stop, target 2) are identical on all 7,702 approved bars of the 47 markets between b88c2cf (before the wave fixes) and 536777c. The difference is a replay artefact: the replay also blocks a market while a tradeable WATCH setup (e.g. a short, whose score changed with the short-context fix) is "open". Live approvals did not change.

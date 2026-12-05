@@ -25,6 +25,7 @@ type Ctx = {
   c: Candle[]; atr: number[]; useVol: boolean; dir: Dir; // dir = real direction of the long-normalised setup
   wyBias: Dir | null; wy: WyckoffRead; htf: Dir | null; degreeName: string; degreeKey: string;
   ind: Indicators; // computed on ctx.c, so for shorts these are the mirrored series and every check reads as a long
+  research?: AnalyzeOpts; // lab-only switches, all off in the app
 };
 
 const IND = "Indicator filter (Viko policy, not from either book)";
@@ -191,12 +192,18 @@ function setupsForDegree(ctx: Ctx, pv: Pivot[]): Setup[] {
       const checks: Check[] = [
         { id: "e-w2", group: "Neely: essential", hard: true, weight: 1, label: "Wave 2 never retraces all of wave 1", pass: p2.p > p0.p, detail: `Wave 2 retraced ${pct(ret)} of wave 1.`, source: N("5-2, rule 3") },
         { id: "e-sb", group: "Neely: essential", hard: true, weight: 1, label: "Waves 1 and 2 are the same degree (Similarity & Balance)", pass: sb.length === 0, detail: `Wave 2 is ${pct(w2 / w1)} of wave 1 in price and ${pct(t2 / Math.max(1, t1))} in time. One of them must be at least a third.`, source: N("4-3 to 4-4") },
-        { id: "e-02", group: "Neely: essential", hard: true, weight: 2, label: "The 0-2 trendline has held since wave 2 ended", pass: brk02 < 0, detail: brk02 < 0 ? "No close below the 0-2 line while price was still in wave 2's zone." : "Price closed below the 0-2 line inside wave 2's zone, so wave 2 is not finished yet (it is only wave a of 2).", source: N("5-9 to 5-10, Channeling") },
+        { id: "e-02", group: "Neely: essential", hard: !ctx.research?.softChanneling, weight: 2, label: "The 0-2 trendline has held since wave 2 ended", pass: brk02 < 0, detail: brk02 < 0 ? "No close below the 0-2 line while price was still in wave 2's zone." : "Price closed below the 0-2 line inside wave 2's zone, so wave 2 is not finished yet (it is only wave a of 2).", source: N("5-9 to 5-10, Channeling") },
         { id: "c-ret", group: "Neely: conditional", weight: 2, label: "Wave 2 depth is typical (38.2% to 78.6%)", pass: ret >= 0.382 && ret <= 0.786, detail: `Retracement ${pct(ret)}. A very shallow wave 2 is often unfinished.`, source: N("5-2; Fibonacci ch. 12") },
         { id: "c-alt12", group: "Neely: conditional", weight: 1, label: "Wave 2 differs from wave 1 in time", pass: t2 >= 1.618 * t1 || t2 <= 0.618 * t1, detail: `Wave 1 took ${t1} bars, wave 2 ${t2} bars.`, source: N("5-5, Rule of Alternation") },
         { id: "w-choch", group: "Wyckoff", weight: 2, label: "Wave 1 changed character (broke the last lower high)", pass: p1.p > lastLowerHigh, detail: Number.isFinite(lastLowerHigh) ? `Wave 1 peaked at ${px(p1.p)} vs the prior swing high at ${px(lastLowerHigh)}.` : "No earlier swing high to compare.", source: `${WY}, ch. 16 and 19 (Change of Character)` },
         ...contextChecks(ctx, p0.i, p1.i, p1.i, p2.i, p2.i),
       ];
+      if (ctx.research?.w1Impulse) {
+        // Lab-only: wave 1 must be at least as big as the median of the 4 swings before it at this degree (an impulse, not noise).
+        const prev = pv.slice(Math.max(0, L - 8), L - 3).map((p, k, arr) => (k ? Math.abs(p.p - arr[k - 1].p) : NaN)).filter((x) => x > 0).sort((x, y) => x - y);
+        const med = prev.length ? prev[Math.floor(prev.length / 2)] : 0;
+        checks.push({ id: "r-w1", group: "Neely: essential", hard: true, weight: 1, label: "Wave 1 is at least as big as the recent swings", pass: prev.length < 2 || w1 >= med, detail: `Wave 1 ${px(w1)} vs median recent swing ${px(med)}.`, source: "Lab test" });
+      }
       out.push(finish(ctx, {
         id: `w3-${ctx.degreeKey}`, name: "Wave 3 entry", degree: ctx.degreeName, pattern: "Impulse, waves 1-2 complete",
         labels: [lbl(p0, "0"), lbl(p1, "1"), lbl(p2, "2")],
@@ -229,8 +236,8 @@ function setupsForDegree(ctx: Ctx, pv: Pivot[]): Setup[] {
         { id: "e-w3", group: "Neely: essential", hard: true, weight: 1, label: "Wave 3 is longer than wave 2", pass: w3 > w2, detail: `Wave 3 is ${pct(w3 / w2)} of wave 2.`, source: N("5-2, rule 4") },
         { id: "e-w4", group: "Neely: essential", hard: true, weight: 1, label: "Wave 4 never retraces all of wave 3", pass: p4.p > p2.p, detail: `Wave 4 retraced ${pct(r4)}.`, source: N("5-2, rule 5") },
         { id: "e-sb", group: "Neely: essential", hard: true, weight: 1, label: "Waves 1 to 4 are the same degree (Similarity & Balance)", pass: sb.length === 0, detail: sb.length ? `Waves ${sb.join(", ")} are less than a third of each other in both price and time.` : "Every neighbouring pair relates by at least a third in price or time.", source: N("4-3 to 4-4") },
-        { id: "e-alt", group: "Neely: essential", hard: true, weight: 2, label: "Waves 2 and 4 alternate", pass: altPrice || altTime || altSev, detail: `Wave 2: ${pct(r2)} deep, ${t2} bars. Wave 4: ${pct(r4)} deep, ${t4} bars. ${[altPrice && "price", altTime && "time", altSev && "severity"].filter(Boolean).join(", ") || "No alternation"}${altPrice || altTime || altSev ? " differ." : ": likely a complex correction, not an impulse."}`, source: N("5-5 to 5-7, Rule of Alternation") },
-        { id: "e-24", group: "Neely: essential", hard: true, weight: 2, label: "The 2-4 trendline has held since wave 4 ended", pass: brk24 < 0, detail: brk24 < 0 ? "No close below the 2-4 line before a new high." : "Price broke the 2-4 line before making a new high, so wave 4 is still forming.", source: N("5-10, Channeling") },
+        { id: "e-alt", group: "Neely: essential", hard: !ctx.research?.softChanneling, weight: 2, label: "Waves 2 and 4 alternate", pass: altPrice || altTime || altSev, detail: `Wave 2: ${pct(r2)} deep, ${t2} bars. Wave 4: ${pct(r4)} deep, ${t4} bars. ${[altPrice && "price", altTime && "time", altSev && "severity"].filter(Boolean).join(", ") || "No alternation"}${altPrice || altTime || altSev ? " differ." : ": likely a complex correction, not an impulse."}`, source: N("5-5 to 5-7, Rule of Alternation") },
+        { id: "e-24", group: "Neely: essential", hard: !ctx.research?.softChanneling, weight: 2, label: "The 2-4 trendline has held since wave 4 ended", pass: brk24 < 0, detail: brk24 < 0 ? "No close below the 2-4 line before a new high." : "Price broke the 2-4 line before making a new high, so wave 4 is still forming.", source: N("5-10, Channeling") },
         { id: "e-ovl", group: "Neely: essential", weight: 2, label: "Wave 4 stays out of wave 2's price zone (trending impulse)", pass: trending, detail: trending ? "No overlap: a trending impulse." : "Wave 4 overlaps wave 2's zone. Only a terminal impulse is possible, and those get fully retraced afterwards.", source: N("5-8, Overlap Rule") },
         { id: "c-ext", group: "Neely: conditional", weight: 2, label: "Wave 1 or wave 3 is already extended (161.8% or more)", pass: ext1 || ext3, detail: ext3 ? `Wave 3 is extended (${(w3 / w1).toFixed(2)}× wave 1).` : ext1 ? `Wave 1 is extended (${(w1 / w3).toFixed(2)}× wave 3).` : "Neither is extended, so wave 5 must extend to at least 161.8% of the longer of waves 1 and 3: a demanding requirement.", source: N("5-4, Extension Rule") },
         ...contextChecks(ctx, p2.i, p3.i, p3.i, p4.i, p4.i),
@@ -332,7 +339,7 @@ function setupsForDegree(ctx: Ctx, pv: Pivot[]): Setup[] {
         { id: "e-short", group: "Neely: essential", hard: true, weight: 1, label: "Wave 3 is not the shortest of waves 1, 3 and 5", pass: !(w3 < w1 && w3 < w5), detail: `Lengths 1/3/5: ${px(w1)} / ${px(w3)} / ${px(w5)}.`, source: N("5-2, rule 7") },
         { id: "e-ext", group: "Neely: essential", hard: true, weight: 2, label: "One impulse wave is extended (the litmus test)", pass: ext, detail: `The longest is wave ${longest}, ${(lens[0] / lens[1]).toFixed(2)}× the next longest (needs 1.618).`, source: N("5-4, Extension Rule") },
         { id: "e-sb", group: "Neely: essential", hard: true, weight: 1, label: "All five waves are the same degree", pass: sb.length === 0, detail: sb.length ? `Waves ${sb.join(", ")} fail the one-third test.` : "Every neighbouring pair passes the one-third test.", source: N("4-3 to 4-4") },
-        { id: "e-alt", group: "Neely: essential", hard: true, weight: 1, label: "Waves 2 and 4 alternate", pass: alt, detail: `Wave 2: ${pct(w2 / w1)} deep, ${t2} bars. Wave 4: ${pct(w4 / w3)} deep, ${t4} bars.`, source: N("5-5") },
+        { id: "e-alt", group: "Neely: essential", hard: !ctx.research?.softChanneling, weight: 1, label: "Waves 2 and 4 alternate", pass: alt, detail: `Wave 2: ${pct(w2 / w1)} deep, ${t2} bars. Wave 4: ${pct(w4 / w3)} deep, ${t4} bars.`, source: N("5-5") },
         { id: "e-ovl", group: "Neely: essential", weight: 1, label: "No overlap between waves 4 and 2", pass: p4.p < p1.p, detail: p4.p < p1.p ? "Trending impulse." : "Overlap: a terminal impulse (usually fully retraced afterwards).", source: N("5-8, Overlap Rule") },
         { id: "k-s1", group: "Neely: confirmation", hard: true, weight: 3, label: "Stage 1: 2-4 trendline broken in no more time than wave 5 took", pass: stage1, detail: brk > 0 ? `The 2-4 line was broken ${brk - p5.i} bars after the low; wave 5 took ${t5} bars.` : "The 2-4 trendline has not been broken yet.", source: N("6-1, Stage 1") },
         ...contextChecks(ctx, p5.i, n - 1, p4.i, p5.i, p5.i),
@@ -418,7 +425,10 @@ function experimentalEdge(s: Pick<Setup, "degree">, close: number, atr: number):
 }
 
 /** Options for research: which wave degrees to count (default: the three live degrees). */
-export type AnalyzeOpts = { degrees?: { key: string; name: string; mult: number }[]; /** Research (default false): build the higher-timeframe trend from COMPLETE chunks only (drop the unfinished trailing chunk). Lab result 2026-12-05 in lab/research/README.md. */ htfCompleteOnly?: boolean };
+export type AnalyzeOpts = { degrees?: { key: string; name: string; mult: number }[]; /** Research (default false): build the higher-timeframe trend from COMPLETE chunks only (drop the unfinished trailing chunk). Lab result 2026-12-05 in lab/research/README.md. */ htfCompleteOnly?: boolean;
+  /** Lab-only (default false), Dec 5 2026 wave audit: make Alternation and the 0-2 / 2-4 trendlines soft (Neely lists them as conditional). */ softChanneling?: boolean;
+  /** Lab-only: wave-3 entries need wave 1 at least the median size of the 4 swings before it. */ w1Impulse?: boolean;
+  /** Lab-only: rank setups by the share of Neely rules passed before the overall score. */ rankByCount?: boolean };
 export function analyze(c: Candle[], tf: Tf, htfCandles?: Candle[], symbol?: string, opts: AnalyzeOpts = {}): Analysis {
   const ind = computeIndicators(c);
   const mc = mirror(c);
@@ -436,7 +446,7 @@ export function analyze(c: Candle[], tf: Tf, htfCandles?: Candle[], symbol?: str
   for (const d of opts.degrees ?? DEGREES) {
     const pvUp = monowaves(c, ind.atr, d.mult);
     pivotsByDegree[d.key] = pvUp;
-    const base = { atr: ind.atr, useVol, wy, htf: htf.dir, degreeName: d.name, degreeKey: d.key };
+    const base = { atr: ind.atr, useVol, wy, htf: htf.dir, degreeName: d.name, degreeKey: d.key, research: opts };
     for (const s of setupsForDegree({ ...base, c, ind, dir: "long", wyBias: wy.bias }, pvUp)) setups.push(s);
     const pvDn = monowaves(mc, ind.atr, d.mult);
     for (const s of setupsForDegree({ ...base, c: mc, ind: indM, dir: "short", wyBias: wy.bias, htf: htf.dir }, pvDn)) {
@@ -456,7 +466,9 @@ export function analyze(c: Candle[], tf: Tf, htfCandles?: Candle[], symbol?: str
     else if (!s.edge.ok) s.reasons = [...s.reasons, s.edge.why];
   }
   for (const s of setups) s.plain = plainEnglish(s);
-  const rank = (s: Setup) => (s.verdict === "APPROVED" ? 1000 : s.verdict === "WATCH" ? 500 : 0) + s.score - (s.hardFail ? 400 : 0);
+  // Lab-only rankByCount: within a verdict tier, the count with the higher share of Neely rules passed comes first, then the score.
+  const neely = (s: Setup) => { let w = 0, ok = 0; for (const k of s.checks) if (k.group.startsWith("Neely")) { w += k.weight; if (k.pass) ok += k.weight; } return w ? ok / w : 0; };
+  const rank = (s: Setup) => (s.verdict === "APPROVED" ? 1000 : s.verdict === "WATCH" ? 500 : 0) + (opts.rankByCount ? 200 * neely(s) + s.score / 100 : s.score) - (s.hardFail ? 400 : 0);
   setups.sort((a, b) => rank(b) - rank(a));
   const n = c.length - 1;
   const r = ind.rsi[n], h = ind.hist[n];
