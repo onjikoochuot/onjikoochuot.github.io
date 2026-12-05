@@ -820,3 +820,9 @@ body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; poi
 .sheet-item svg { width: 22px; height: 22px; flex: none; color: var(--mist); }
 .sheet-item.on, .sheet-item.on svg { color: var(--brass); }
 
+
+/* Phone tap targets (Approve trades, Alerts, Paper): buttons and tick-boxes at least 40px */
+@media (max-width: 760px) {
+  .main .btn, .main .btn.small { min-height: 40px; }
+  .main label.check { min-height: 40px; align-items: center; }
+}
