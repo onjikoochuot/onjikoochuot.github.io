@@ -19,7 +19,7 @@ export function installHScroll(): () => void {
         update(el);
         // Bring the lit pill into view the first time, so the current choice is never hidden off to the side.
         const on = el.querySelector<HTMLElement>('.on, [aria-checked="true"], [aria-selected="true"]');
-        if (on && el.dataset.hs !== "none" && (on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth || on.offsetLeft < el.scrollLeft)) el.scrollLeft = Math.max(0, on.offsetLeft - 24);
+        if (on && el.dataset.hs !== "none" && (on.offsetLeft + on.offsetWidth > el.scrollLeft + el.clientWidth || on.offsetLeft < el.scrollLeft)) el.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth - el.clientWidth + 28);
       }
       update(el);
     });
