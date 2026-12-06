@@ -33,8 +33,8 @@ export default function UptrendTest({ appKey, onOpenMarket }: { appKey: string; 
         <div><span className="mono big">{st.closed.length}</span><span>closed trades{st.closed.length ? `, ${Math.round((wins / st.closed.length) * 100)}% winners` : ""}</span></div>
         <div><span className={`mono big ${avgR === null ? "" : avgR >= 0 ? "bull" : "bear"}`}>{avgR === null ? "–" : `${avgR >= 0 ? "+" : ""}${avgR.toFixed(2)}R`}</span><span>average per closed trade (lab: +0.26R)</span></div>
       </div>
-      {st.open.length > 0 && <table className="tbl compact"><thead><tr><th>Market</th><th className="r">Entry</th><th className="r">Now</th><th className="r">Stop</th><th className="r">Target 2</th><th>Opened</th></tr></thead>
-        <tbody>{st.open.map((t) => <tr key={t.id}><td><button className="link" onClick={() => onOpenMarket(t.symbol)}>{t.label}</button></td><td className="r mono">{fmt(t.entry)}</td><td className="r mono">{fmt(t.last_price ?? t.entry)}</td><td className="r mono bear">{fmt(t.stop)}</td><td className="r mono bull">{fmt(t.target2)}</td><td className="mono">{t.opened_at.slice(5, 10)}</td></tr>)}</tbody></table>}
+      {st.open.length > 0 && <div className="tbl-wrap"><table className="tbl compact"><thead><tr><th>Market</th><th className="r">Entry</th><th className="r">Now</th><th className="r">Stop</th><th className="r">Target 2</th><th>Opened</th></tr></thead>
+        <tbody>{st.open.map((t) => <tr key={t.id}><td><button className="link" onClick={() => onOpenMarket(t.symbol)}>{t.label}</button></td><td className="r mono">{fmt(t.entry)}</td><td className="r mono">{fmt(t.last_price ?? t.entry)}</td><td className="r mono bear">{fmt(t.stop)}</td><td className="r mono bull">{fmt(t.target2)}</td><td className="mono">{t.opened_at.slice(5, 10)}</td></tr>)}</tbody></table></div>}
     </div>
   );
 }
