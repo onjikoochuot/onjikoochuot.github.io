@@ -225,8 +225,9 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
   .stats { grid-template-columns: 1fr 1fr; }
   .tbl th:nth-child(3), .tbl td:nth-child(3) { display: none; }
   .brand span { display: none; }
+  .uptrend-test .tbl th:nth-child(3), .uptrend-test .tbl td:nth-child(3) { display: table-cell; }
   .uptrend-test .tbl th:nth-child(6), .uptrend-test .tbl td:nth-child(6) { display: none; }
-  .uptrend-test .tbl th, .uptrend-test .tbl td { padding: 6px 7px; font-size: 12.5px; white-space: nowrap; }
+  .uptrend-test .tbl th, .uptrend-test .tbl td { padding: 6px 6px; font-size: 12px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
