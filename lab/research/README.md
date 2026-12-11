@@ -257,3 +257,11 @@ Pre-registered (fixed before running), `lab/waverules.ts` + `lab/waverules_bar.p
 | rank: rank by share of Neely rules passed | 999 | +0.196 | +0.270 | PASS | 1 trade differs: no effect |
 Decision: keep all three as they are (hard 0-2 line, no wave-1 size rule, current ranking).
 Baseline note: default is 998 here vs 976 in the HTF study. Cause checked: per-bar APPROVED setups (id, stop, target 2) are identical on all 7,702 approved bars of the 47 markets between b88c2cf (before the wave fixes) and 536777c. The difference is a replay artefact: the replay also blocks a market while a tradeable WATCH setup (e.g. a short, whose score changed with the short-context fix) is "open". Live approvals did not change.
+
+## Day Trading lab, round 1 (Dec 11 2026): 132 pre-registered variants, none pass
+Pre-registration: `daytrading-prereg-2026-12-11.md` (committed a6d58bb before any result). Code: `lab/dtlab.ts`, `lab/dtcosts.ts`, `lab/dt_bar.py`, tests `lab/dtlab.test.ts` (14 pass). Data: Dukascopy CFD 5m bars 2013-2026 for gold, silver, copper, WTI, natural gas (kept outside the repo). Full table: `daytrading-results-2026-12-11.txt`.
+- 9 entries (opening range 15/30/60m, early direction, prior-day break, EMA9/EMA20 pullback, BB+RSI reversion, 20-bar breakout) x 4 exits x 4 timeframes = 132 variants, ~2.3 million simulated trades.
+- **0 of 132 pass. None is positive after costs in either half.** The best (early direction, 30m) is -0.044R older / -0.042R newer; no variant is positive in even 1 of 5 markets in both halves.
+- Before costs, 100 of 132 are slightly positive (best: EMA20 pullback on 5m, +0.07R all markets, +0.13R on gold). Costs (spread + 1 tick per side) cost 0.2-0.7R per trade because the stops are small next to the spread. Lesson: intraday rules need stops/targets that are large compared with the round-trip cost (Part 6 of the gold master prompt), or they cannot survive.
+- Code checked by hand: next-bar-open fills, stop checked on the entry bar, gap-aware stops, stop assumed first when stop and target share a bar.
+Trials counted: 132 (for the deflated Sharpe in later rounds).
