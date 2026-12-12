@@ -9,7 +9,7 @@ import Chart, { type Indicators } from "./components/Chart";
 import NewsPanel from "./components/NewsPanel";
 import OrderTicket from "./components/OrderTicket";
 import { ContextCards, Ledger, VerdictPanel } from "./components/Panels";
-import { Backtest, Journal, Rulebook } from "./components/Views";
+import { Backtest, Journal, PredictionCheck, Rulebook } from "./components/Views";
 import TipCard from "./components/TipCard";
 import Paper from "./components/Paper";
 import Markets from "./components/Markets";
@@ -47,9 +47,9 @@ import { activeTab, BOTTOM_TABS } from "./lib/nav";
 
 const TFS: Tf[] = ["5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w", "1M"];
 const TF_LABEL: Record<Tf, string> = { "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "2h": "2 hours", "4h": "4 hours", "1d": "Daily", "1w": "Weekly", "1M": "Monthly" };
-const VIEWS = ["analyse", "picks", "approve", "plan", "top", "auto", "trades", "paper", "brokers", "alerts", "scan", "markets", "backtest", "record", "journal", "rules", "guide", "dm", "try"] as const;
+const VIEWS = ["analyse", "picks", "approve", "plan", "top", "auto", "trades", "paper", "brokers", "alerts", "scan", "markets", "backtest", "record", "journal", "rules", "guide", "dm", "try", "check"] as const;
 type View = typeof VIEWS[number];
-const VIEW_LABEL: Record<View, string> = { analyse: "Analyse", picks: "Today's picks", approve: "Approve trades", plan: "Plan my time", top: "High performers", trades: "My trades", alerts: "Alerts", auto: "Auto-trade", brokers: "Brokers", guide: "How to use", markets: "Markets", paper: "Paper trading", scan: "Scan", backtest: "Backtest", record: "Track record", journal: "Journal", rules: "How it decides", dm: "Daily Money", try: "Try a trade" };
+const VIEW_LABEL: Record<View, string> = { analyse: "Analyse", picks: "Today's picks", approve: "Approve trades", plan: "Plan my time", top: "High performers", trades: "My trades", alerts: "Alerts", auto: "Auto-trade", brokers: "Brokers", guide: "How to use", markets: "Markets", paper: "Paper trading", scan: "Scan", backtest: "Backtest", record: "Track record", journal: "Journal", rules: "How it decides", dm: "Daily Money", try: "Try a trade", check: "Prediction check" };
 const readRoute = () => parseHash(location.hash, VIEWS, TFS);
 const viewFromHash = (): View => readRoute().view as View;
 /** A market from its id (for links like #analyse/yahoo%3AAAPL/1d): the known one, or one built from the id. */
@@ -73,6 +73,7 @@ const ICONS: Partial<Record<View | "more", string>> = {
 };
 /** Extra icons for the More menu rows. */
 const MORE_ICONS: Record<string, string> = {
+  check: "M4 12l4 4 8-8M14 4h6v6",
   try: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M8 15h8",
   dm: "M12 3v18M16.5 7.5C15.7 6.5 14 6 12 6c-2.5 0-4.2 1-4.2 2.800 0 4 8.600 1.700 8.600 5.700 0 1.800-1.800 3-4.400 3-2.100 0-3.800-.6-4.700-1.800",
   approve: "M5 12.500l4.500 4.500L19 7.500",
@@ -88,7 +89,7 @@ const MORE_ICONS: Record<string, string> = {
   settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.100a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.100a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.100a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z",
 };
 const MORE_GROUPS: { title: string; items: (View | "settings")[] }[] = [
-  { title: "Trading", items: ["try", "dm", "approve", "auto", "backtest"] },
+  { title: "Trading", items: ["try", "dm", "approve", "auto", "backtest", "check"] },
   { title: "Research", items: ["top", "scan", "markets", "journal", "record", "rules", "plan"] },
   { title: "Account", items: ["brokers", "alerts", "settings", "guide"] },
 ];
@@ -421,6 +422,7 @@ export default function App() {
           {view === "scan" && <LiveScan watchlist={list} appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={askReal} onPaper={askPaper} />}
           {view === "top" && <HighPerformers appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={askReal} onPaper={askPaper} />}
           {view === "backtest" && <Backtest symbol={inst.id} label={inst.label} tf={tf} />}
+          {view === "check" && <PredictionCheck symbol={inst.id} label={inst.label} />}
           {view === "record" && <TrackRecord appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "journal" && <Journal keyValue={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "rules" && <Rulebook />}

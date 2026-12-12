@@ -18,8 +18,9 @@ describe("Phase A guard-rails", () => {
   });
   it("warns when same-direction bets on one class exceed the cap (the Nov 29 seven-crypto-shorts case)", () => {
     const open = [{ symbol: "crypto:A", dir: "short" }, { symbol: "crypto:B", dir: "short" }, { symbol: "crypto:C", dir: "long" }];
-    expect(sameWayCrowd([{ symbol: "crypto:D", dir: "short" }], open)).toEqual([]); // 3 shorts = at the cap
-    expect(sameWayCrowd([{ symbol: "crypto:D", dir: "short" }, { symbol: "crypto:E", dir: "short" }], open)).toEqual([`${SAME_WAY_CAP + 1} sells on crypto`]);
+    expect(SAME_WAY_CAP).toBe(4);
+    expect(sameWayCrowd([{ symbol: "crypto:D", dir: "short" }, { symbol: "crypto:E", dir: "short" }], open)).toEqual([]); // 4 shorts = at the cap
+    expect(sameWayCrowd([{ symbol: "crypto:D", dir: "short" }, { symbol: "crypto:E", dir: "short" }, { symbol: "crypto:H", dir: "short" }], open)).toEqual([`${SAME_WAY_CAP + 1} sells on crypto`]);
     expect(sameWayCrowd([{ symbol: "yahoo:AMD", dir: "short" }], [...open, { symbol: "crypto:F", dir: "short" }, { symbol: "crypto:G", dir: "short" }])).toEqual([]); // other class
   });
 });

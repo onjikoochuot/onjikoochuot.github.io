@@ -4,6 +4,75 @@ import { fmt } from "../engine/analyze";
 import { backtest, type BacktestResult } from "../engine/backtest";
 import { costsFor, roundTripPct } from "../engine/costs";
 import { getCandles, journal, type JournalRow } from "../lib/api";
+import { HORIZONS, predictionCheck, type Group, type PredCheck } from "../engine/predcheck";
+
+const CHECK_TFS: Tf[] = ["5m", "15m", "1h", "4h", "1d"];
+const GROUP_LABEL: Record<Group, string> = { edge: "Tested edge", APPROVED: "Approved", WATCH: "Watch" };
+
+/** Prediction check: did the direction the app called actually happen, after costs? Replay only, nothing is traded. */
+export function PredictionCheck({ symbol, label }: { symbol: string; label: string }) {
+  const [tfs, setTfs] = useState<Tf[]>(["15m", "1h", "1d"]);
+  const [res, setRes] = useState<PredCheck[]>([]);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const runId = useRef(0);
+  useEffect(() => { runId.current++; setRes([]); setBusy(""); setErr(""); }, [symbol]);
+  const toggle = (t: Tf) => setTfs((x) => (x.includes(t) ? x.filter((y) => y !== t) : CHECK_TFS.filter((y) => y === t || x.includes(y))));
+  const run = async () => {
+    const my = ++runId.current;
+    setRes([]); setErr("");
+    const out: PredCheck[] = [];
+    for (const t of tfs) {
+      setBusy(`Checking ${t}…`);
+      try {
+        const c = await getCandles(symbol, t);
+        await new Promise((r) => setTimeout(r, 30));
+        if (my !== runId.current) return;
+        out.push(predictionCheck(c, t, symbol));
+        setRes([...out]);
+      } catch (e) { if (my === runId.current) setErr(`${t}: ${(e as Error).message}`); }
+    }
+    if (my === runId.current) setBusy("");
+  };
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+  return (
+    <section className="view">
+      <header className="view-head">
+        <div><h2>Prediction check: was the app right about {label}?</h2>
+          <p>Replays the app over past candles, seeing only the past each time. For every call it made (up or down), it checks whether price really moved that way by more than the trading cost 1, 3 and 12 candles later. "A coin flip" is how often a random call with the same up/down mix would have been right. Nothing is traded.</p></div>
+        <div className="row">
+          <div className="seg" role="group" aria-label="Timeframes to check">
+            {CHECK_TFS.map((t) => <button key={t} aria-pressed={tfs.includes(t)} className={tfs.includes(t) ? "on" : ""} onClick={() => toggle(t)}>{t}</button>)}
+          </div>
+          <button className="btn primary" onClick={run} disabled={!!busy || !tfs.length}>{busy || "Run check"}</button>
+        </div>
+      </header>
+      {err && <p className="err">{err}</p>}
+      {res.map((r) => {
+        const rows = (["edge", "APPROVED", "WATCH"] as Group[]).filter((g) => r.calls[g][1]!.n > 0);
+        return (
+          <div key={r.tf} className="card">
+            <h3>{r.tf} candles <span className="muted">({r.samples} moments checked, cost {(r.costPct * 100).toFixed(2)}% per round trip)</span></h3>
+            {!rows.length ? <p className="ctx-note">The app made no up or down call on this timeframe in the replay.</p> : (
+              <table className="tbl compact">
+                <thead><tr><th>Call</th><th className="r">Calls</th>{HORIZONS.map((h) => <th key={h} className="r">{h} candle{h > 1 ? "s" : ""} later</th>)}</tr></thead>
+                <tbody>{rows.map((g) => (
+                  <tr key={g}><td>{GROUP_LABEL[g]}</td><td className="r mono">{r.calls[g][1]!.n}</td>
+                    {HORIZONS.map((h) => { const x = r.calls[g][h]!; const better = x.right > x.base; return (
+                      <td key={h} className={`r mono ${x.n >= 30 ? (better ? "bull" : "bear") : ""}`}>{pct(x.right, x.n)} <span className="muted">vs coin flip {pct(x.base, x.n)}</span></td>
+                    ); })}
+                  </tr>
+                ))}</tbody>
+              </table>
+            )}
+            {rows.some((g) => r.calls[g][1]!.n < 30) && <p className="ctx-note">Rows with fewer than 30 calls are too small to trust and are not coloured.</p>}
+          </div>
+        );
+      })}
+      {res.length > 0 && !busy && <p className="ctx-note">Green means the calls beat a coin flip with the same up/down mix; red means they did not. Beating it here still isn't proof of profit: stops, targets and timing decide that (see Backtest).</p>}
+    </section>
+  );
+}
 
 export function Backtest({ symbol, label, tf }: { symbol: string; label: string; tf: Tf }) {
   const [res, setRes] = useState<BacktestResult | null>(null);

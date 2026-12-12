@@ -11,7 +11,7 @@ export type PaperPick = AutoPick & { entry: number; tip?: string };
 type Split = "each" | "equal";
 
 /** Proposed cap (owner to confirm): more than this many open bets in one direction on one asset class is really one big bet. */
-export const SAME_WAY_CAP = 3;
+export const SAME_WAY_CAP = 4;
 /** Asset classes where open + new positions in the same direction would exceed SAME_WAY_CAP. */
 export function sameWayCrowd(picks: { symbol: string; dir: string }[], open: { symbol: string; dir: string }[]): string[] {
   const n = new Map<string, number>();
