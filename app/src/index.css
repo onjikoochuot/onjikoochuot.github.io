@@ -874,3 +874,19 @@ body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; poi
 .opp-conf { font-size: 13px; font-weight: 600; color: var(--mist); border: 1px dashed var(--mist); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
 .open-warn .rt-actions { justify-content: flex-end; }
 .open-warn p { line-height: 1.5; }
+
+/* Day trading page */
+.view > .card.dt-closed, .view > .card.dt-all, .view > .card.dt-next, .view > .card.dt-rule { margin-bottom: 12px; }
+.dt-closed h3 { color: var(--brass); }
+.dt-list { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.dt-list li { font-size: 14px; overflow-wrap: anywhere; }
+.dt-next summary { cursor: pointer; }
+.dt-next .dt-done { opacity: .5; }
+.dt-next .dt-now { border-left: 3px solid var(--brass); padding-left: 8px; }
+.dt-next .dt-news { color: var(--brass); }
+.dt-watch { border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; margin: 8px 0; background: var(--hull-2); }
+.dt-watch p { margin: 4px 0; }
+.dt-hist { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.dt-hist th, .dt-hist td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+.dt-hist th { color: var(--mist); font-weight: 500; }
+@media (max-width: 480px) { .dt-hist th:nth-child(2), .dt-hist td:nth-child(2) { display: none; } }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { S, sessions, signalFor, simulate, today, nyClock } from "./daytrade";
+import { S, sessions, signalFor, simulate, today, nyClock, epochAt, marketOpenAt, nextOpen, nairobi, countdown, tradingDayOf, dayTimes, timeline, watchToday, paperR } from "./daytrade";
 import type { Candle } from "./types";
 
 // One winter trading day: 2026-01-13 19:00 NY (= 2026-01-14 00:00 UTC) to 16:55 NY. EST = UTC-5.
@@ -52,5 +52,54 @@ describe("day trading rules", () => {
     expect(live.dir).toBe(1);
     const before = today(full.filter((k) => k.t < t0 + 8 * 3600), "yahoo:GC=F", t0 + 8 * 3600 - 10).rules.find((r) => r.rule === "A2")!;
     expect(before.state).toBe("wait");
+  });
+});
+
+describe("day trading page helpers (display only)", () => {
+  const U = (y: number, mo: number, d: number, h: number, mi = 0) => Date.UTC(y, mo - 1, d, h, mi) / 1000;
+  it("turns local clock times into moments, with daylight saving", () => {
+    expect(epochAt("2026-01-14", 8, 0, "America/New_York")).toBe(U(2026, 1, 14, 13));
+    expect(epochAt("2026-07-14", 8, 0, "America/New_York")).toBe(U(2026, 7, 14, 12));
+    expect(epochAt("2026-07-14", 8, 0, "Europe/London")).toBe(U(2026, 7, 14, 7));
+    expect(epochAt("2026-01-14", 2, 0, "America/New_York")).toBe(U(2026, 1, 14, 7));
+    expect(dayTimes("2026-01-14").start).toBe(t0);
+  });
+  it("knows the usual market hours and the next open", () => {
+    expect(marketOpenAt(U(2026, 1, 17, 12))).toBe(false); // Saturday
+    expect(marketOpenAt(U(2026, 1, 18, 22, 59))).toBe(false); // Sunday 17:59 NY
+    expect(marketOpenAt(U(2026, 1, 18, 23))).toBe(true); // Sunday 18:00 NY
+    expect(marketOpenAt(U(2026, 1, 14, 22, 30))).toBe(false); // Wednesday daily break
+    expect(marketOpenAt(U(2026, 1, 16, 21, 59))).toBe(true); // Friday 16:59 NY
+    expect(marketOpenAt(U(2026, 1, 16, 22))).toBe(false); // Friday 17:00 NY
+    const o = nextOpen(U(2026, 1, 17, 12));
+    expect(o).toBe(U(2026, 1, 18, 23));
+    expect(nairobi(o)).toBe("Mon 02:00");
+    expect(tradingDayOf(o)).toBe("2026-01-19");
+    expect(countdown(o - U(2026, 1, 17, 12))).toBe("35h 0m");
+    expect(countdown(45 * 60)).toBe("45m");
+  });
+  it("orders the day's timeline and keeps only that day's news", () => {
+    const tl = timeline("2026-01-14", [
+      { title: "CPI", currency: "USD", impact: "High", at: U(2026, 1, 14, 13, 30) * 1000 },
+      { title: "Too late", currency: "USD", impact: "High", at: U(2026, 1, 15, 13, 30) * 1000 },
+      { title: "Small", currency: "USD", impact: "Low", at: U(2026, 1, 14, 14) * 1000 },
+    ]);
+    expect(tl.map((x) => x.at)).toEqual([...tl.map((x) => x.at)].sort((a, b) => a - b));
+    expect(tl.filter((x) => x.kind === "news").map((x) => x.text.split(" (")[0])).toEqual(["News: CPI"]);
+    expect(tl[0]!.at).toBe(t0);
+  });
+  it("watches the same Asia range the rule uses", () => {
+    const c = day((m) => 100 + Math.sin(m / 37) * 2 + (m >= at(4) && m < at(19) ? 3 : 0));
+    const w = watchToday(c, t0 + 10 * 3600)!; // 05:00 New York
+    expect(w).not.toBeNull();
+    const rng = c.filter((k) => k.t < t0 + 7 * 3600);
+    const a2 = w.rules.find((r) => r.rule === "A2")!;
+    expect(a2.levels.map((l) => l.v)).toEqual([Math.max(...rng.map((k) => k.h)), Math.min(...rng.map((k) => k.l))]);
+    expect(watchToday(c, t0 + 3 * 86400)).toBeNull(); // another day: nothing to watch
+  });
+  it("works out a practice trade's R", () => {
+    expect(paperR({ realized: 50, entry: 100, initial_stop: 99, qty: 25 })).toBe(2);
+    expect(paperR({ realized: -25, entry: 100, initial_stop: 101, qty: 25 })).toBe(-1);
+    expect(paperR({ realized: 10, entry: 100, initial_stop: 100, qty: 5 })).toBeNull();
   });
 });

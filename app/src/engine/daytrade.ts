@@ -194,3 +194,125 @@ export function today(c: Candle[], symbol: string, nowSec = Date.now() / 1000, h
 export const nyClock = (s: number) => { const m = (s + 1440 - 300) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
 /** Hours from now until a session minute later today (for the practice trade's time limit). */
 export const hoursUntil = (nowS: number, exitS: number) => Math.max(0.1, (exitS - nowS) / 60);
+
+// ---------- Display helpers for the Day trading page. They only describe the rules above; they never decide a trade. ----------
+const NY = "America/New_York", LD = "Europe/London", NBO = "Africa/Nairobi";
+const wdFmt = new Intl.DateTimeFormat("en-US", { timeZone: NY, weekday: "short" });
+const nboFmt = new Intl.DateTimeFormat("en-GB", { timeZone: NBO, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const nboClockFmt = new Intl.DateTimeFormat("en-GB", { timeZone: NBO, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/** "Mon 01:00" in Nairobi time. */
+export const nairobi = (t: number) => nboFmt.format(new Date(t * 1000));
+/** "01:00" in Nairobi time. */
+export const nairobiClock = (t: number) => nboClockFmt.format(new Date(t * 1000));
+/** "31h 20m" / "45m". */
+export const countdown = (sec: number) => { const m = Math.max(0, Math.round(sec / 60)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+const prevDate = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
+
+/** The moment a local clock time happens on a calendar date in a time zone (handles daylight saving). */
+export function epochAt(date: string, h: number, m: number, tz: string): number {
+  const [y, mo, d] = date.split("-").map(Number);
+  let t = Date.UTC(y!, mo! - 1, d!, h, m) / 1000;
+  for (let k = 0; k < 2; k++) { const p = parts(t, tz); t -= (p.min - (h * 60 + m) + (p.date < date ? -1440 : p.date > date ? 1440 : 0)) * 60; }
+  return t;
+}
+
+/** Usual CME hours for metals and energy, New York time: Sunday 18:00 to Friday 17:00, with a daily break 17:00-18:00. Holidays are not known here. */
+export function marketOpenAt(t: number): boolean {
+  const wd = wdFmt.format(new Date(t * 1000)), min = parts(t, NY).min;
+  if (wd === "Sat") return false;
+  if (wd === "Sun") return min >= 1080;
+  if (wd === "Fri") return min < 1020;
+  return min < 1020 || min >= 1080;
+}
+/** The next time the market opens (now, if it is open). */
+export function nextOpen(t: number): number {
+  if (marketOpenAt(t)) return t;
+  let x = Math.ceil(t / 300) * 300;
+  for (let k = 0; k < 9 * 288 && !marketOpenAt(x); k++) x += 300;
+  return x;
+}
+/** The trading day (named by its New York end date) that starts at a market open. */
+export const tradingDayOf = (t: number) => parts(t + 3600 + 300 * 60, NY).date;
+
+/** Clock moments of one trading day (seconds). New York 18:00 and later belong to the evening before. */
+export function dayTimes(date: string) {
+  const ny = (h: number, m = 0) => epochAt(h >= 18 ? prevDate(date) : date, h, m, NY);
+  const ld = (h: number, m = 0) => epochAt(date, h, m, LD);
+  return { start: ny(19), asiaSet: ny(2), asiaOpen: ny(3), asiaClose: ny(8), ldRange: ld(8), ldOpen: ld(8, 30), ldClose: ld(11), dOpen: ny(8), dClose: ny(11), h4: ny(10), x11: ny(11), x1130: ny(11, 30), x1330: ny(13, 30), end: ny(16, 55), brk: ny(17) };
+}
+
+export type TimelineItem = { at: number; text: string; rules: RuleId[]; kind: "rule" | "exit" | "news" | "market" };
+/** When each rule can act during a trading day, plus scheduled news (the rules do not pause for news: that was not tested). */
+export function timeline(date: string, news: { title: string; currency: string; impact: string; at: number }[] = []): TimelineItem[] {
+  const T = dayTimes(date);
+  const items: TimelineItem[] = [
+    { at: T.start, text: "Trading day starts; the Asia range starts forming", rules: ["A2", "H1"], kind: "market" },
+    { at: T.asiaSet, text: "Asia range is set", rules: ["A2", "H1"], kind: "rule" },
+    { at: T.asiaOpen, text: "Asia breakout window opens (until 08:00 New York)", rules: ["A2", "H1"], kind: "rule" },
+    { at: T.ldRange, text: "London opens; the 30-minute opening range starts", rules: ["C30x"], kind: "rule" },
+    { at: T.ldOpen, text: "London breakout window opens (until 11:00 London)", rules: ["C30x"], kind: "rule" },
+    { at: T.asiaClose, text: "Asia breakout window closes; failed-break window opens", rules: ["A2", "H1", "D10x"], kind: "rule" },
+    { at: T.h4, text: "Morning momentum check (10:00 New York)", rules: ["H4b"], kind: "rule" },
+    { at: T.ldClose, text: "London breakout window closes", rules: ["C30x"], kind: "rule" },
+    { at: T.x11, text: "Failed-break window closes; London and Asia breakout trades close", rules: ["D10x", "C30x", "A2"], kind: "exit" },
+    { at: T.x1130, text: "Failed-break trades close", rules: ["D10x"], kind: "exit" },
+    { at: T.x1330, text: "Morning momentum trades close", rules: ["H4b"], kind: "exit" },
+    { at: T.end, text: "Asia breakout held all day closes; everything is flat", rules: ["H1"], kind: "exit" },
+    { at: T.brk, text: "Market takes its daily break", rules: [], kind: "market" },
+  ];
+  for (const e of news) if (e.at / 1000 >= T.start && e.at / 1000 < T.brk && (e.impact === "High" || e.impact === "Medium"))
+    items.push({ at: Math.round(e.at / 1000), text: `News: ${e.title} (${e.currency}, ${e.impact.toLowerCase()} impact). The rules don't pause for news (not tested); prices can jump.`, rules: [], kind: "news" });
+  return items.sort((a, b) => a.at - b.at);
+}
+
+export type Watch = { rule: RuleId; text: string; levels: { label: string; v: number }[]; window: string };
+/** What each rule is waiting for right now (only while today's trading day is running). Uses the same ranges as signalFor. */
+export function watchToday(c: Candle[], nowSec = Date.now() / 1000, hourly?: Candle[]): { date: string; price: number; rules: Watch[] } | null {
+  const days = sessions(c), ctx = contexts(days, hourly);
+  const date = parts(nowSec + 300 * 60, NY).date, i = days.findIndex((d) => d.date === date);
+  if (i < 0) return null;
+  const bars = days[i]!.bars, cx = ctx[i]!, price = bars[bars.length - 1]!.c, T = dayTimes(date);
+  const nowS = (parts(nowSec, NY).min + 300) % 1440, ldNow = parts(nowSec, LD).min, n = nairobiClock;
+  const P = (x: number) => x.toPrecision(6);
+  const rules = RULES.map((r): Watch => {
+    if (r.id === "A2" || r.id === "H1") {
+      const rng = bars.filter((b) => b.s < 420), win = `Range ${n(T.start)}–${n(T.asiaSet)}, breakout window ${n(T.asiaOpen)}–${n(T.asiaClose)} Nairobi; closes ${n(r.id === "A2" ? T.x11 : T.end)}.`;
+      if (!rng.length) return { rule: r.id, text: "The Asia range hasn't started yet.", levels: [], window: win };
+      const [hi, lo] = hiLo(rng), lv = [{ label: "Asia high", v: hi }, { label: "Asia low", v: lo }];
+      if (nowS < 420) return { rule: r.id, text: `The Asia range is still forming. So far: high ${P(hi)}, low ${P(lo)}.`, levels: lv, window: win };
+      if (rng.length < 60) return { rule: r.id, text: "Too few Asia candles today (needs 60), so this rule sits out.", levels: lv, window: win };
+      if (nowS < S(3)) return { rule: r.id, text: `Range set. From ${n(T.asiaOpen)} it waits for a 5-minute close above ${P(hi)} (buy) or below ${P(lo)} (sell).`, levels: lv, window: win };
+      if (nowS < S(8)) return { rule: r.id, text: `Watching for a 5-minute close above ${P(hi)} (buy) or below ${P(lo)} (sell).`, levels: lv, window: win };
+      return { rule: r.id, text: "Its breakout window has closed for today.", levels: lv, window: win };
+    }
+    if (r.id === "C30x") {
+      const rng = bars.filter((b) => b.ldm >= 480 && b.ldm < 510 && b.s < S(12)), win = `Range ${n(T.ldRange)}–${n(T.ldOpen)}, breakout window ${n(T.ldOpen)}–${n(T.ldClose)} Nairobi; closes ${n(T.x11)}.`;
+      if (ldNow < 480 || !rng.length) return { rule: r.id, text: ldNow >= 660 ? "No London range today." : `Waits for London's first 30 minutes (from ${n(T.ldRange)} Nairobi).`, levels: [], window: win };
+      const [hi, lo] = hiLo(rng), lv = [{ label: "London high", v: hi }, { label: "London low", v: lo }];
+      if (ldNow < 510) return { rule: r.id, text: `The London range is forming. So far: high ${P(hi)}, low ${P(lo)}.`, levels: lv, window: win };
+      if (ldNow < 660) return { rule: r.id, text: `Watching for a 5-minute close above ${P(hi)} (buy) or below ${P(lo)} (sell).`, levels: lv, window: win };
+      return { rule: r.id, text: "Its breakout window has closed for today.", levels: lv, window: win };
+    }
+    if (r.id === "D10x") {
+      const win = `Window ${n(T.dOpen)}–${n(T.dClose)} Nairobi; closes ${n(T.x1130)}.`;
+      if (cx.prevHi == null || cx.prevLo == null) return { rule: r.id, text: "Needs yesterday's New York session, which isn't in the candles.", levels: [], window: win };
+      const lv = [{ label: "Yesterday's NY high", v: cx.prevHi }, { label: "Yesterday's NY low", v: cx.prevLo }];
+      const how = `price pokes clearly past ${P(cx.prevHi)} or ${P(cx.prevLo)} and a 5-minute candle closes back inside`;
+      if (nowS < S(8)) return { rule: r.id, text: `From ${n(T.dOpen)} it trades back the other way if ${how}.`, levels: lv, window: win };
+      if (nowS < S(11)) return { rule: r.id, text: `Watching: it trades back the other way if ${how}.`, levels: lv, window: win };
+      return { rule: r.id, text: "Its window has closed for today.", levels: lv, window: win };
+    }
+    const win = `Check at ${n(T.h4)} Nairobi; closes ${n(T.x1330)}.`;
+    if (!cx.datr) return { rule: r.id, text: "Needs 14 days of history.", levels: [], window: win };
+    const o = bars[0]!.o, up = o + 0.5 * cx.datr, dn = o - 0.5 * cx.datr, lv = [{ label: "Buy above", v: up }, { label: "Sell below", v: dn }];
+    if (nowS < S(10)) return { rule: r.id, text: `At ${n(T.h4)} it buys if price is above ${P(up)} or sells if below ${P(dn)} (half a normal day's range from the ${P(o)} open).`, levels: lv, window: win };
+    return { rule: r.id, text: "Its 10:00 New York check is done for today.", levels: lv, window: win };
+  });
+  return { date, price, rules };
+}
+
+/** A finished practice trade's result in R (money made / money at risk at the start). */
+export function paperR(t: { realized: number; entry: number; initial_stop: number; qty: number }): number | null {
+  const risk = Math.abs(t.entry - t.initial_stop) * t.qty;
+  return risk > 0 && Number.isFinite(t.realized) ? t.realized / risk : null;
+}

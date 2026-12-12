@@ -424,7 +424,7 @@ export default function App() {
           {view === "scan" && <LiveScan watchlist={list} appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={askReal} onPaper={askPaper} />}
           {view === "top" && <HighPerformers appKey={jkey} account={account} riskPct={riskPct} onNeedKey={() => setSettingsOpen(true)} onOpen={(id, t) => { openById(id, t); }} onReal={askReal} onPaper={askPaper} />}
           {view === "backtest" && <Backtest symbol={inst.id} label={inst.label} tf={tf} />}
-          {view === "day" && <DayTrading onPaper={askPaper} />}
+          {view === "day" && <DayTrading onPaper={askPaper} appKey={jkey} />}
           {view === "check" && <PredictionCheck symbol={inst.id} label={inst.label} />}
           {view === "record" && <TrackRecord appKey={jkey} onNeedKey={() => setSettingsOpen(true)} />}
           {view === "journal" && <Journal keyValue={jkey} onNeedKey={() => setSettingsOpen(true)} />}
