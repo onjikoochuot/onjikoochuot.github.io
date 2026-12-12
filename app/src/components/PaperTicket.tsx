@@ -1,6 +1,6 @@
 import { costsFor, roundTripPct } from "../engine/costs";
 import { useEffect, useState } from "react";
-import { fmt } from "../engine/analyze";
+import { assetClass, fmt, stopInNoise } from "../engine/analyze";
 import { TF_HOURS } from "../engine/layman";
 import type { Tf } from "../engine/types";
 import { paper, save, store, type AutoPick } from "../lib/api";
@@ -9,6 +9,16 @@ import WhenToOpen, { defaultWait, levelProblem, waitFields, waitSentence, type W
 /** A setup to paper trade, with Viko's latest price for it (the trade itself opens at the live price). */
 export type PaperPick = AutoPick & { entry: number; tip?: string };
 type Split = "each" | "equal";
+
+/** Proposed cap (owner to confirm): more than this many open bets in one direction on one asset class is really one big bet. */
+export const SAME_WAY_CAP = 3;
+/** Asset classes where open + new positions in the same direction would exceed SAME_WAY_CAP. */
+export function sameWayCrowd(picks: { symbol: string; dir: string }[], open: { symbol: string; dir: string }[]): string[] {
+  const n = new Map<string, number>();
+  for (const t of [...open, ...picks]) { const k = `${assetClass(t.symbol)}|${t.dir}`; n.set(k, (n.get(k) ?? 0) + 1); }
+  const hit = new Set(picks.map((p) => `${assetClass(p.symbol)}|${p.dir}`));
+  return [...n].filter(([k, c]) => c > SAME_WAY_CAP && hit.has(k)).map(([k, c]) => { const [cls, d] = k.split("|"); return `${c} ${d === "long" ? "buys" : "sells"} on ${cls}`; });
+}
 
 const pc = (x: number) => `${(x * 100).toFixed(1)}%`;
 const usd = (x: number) => `${x < 0 ? "−" : "+"}$${Math.abs(x).toFixed(2)}`;
@@ -32,8 +42,9 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
   const waitBad = !many && wait.mode === "price" ? levelProblem(picks[0]!, wait.level) : "";
   useEffect(() => { save("paperAmount", amount); save("paperSplit", split); save("paperCloseAfter", closeAfter); }, [amount, split, closeAfter]);
   const [riskPct, setRiskPct] = useState<number>(0.5);
-  const [openSyms, setOpenSyms] = useState<string[]>([]);
-  useEffect(() => { if (appKey) paper.state(appKey).then((s) => { setBalance(Number(s.account?.balance ?? NaN)); if (Number(s.account?.risk_pct) > 0) setRiskPct(Number(s.account.risk_pct)); setOpenSyms((s.open ?? []).map((t: { symbol: string }) => t.symbol)); }).catch(() => {}); }, [appKey]);
+  const [openPos, setOpenPos] = useState<{ symbol: string; dir: string }[]>([]);
+  const openSyms = openPos.map((t) => t.symbol);
+  useEffect(() => { if (appKey) paper.state(appKey).then((s) => { setBalance(Number(s.account?.balance ?? NaN)); if (Number(s.account?.risk_pct) > 0) setRiskPct(Number(s.account.risk_pct)); setOpenPos((s.open ?? []).map((t: { symbol: string; dir: string }) => ({ symbol: t.symbol, dir: t.dir }))); }).catch(() => {}); }, [appKey]);
 
   const per = many && split === "equal" ? amount / picks.length : amount;
   const rows = picks.map((p) => {
@@ -52,6 +63,10 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
   const dupes = picks.filter((p) => openSyms.includes(p.symbol)).map((p) => p.label);
   const wide = picks.filter((p) => Math.abs(p.stop - p.entry) / p.entry > 0.15).map((p) => p.label);
   const tooMuch = balance != null && Number.isFinite(balance) && tot.money > balance;
+  // Phase A guard-rails (Dec 2026 post-mortem of the losing intraday paper trades).
+  const untested = picks.filter((p) => p.edgeOk !== true).map((p) => `${p.label} (${p.tf})`);
+  const noisy = picks.map((p) => ({ p, w: stopInNoise(p.entry, p.stop, p.atr, p.tf) })).filter((x) => x.w).map((x) => `${x.p.label}: ${x.w}`);
+  const crowd = sameWayCrowd(picks, openPos);
 
   const go = async () => {
     if (!appKey) { onNeedKey(); return; }
@@ -131,6 +146,9 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
             {amount > 0 && riskBudget != null && overRisk.length > 0 && <p className="err">Risk warning: {overRisk.map((r) => `${r.p.label} loses ${usd(-r.loss)} at its stop`).join("; ")}. Your risk setting ({riskPct}% of the balance) allows about ${riskBudget.toFixed(2)} per trade{many ? "" : `; an amount of about $${Math.floor(per * riskBudget / overRisk[0].loss)} keeps it within that`}.</p>}
             {dupes.length > 0 && <p className="err">You already have an open paper trade in {dupes.join(", ")}. Opening another doubles your exposure to the same market.</p>}
             {wide.length > 0 && <p className="err">Very wide stop on {wide.join(", ")} (more than 15% away). Treat this as practice: one loss would be large.</p>}
+            {untested.length > 0 && <p className="err">Untested pattern, no proven edge: {untested.join(", ")}. Viko's lab found no profit after costs for setups like this, and the score is a rule check, not a win chance. Paper practice only.</p>}
+            {noisy.length > 0 && <p className="err">Stop inside normal noise: {noisy.join("; ")}.</p>}
+            {crowd.length > 0 && <p className="err">One big bet, not many small ones: you would have {crowd.join(", ")}. These markets tend to move together, so one bad hour can stop them all out at once.</p>}
             {tooMuch && <p className="err">That's more than your paper balance.</p>}
             {err && <p className="err">{err}</p>}
             <div className="rt-actions">

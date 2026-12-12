@@ -73,7 +73,7 @@ export default function TryTrades({ account, riskPct, onOpen, onPaper, onReal }:
     for (const c of cards) {
       const { r } = c;
       const approved = c.cat === "approved";
-      const p: AutoPick = { symbol: r.symbol, label: r.label, market: r.market, tf: r.tf, dir: c.dir, score: c.score ?? 0, name: c.cat === "practice" ? `${c.name}, practice at ${c.score ?? 0}%` : c.name, stop: c.stop, target1: c.t1, target2: c.t2, expectBars: r.setup?.expectBars ?? 3, price: r.price, entryLevel: c.entry, triggered: r.triggered ?? true };
+      const p: AutoPick = { symbol: r.symbol, label: r.label, market: r.market, tf: r.tf, dir: c.dir, score: c.score ?? 0, name: c.cat === "practice" ? `${c.name}, practice at ${c.score ?? 0}%` : c.name, stop: c.stop, target1: c.t1, target2: c.t2, expectBars: r.setup?.expectBars ?? 3, price: r.price, entryLevel: c.entry, triggered: r.triggered ?? true, edgeOk: approved ? r.setup?.edge?.ok : false, atr: r.setup?.atr };
       m.set(c, { key: itemKey(r.symbol, r.tf, c.name), symbol: r.symbol, label: r.label, market: r.market, tf: r.tf, dir: c.dir, score: c.score, name: c.name, entry: c.entry, stop: c.stop, t1: c.t1, t2: c.t2, price: r.price, approved,
         realOk: approved && isTested(r) && (r.setup?.triggered ?? false), pick: { ...p, entry: c.entry, tip: `${CAT_LINE[c.cat]}. Paper trade only.` } });
     }

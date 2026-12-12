@@ -394,6 +394,24 @@ export const EDGE = {
 let FIN_EXCLUDED: Record<string, string> = {};
 export function setFinancingExcluded(x: Record<string, string>) { FIN_EXCLUDED = { ...x }; }
 export function financingExcluded(): Record<string, string> { return { ...FIN_EXCLUDED }; }
+/**
+ * Phase A (Dec 11 2026 post-mortem): stops closer than 1x ATR of the trade's own timeframe sit inside ordinary bar-to-bar noise.
+ * Returns a warning, or "" when the stop is wide enough or the ATR is unknown.
+ */
+export function stopInNoise(entry: number, stop: number, atr: number | undefined, tf: string): string {
+  if (!(atr != null && atr > 0) || !(entry > 0)) return "";
+  const k = Math.abs(entry - stop) / atr;
+  return k < 1 ? `the stop is only ${k.toFixed(2)}× the typical ${tf} bar range (ATR) away, so ordinary noise will likely hit it` : "";
+}
+
+/** Asset class for the same-direction (correlation) warning: stocks and indices move together, as do coins. */
+export function assetClass(symbol: string): string {
+  if (symbol.startsWith("crypto:")) return "crypto";
+  if (symbol.endsWith("=X")) return "forex";
+  if (symbol.endsWith("=F")) return "commodities";
+  return "stocks and indices";
+}
+
 /** Why a setup is or isn't inside the tested edge. Needs the market's symbol to rule out forex. */
 export function testedEdge(s: Pick<Setup, "dir" | "name" | "stop">, tf: Tf, close: number, ema200: number, atr: number, symbol?: string): { ok: boolean; why: string } {
   if (symbol?.endsWith("=X")) return { ok: false, why: "Forex setups lost money in testing (spreads plus choppy swings eat the moves)." };
@@ -459,6 +477,7 @@ export function analyze(c: Candle[], tf: Tf, htfCandles?: Candle[], symbol?: str
   // didn't predict results, so a setup outside the edge can be at most "WATCH".
   const n0 = c.length - 1, ema200 = ind.ema200[n0], atrNow = ind.atr[n0];
   for (const s of setups) {
+    s.atr = atrNow;
     s.edge = testedEdge(s, tf, c[n0].c, ema200, atrNow, symbol);
     if (s.edge.ok) s.edge = experimentalEdge(s, c[n0].c, atrNow) ?? s.edge;
     const tradeable = s.triggered && !s.hardFail && s.verdict !== "NO TRADE" && s.rr1 >= 1.5;

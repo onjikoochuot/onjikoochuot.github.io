@@ -91,6 +91,8 @@ async function suite(run, width, mobile) {
     await paperBtn.click(); await settle();
     await warn.getByRole("checkbox").check(); await warn.getByRole("button", { name: "Continue" }).click(); await settle();
     if (!(await vis(".rt-ticket"))) return "paper ticket did not open";
+    const tk = await pg.locator(".rt-ticket").innerText();
+    if (/Untested pattern/.test(tk)) return "untested warning shown on tested-edge picks";
     await back();
     if (await vis(".rt-ticket")) return "paper ticket still open after Back";
     await paperBtn.click(); await settle();

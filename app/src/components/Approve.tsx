@@ -110,7 +110,7 @@ export default function Approve({ appKey, onNeedKey, onOpen, onReal, paperGate }
   };
   const toReal = (list: Row[]) => onReal(list.map(({ r }) => {
     const s = r.setup!;
-    return { symbol: r.symbol, label: r.label, market: r.market, tf: r.tf, dir: s.dir, score: r.score ?? 0, name: `${s.name} (${s.degree})`, stop: s.stop, target1: s.target1, target2: s.target2, expectBars: s.expectBars ?? 3, price: r.price, entryLevel: s.entry, triggered: s.triggered };
+    return { symbol: r.symbol, label: r.label, market: r.market, tf: r.tf, dir: s.dir, score: r.score ?? 0, name: `${s.name} (${s.degree})`, stop: s.stop, target1: s.target1, target2: s.target2, expectBars: s.expectBars ?? 3, price: r.price, entryLevel: s.entry, triggered: s.triggered, edgeOk: s.edge?.ok, atr: s.atr };
   }));
 
   const T = EDGE_TRACK.all;

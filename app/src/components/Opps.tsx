@@ -23,7 +23,7 @@ const ahead = (o: Opp) => (o.setup.dir === "long" ? o.setup.target1 > o.price &&
 export const edgeOk = (o: Opp) => o.setup.edge?.ok === true;
 /** Ready to trade now: fired, rule-clean, enough reward left, and inside the tested edge. */
 export const ready = (o: Opp) => o.setup.triggered && !o.setup.hardFail && o.setup.verdict !== "NO TRADE" && o.setup.rr1 >= 1.5 && ahead(o) && edgeOk(o);
-export const pickOfOpp = (o: Opp): AutoPick => ({ symbol: o.symbol, label: o.label, market: o.market, tf: o.tf, dir: o.setup.dir, score: o.setup.score, name: `${o.setup.name} (${o.setup.degree})`, stop: o.setup.stop, target1: o.setup.target1, target2: o.setup.target2, expectBars: o.setup.expectBars ?? 3, price: o.price, entryLevel: o.setup.entry, triggered: o.setup.triggered });
+export const pickOfOpp = (o: Opp): AutoPick => ({ symbol: o.symbol, label: o.label, market: o.market, tf: o.tf, dir: o.setup.dir, score: o.setup.score, name: `${o.setup.name} (${o.setup.degree})`, stop: o.setup.stop, target1: o.setup.target1, target2: o.setup.target2, expectBars: o.setup.expectBars ?? 3, price: o.price, entryLevel: o.setup.entry, triggered: o.setup.triggered, edgeOk: o.setup.edge?.ok, atr: o.setup.atr });
 /** Not ready yet, but a sound setup whose trigger hasn't fired: it can be placed as a waiting order. */
 export const waitable = (o: Opp) => !o.setup.triggered && !o.setup.hardFail && o.setup.verdict !== "NO TRADE" && edgeOk(o);
 const move = (o: Opp, to: number) => ((o.setup.dir === "long" ? to - o.setup.entry : o.setup.entry - to) / o.setup.entry) * 100;

@@ -211,7 +211,7 @@ export async function getNews(inst: Instrument, tf: string, technical: { verdict
 
 // ---------- Background picks (scanned every 15 minutes on the server) ----------
 export const PICKS = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-picks";
-export type PickSetup = Pick<Setup, "name" | "degree" | "dir" | "entry" | "stop" | "invalidation" | "target1" | "target2" | "score" | "verdict" | "hardFail" | "triggered" | "rr1" | "rr2" | "expectBars"> & { edge?: Setup["edge"] };
+export type PickSetup = Pick<Setup, "name" | "degree" | "dir" | "entry" | "stop" | "invalidation" | "target1" | "target2" | "score" | "verdict" | "hardFail" | "triggered" | "rr1" | "rr2" | "expectBars"> & { edge?: Setup["edge"]; atr?: number };
 export type PickRow = { symbol: string; tf: Tf; label: string; market: string; price: number; candle_t: number; scanned_at: string; verdict: Setup["verdict"] | null; dir: "long" | "short" | null; score: number | null; hard_fail: boolean | null; triggered: boolean | null; rr1: number | null; setup: PickSetup | null; news_warn: string | null; approved_since?: string | null; uptrend?: { dir: "long"; stop: number; target1: number; target2: number; atr: number; ema200: number; close: number; signalT: number } | null };
 /** rows = what the screens always used (approved, or no hard fail and score >= 55); all = rows plus Uptrend-rule rows below that bar (only "Try a trade" uses them). */
 export function getPicks(): Promise<{ rows: PickRow[]; all: PickRow[]; now: number }> {
@@ -269,7 +269,9 @@ export type AutoAlloc = "each" | "equal" | "score" | "custom";
 /** A setup the user chose to trade as it stands (from a chart tip or Today's picks). */
 export type AutoPick = { symbol: string; label: string; market: string; tf: string; dir: "long" | "short"; score: number; name: string; stop: number; target1: number; target2: number; expectBars: number;
   /** Optional, for "When to open": the live price, Viko's entry trigger level and whether it has fired. */
-  price?: number; entryLevel?: number; triggered?: boolean };
+  price?: number; entryLevel?: number; triggered?: boolean;
+  /** Phase A guard-rails: inside the tested edge (undefined = unknown), and the chart's ATR for the stop-in-noise check. */
+  edgeOk?: boolean; atr?: number };
 export type AutoCfg = { broker: "binance" | "deriv" | "bybit" | "mt5" | "both"; mode: "demo" | "live"; amount: number; count: number; horizon: "24h" | "48h" | "72h" | "1w" | "1m" | "2m"; strict: number; risk: "careful" | "balanced" | "bold" | "max"; alloc: AutoAlloc; custom?: Record<string, number> | null; fallback: boolean; picks?: AutoPick[] };
 export type AutoPreviewTrade = { symbol: string; label: string; market: string; tf: string; dir: "long" | "short"; score: number; agree: number; against: number; opinion: string; stance: string; setup: string; broker: "binance" | "deriv"; brokerSymbol: string; below: boolean; entry: number; stop: number; target1: number; target2: number; money: number; leverage: number; loss: number; profit1: number; profit2: number; hours: [number, number]; newsAgainst?: boolean; financing?: number | null; financingNote?: string | null };
 export type Limits = { on: boolean; money: number | null; trades: number | null; loss: number | null; lossPct: number | null; closeOnLoss: boolean; applies: "live" | "all"; tz: string };

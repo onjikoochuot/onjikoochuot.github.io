@@ -307,7 +307,7 @@ export default function App() {
   };
   const paperTrade = () => {
     if (!setup || !tip) return;
-    askPaper([{ symbol: inst.id, label: inst.label, market: inst.market, tf, dir: setup.dir, score: setup.score, name: `${setup.name} (${setup.degree})${setup.verdict === "APPROVED" ? "" : `, practice at ${setup.score}%`}`, stop: setup.stop, target1: setup.target1, target2: setup.target2, expectBars: setup.expectBars ?? 3, entry: lastPrice ?? setup.entry, price: lastPrice, entryLevel: setup.entry, triggered: setup.triggered, tip: [tip.headline, ...tip.steps].join("\n") }]);
+    askPaper([{ symbol: inst.id, label: inst.label, market: inst.market, tf, dir: setup.dir, score: setup.score, name: `${setup.name} (${setup.degree})${setup.verdict === "APPROVED" ? "" : `, practice at ${setup.score}%`}`, stop: setup.stop, target1: setup.target1, target2: setup.target2, expectBars: setup.expectBars ?? 3, entry: lastPrice ?? setup.entry, price: lastPrice, entryLevel: setup.entry, triggered: setup.triggered, edgeOk: setup.edge?.ok, atr: setup.atr, tip: [tip.headline, ...tip.steps].join("\n") }]);
   };
   // A fired setup can be traded now; one still waiting for its trigger can be placed as a waiting order.
   const canPaper = !!setup && !setup.hardFail && setup.verdict !== "NO TRADE" && (setup.triggered ? setup.rr1 > 0 : true);
@@ -327,7 +327,7 @@ export default function App() {
 
   const liveText = status === "live" ? "Live" : status === "polling" ? "Live, every 30 s" : "Connecting";
   const lastPrice = candles.length ? candles[candles.length - 1].c : analysis?.last.c;
-  const realTrade = () => setup && askReal([{ symbol: inst.id, label: inst.label, market: inst.market, tf, dir: setup.dir, score: setup.score, name: `${setup.name} (${setup.degree})`, stop: setup.stop, target1: setup.target1, target2: setup.target2, expectBars: setup.expectBars ?? 3, price: lastPrice, entryLevel: setup.entry, triggered: setup.triggered }]);
+  const realTrade = () => setup && askReal([{ symbol: inst.id, label: inst.label, market: inst.market, tf, dir: setup.dir, score: setup.score, name: `${setup.name} (${setup.degree})`, stop: setup.stop, target1: setup.target1, target2: setup.target2, expectBars: setup.expectBars ?? 3, price: lastPrice, entryLevel: setup.entry, triggered: setup.triggered, edgeOk: setup.edge?.ok, atr: setup.atr }]);
   const tipEl = tip && <TipCard tip={tip} onPaper={canPaper ? paperTrade : undefined} onReal={canPaper ? realTrade : undefined} paperLabel={setup && !setup.triggered ? "Paper: wait for the entry" : setup?.verdict === "APPROVED" ? "Paper trade this" : "Practise this on paper"} busy={placing} />;
 
   return (

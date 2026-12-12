@@ -44,6 +44,8 @@ export type Setup = {
   expectBars: number; // rough bars to target 1, from wave timing
   /** Viko's tested edge: does this setup match the only kind that made money in the 15-year test? */
   edge: { ok: boolean; why: string };
+  /** ATR(14) of this chart's timeframe at the last bar (for the stop-in-noise check). */
+  atr?: number;
 };
 
 export type WyckoffEvent = { i: number; p: number; code: string; name: string };

@@ -93,7 +93,7 @@ export function Journal({ keyValue, onNeedKey }: { keyValue: string; onNeedKey: 
             <td className="mono">{r.created_at.slice(0, 16).replace("T", " ")}</td>
             <td><b>{r.symbol.split(":")[1]}</b><span className="sub">{r.timeframe}, {r.direction}</span></td>
             <td>{r.setup}<span className="sub">{r.verdict.toLowerCase()}</span></td>
-            <td className="r mono">{r.score}%</td>
+            <td className="r mono" title="Share of book rules passed, not a win chance">rules {r.score}/100</td>
             <td className="r mono">{fmt(r.entry)} / {fmt(r.stop)} / {fmt(r.target1)}</td>
             <td><select value={r.outcome} onChange={(e) => mark(r.id, e.target.value)} aria-label="Outcome">
               {["open", "win", "loss", "skipped"].map((o) => <option key={o} value={o}>{o}</option>)}
