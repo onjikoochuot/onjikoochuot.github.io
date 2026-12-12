@@ -267,3 +267,24 @@ The book does not contain gold data, and its numbers are for stocks and daily ch
 - Book age: 2015 publication. Claims about the SEC, FINRA, brokers and commissions may be stale.
 - No performance evidence: the book reports no backtest, win rate, drawdown or sample size for any setup. Treat every setup as a hypothesis.
 - Copyright note: this file paraphrases throughout and uses one short direct quote.
+
+## Additions from a full read of the book (Dec 12 2026)
+
+- Annualisation (p.41): 1.5% a day is shown as over 70% a year. Simple annualising over about 250 days gives about 375%, and no standard method gives 70%.
+- Benchmark conflict: the book uses 8% a year for average market return (pp.26, 39) and 12% for the S&P 500 (p.59). Neither is sourced.
+- Leverage example (p.68): $50,000 at 50% margin gives $100,000 of buying power, not $75,000.
+- Margin call (pp.70-71): a 20% fall on a half-margined $5,000 position does not trigger a call at the 25% maintenance minimum. From a $10 entry the call comes near $6.67.
+- Heikin-Ashi (p.89): the two-period description is wrong. Each Heikin-Ashi bar is built from the prior bar.
+- Triangles (p.113): the descending breakdown is mislabelled as ascending, and the target is loosely stated.
+- EasyLanguage alert (p.175): the text says the alert fires on matching values, but the code fires on a 14-bar ATR high. Do not port it.
+- Living income (pp.38, 44): the book says about $250,000 is needed to live on day trading. Unsourced.
+- Sizing methods (pp.169, 190): volatility sizing, Kelly and Larry Williams are named with no formulas. Use only the margin a trade needs (p.190).
+- Pattern day trader detail (pp.40-41): the trigger is four or more day trades in five business days, or more than 6% of trades in a margin account. Reclassification takes 90 days.
+- Central banks (p.51): central-bank policy can move equities against technical signals.
+- Time window (p.26): the book describes mid-morning as the calmest tradable window before large traders break for lunch.
+- Trade-count and loss rules (pp.189-190, 194): the book sets a maximum trades per day (rule 11) and a pause after consecutive losses that cuts risk.
+- Household study (p.9): covers all active households at a discount broker, not only day traders.
+- Spec G3 (channel fade, existing): add the invalidation rule the owner spec lacks. A 5m close more than 0.5 ATR beyond a boundary cancels that channel for the session.
+- New spec H3 (higher-low pullback): exits can be a fixed 2R or 3R, with the stop at 1.0 to 1.5 ATR, or an RSI close below 50. Test the exit as a grid.
+- Spec H4 (new, guard rails on any base system): daily loss halt at 1% or 2% of starting equity, pause after 2 or 3 consecutive losses, cap of 3 or 5 entries per New York day. Report drawdown, expectancy and trade count on top of G1 to G5.
+- Spec H5 (new, release blackout): no entries from 15 or 30 minutes before to 15 or 30 minutes after 08:30 ET releases and the 14:00 ET FOMC decision. Needs a dated calendar.

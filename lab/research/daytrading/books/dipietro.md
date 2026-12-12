@@ -170,3 +170,14 @@ All specs below are **hypothesis from book, untested**. Volatility unit U = ATR(
 - **Stock-specific economics.** The 1M share volume, 25-cent five-minute moves, and per-share commissions do not transfer to gold futures, where liquidity, tick size, margin, and sessions differ.
 - **Promotional tone.** The book is partly a sales funnel for the author's mentorship program (p.xv, p.120). Discount any claim that appears to lead to that program.
 - **No intraday gold data in the book.** Nothing here is specific to metals, crude, or gas.
+
+## Additions from a full read of the book (Dec 12 2026)
+- Concurrent positions: about 10 at most (p.157). The owner notes give only the per-stock capital cap.
+- Size cap: 500-share blocks at most unless the account is far larger; over 1,000 shares is called gambling (pp.101, 129).
+- Pay arithmetic (p.61): $5,000 a month over about 22 trading days is about $227 a day before tax, so the $225 figure cannot cover tax. The $150 a day trainee example also contradicts it, and the 30% tax set-aside means the gross must be higher.
+- Arithmetic (p.158): 80 winners and 20 losers at $15 each is $900 gross, not the roughly $1,100 the book states. Commissions lower it further.
+- AMZN stop (pp.69-70): 30 cents from entry is 55 cents past the $70.50 level, not the 50 cents the book implies.
+- Worst-day example (pp.165-166): buying 500 more shares at $43.50 does not produce a 2,000-share average of $49.75 with the stated prices.
+- Move-size rules conflict: p.30 says 25 cents per 5-minute window for $45-$85 stocks; p.102 says 10 cents per 10-30 minutes for $10-$30 stocks and 50 cents in under a minute for $50-$100 stocks. Do not use either as a volatility input.
+- Unsupported figures: 78 five-minute periods x 25 cents = $1,950 a day (p.30); diversification cuts risk by about 80% (pp.11-12), with no calculation; setups have ten times the chance of retracing (p.71).
+- Income gate (p.143): no real income targets until 20 consecutive profitable days. This is a numeric rule the owner notes do not list.

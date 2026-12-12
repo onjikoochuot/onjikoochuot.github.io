@@ -185,3 +185,16 @@ Low priority: MESA cycle direction filter on daily data (p. 201); gold-miner con
 - The book gives no numeric settings for moving averages, stochastics, or ORB thresholds, no stops in rule form for momentum trades, and no stated test statistics. Printed numbers in the S&P example (p. 151) are internally inconsistent.
 - Appendix A volatility cells for copper, natural gas, crude and heating oil are misaligned; do not use them.
 - Option mechanics, factor analysis, hardware/broker advice and arbitrage are irrelevant to gold futures.
+
+## Additions from a full read of the book (Dec 12 2026)
+- Limit-order handling: post inside the spread, reprice or cancel after one to two minutes, and use a market order only to exit a losing trade.
+- Stock-option momentum (options only, not gold): nearest expiry, at or slightly in the money, delta about 0.4 or more for a five-lot after costs; the book prefers about 0.6.
+- Swing trades: in the examples the limit buy sits about 0.25 to 0.50 above support.
+- Time zones: the book mixes Central and Eastern times with no daylight-saving notes. Confirm each time before coding.
+- Arithmetic: a call bought at $5 and worth $20 after a 40% stock rise is a 300% gain; the book's 400% figure is wrong.
+- Arithmetic: the Table 4-1 short (1338.80 covered at 1340.80) is two points, or $500 at $250 a point; the table shows $1,000.
+- XAU resistance is printed as $63.31 in one place and $63.72 in another; treat that level as uncertain.
+- Slippage (p.139): the book first says about 1/4 point, then costs five options at $250 (1/2 point per contract). Whether this is round-trip or per side is not stated.
+- Opening range (T1 spec): add a variant with no new entries after 11:00 ET and a flat exit at 11:00 ET, plus a target of 1x range width, instead of only the 30-minute pre-close exit.
+- Early direction (T2 spec): a fixed-clock test, decision at 10:00 or 11:00 ET against the 08:20 ET open, with the threshold as a percent of price (0 or 0.10%), stop at the open, exit at 14:00 ET or on stop. Test this against the ATR-threshold version.
+- Gap fade (T6 spec): gap = 08:20 ET open minus prior 14:30 ET close, threshold 0.5% or 1.0% of price, stop 2 bars beyond the opening extreme, exit at 11:00 ET or a 50% fill, and exclude days with an 08:30 ET release.

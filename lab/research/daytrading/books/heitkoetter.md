@@ -54,7 +54,7 @@ The book's ES 5-minute example (20 Dec 2007) walks through the procedure bar by 
 - Percentage of volatility: stop = X% of average true range (ATR). Example: corn average daily range $16, times 50% = $8. Book says this suits volatile commodities.
 - Technical: beyond a trendline, support/resistance, pivot points, Fibonacci, channel lines or Bollinger bands.
 
-**Volatility-stop rule in the principles chapter (p. 187).** Example: exit rule "two-thirds of the average true range of the past five trading days."
+**Volatility-stop rule in the principles chapter (p. 187).** Example: exit rule about 2/3 of the 5-day average true range.
 
 **Profit-target methods (pp. 151–156).** Same four families: fixed dollars (IBM: enter 110.13, target $1 move); percentage (1% target, book's IBM and Ford contrast shows why % targets must be scaled to price); volatility (e.g., 50% of ATR); technical (previous day's high/low, pivots, Fibonacci, channel lines, Bollinger bands).
 
@@ -257,3 +257,20 @@ The book contains no gold 5-minute rules. Every spec below is a hypothesis from 
 **Sample size.** The "40 trades is statistically relevant" rule (p. 164) is a minimum for a rough estimate, not a validation. The book's own 1/√n margins mean a 60% win rate on 40 trades is only pinned to about ±15 points at 95%. Use the lab's 100-trade-per-half rule plus costs, not the book's threshold.
 
 **Incentives and costs.** The author sells coaching and software (pp. 254–256), and some claims are marketing (performance guarantees, the "Law of Attraction" exercise on p. 213). Its examples mostly ignore slippage and commissions, so the project's cost model must be applied to every spec in section 10.
+
+## Additions from a full read of the book (Dec 12 2026)
+- Ralph Vince arithmetic (p.195): at 100 trades, a 60% win rate and a 1:1 payoff, each trader's expected gain is about +20 units with a standard deviation near 10, so a loss is roughly a 2% chance. Expected losers are about 0.8, not 38. The story contradicts its own terms.
+- Success-rate figure (pp.193-194): 11.5% is about 1 in 9, not 1 in 10; the figure is secondhand.
+- Win-rate ranges: the robust-system range of 60-80% conflicts with the book's praise for systems at 30% win rates. Do not take a win-rate target from it.
+- Per-trade risk (book guidance): many traders risk about 10% of the starting deposit on a trade. Treat that as a warning, not a limit.
+- Entry windows (missing from owner notes): W1 08:00-11:30 ET (primary); W2 13:00-15:00 ET (robustness). No entries outside them; flatten at window end plus one bar. A signal on bar t fills at the open of bar t+1 with one tick of slippage per side.
+- News buffer times (H4): US releases at 08:30, 10:00 and 14:00 ET; no entries from 15 minutes before to 30 minutes after. Skip rate-decision and jobs-report days.
+- Cost grid (missing): test each spec at $10 and $25 per round trip, then replace with current quotes.
+- Timeframe control (missing): run A to D on 15-minute bars as well, since the book itself favours 15-minute charts over 5-minute ones.
+- Crossover (H4 spec): add a minimum gap of 0.25 x ATR between the averages before a signal. Grid fast 9 or 14, slow 20 or 40. One summary reads the averages as simple; the owner notes say the book does not state the type. Check the text.
+- RSI fade (H6 spec): range filter of 12-bar range at most 1.5 x ATR; target the prior-day high or low when it is 0.5 to 3 ATR away, otherwise 1.5R; stop 1 ATR; time stop 6 bars; levels 30/70 and 20/80.
+- Bollinger fade (H6 spec): add a band width of 2.5 standard deviations; use a 6-bar time stop as well as 3.
+- Turtle (H7 spec): add a 40-bar lookback; stops at 1.0 or 1.5 ATR; targets at 1.5R or 2R; time stop 3 or 6 bars.
+- Exit comparison (no owner spec): run the same entries with (i) fixed stop and target, (ii) stop, target and 3-bar time stop, (iii) trail after +1R with no fixed target. The book's main exit claim is that the time stop helps.
+- Weekly overlay (no owner spec; H10 is daily): after weekly realised P&L reaches 1.5R or 3R, block new entries for the rest of the week.
+- Process rule (book's own, missing): choose a parameter from the middle of a good plateau, not the best single value, and report on a later period than the one used to choose it.

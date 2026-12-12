@@ -200,3 +200,16 @@ Each spec is a hypothesis from the book, not validated for gold. Every test must
 - Momentum, RSI and moving-average settings in Chapter 7 are chart examples, not tuned parameters.
 - The book's claim that Python is the standard tool for finance (p. 16) is a preference, not a measured result.
 - The Chapter 11 speed figures (pp. 273) were measured on one 2012 laptop with print statements in the loop. Not a benchmark.
+
+## Additions from a full read of the book (Dec 12 2026)
+
+- Cost total (Ch.13, p.305): with the book's own inputs (1 pip spread, 1 pip slippage, 0.21 pip commission, 0.5 pip swap a night for 20 nights) the total is about 12.2 pips, not the stated 2.71. 12.2 is about 15% of the 79-pip average trade, which matches the book's own 15% remark. 2.71 is about 3.4%. The 2.71 figure is a typo or uses a different swap assumption.
+- Spread levels (Ch.4): EUR/USD is normally 0.5 to 1 pip in liquid hours and can reach about 10 times normal around NFP. AUD/USD is 0.5 to 2 pips normally and over 5 pips near news. Gold needs its own measured spread, not these figures.
+- Units: the same passages mix pips, dollars and percent, for example 3,000 pips next to $3,000 at 10k units. Alpha is about 30% in one place and 31.5% in another. Compare results in one unit only.
+- Spread unit (Ch.14): the book writes EUR/USD spreads of 0.00001 to 0.00002 as pips. That is a fraction of a pip, one-tenth of a pip for the first value. Confirm which unit is meant before modelling.
+- Mid prices: charts built on mid prices overstate fills. Buys fill at the ask and sells at the bid, so test with bid and ask data.
+- Spec G1 (new, Asia-range breakout at London open): Asia range from 00:00 to 06:59 London. Skip the day if the range is below 0.5 or above 2 times the 20-day average 5m range. Stop orders 07:00 to 09:00 London at the range high or low plus a buffer of 0 or 0.25 times the range. Stop at the opposite side, target 1 or 2 times the range, flat at 12:00 London.
+- Spec G2 (new, quiet-hour Bollinger fade): 08:00 to 11:00 London. 20-bar bands at 2.0 or 2.5 standard deviations. Short on a close above the upper band, long below the lower band. Target the 20-bar midline, stop 1.0 ATR(14), time stop 12 bars. The owner's spec 10 tests the breakout version, not the fade.
+- Spec G3 (new, stop-width test at 10:00 NY): direction taken from the prior 30-minute bar. Target 1 ATR(14). Stop of 1 or 3 ATR(14). Report net average trade and win rate after costs, since the book's pattern (tight stops fail, wide stops look better) is the claim being tested.
+- Spec G5 (new, settlement-anchored bias on 5m): reference is the close at the gold settlement anchor (not the FX 17:00 NY time). Decide 10 minutes before the anchor. Exit at 1 ATR symmetric, or at a 5 times target stop as the wide variant. Time stop at the next anchor.
+- Spec G6 (new, low priority): skip the first 30 or 60 minutes after the weekend reopen, and count gap-related losses against the baseline.

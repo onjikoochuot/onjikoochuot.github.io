@@ -165,13 +165,24 @@ General: run every spec through the lab with costs from `app/src/engine/costs.ts
 ## 11. Warnings: stale, untestable or contradicted claims
 
 - **Incomplete book.** Chapters 8-11 (the setup chapters) are missing. Anything here about "the strategy" is partial. Do not describe this copy as a full system.
-- **Unsourced statistics.** "Only 1 in 10 traders make a living" (vii, p.1), "90% of retail traders lose" (vii), "$25k accounts can produce $50k a year, or 200%" (vii, p.6), "algorithms account for more than half of volume" (p.13). None is sourced or backed by data in the book.
+- **Unsourced statistics.** "Only 1 in 10 traders make a living" (vii, p.1), "90% of retail traders lose" (vii), $25k accounts can produce $50k a year, or 200% (vii, p.6), algorithms account for more than half of volume (p.13). None is sourced or backed by data in the book.
 - **Break-even table is pre-cost.** The 33/50/66% figures ignore commission and slippage (p.2). Gold costs must come from `costs.ts`.
 - **Inconsistent RSI thresholds.** The book uses 20/80 for scanning, 5/95 for "best" reversals, and 10/90 for oversold/overbought wording (p.41-42). Use these as parameters, not as fixed truths.
-- **Halt rule is a simplification.** "A move of 10% in 5 minutes halts for 5 minutes" (p.7) is not the current exchange-level limit-up/limit-down rule, which varies by price tier and product. Verify against current exchange docs before using it.
+- **Halt rule is a simplification.** A move of 10% in 5 minutes halts for 5 minutes (p.7) is not the current exchange-level limit-up/limit-down rule, which varies by price tier and product. Verify against current exchange docs before using it.
 - **SSR description (viii)** should be checked against the current SEC rule text before any stock-side use. Not relevant to gold.
 - **Dated examples.** Charts are eSignal screenshots from 2015-2018, US small-caps. Market microstructure has changed since, so any 2015-2018 pattern frequency is stale until retested.
 - **Scale-out vs owner rule.** The book recommends partial exits (p.3-4, p.35). The owner has ruled this out for Viko. Keep both documented, and treat the book's preference as a hypothesis only.
 - **Loss limit numbers differ.** The book's daily max loss equals the daily profit target (p.9). Viko uses a 3% account loss cap. These are not interchangeable.
 - **Uncheckable "discipline" requirements.** The exercise and meditation minimums (p.4) are personal, not rules that can be tested.
-- **Verbal claims treated as rules.** "Doji on heavy volume means a battle," "wait for the dust to settle," and "close at the top means extreme bullish sentiment" are interpretations, not measured effects. Every one needs a lab test before use.
+- **Verbal claims treated as rules.** "Doji on heavy volume means a battle," "wait for the dust to settle," and close at the top means extreme bullish sentiment are interpretations, not measured effects. Every one needs a lab test before use.
+
+## Additions from a full read of the book (Dec 12 2026)
+- H-A entry mechanics (missing from G1): buy-stop one tick above the pullback bar's high, cancelled if unfilled after 3 bars. Session 08:00-12:00 ET with no new entries after 11:30 ET; test 11:30 and 12:00 as the cutoff.
+- H-B exits (missing from G3): take 50% at the 20-period middle Bollinger line; the rest exits at 2R or on a 5-minute close back through the middle line. Stop at the signal bar's low minus 0.1 x ATR (G3 uses 0.2). The trigger may fire within 3 bars. Session 08:00-12:00 ET; grid = middle-line target vs 1.5R.
+- H-C details (missing from G2): the reference is the high or low of the prior New York calendar day, since gold trades 24 hours. The bar before the breakout must close at or below the level. Take a partial at 1R and move the stop to breakeven. Window 08:00-11:30 ET; grid = 1 vs 2 confirming closes.
+- H-D default (missing from G6): the book's daily loss lock is -1x the daily target. Add that to the -2R and -3R tests.
+- H-E scale-in spec (the owner notes give only the rule): add a same-size unit at +1R (test +2R), move both stops to entry, never add below entry. Test 50% vs 100% add size.
+- H-F news blackout (no owner spec): no new entries from 5 minutes before to 15 or 30 minutes after high-impact US releases (payrolls, CPI, FOMC). Measure stopped-out trades and average loss in the first 30 minutes after each release.
+- Arithmetic (p.2): the book says 1:2 needs a 75% success rate, but its own break-even table gives 66% at 1:2. The 75% is a practical margin, not break-even.
+- Arithmetic (p.11-12 margin example): 5% a day on $100k is $5k, which is 20% of $25k. The sum is right, but it assumes 5% every day with no drawdown.
+- Arithmetic (p.9): cutting a $40 loss to $10 is a 75% cut, not "over 75%" as worded.

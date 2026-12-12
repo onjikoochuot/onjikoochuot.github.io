@@ -195,3 +195,18 @@ Process warnings for the coding agent:
 - The book's stops are resting orders on a live feed. Backtests on 5-minute bars must not assume the stop fills at the exact stop price during fast moves. On 9/11 his stop was hit during a sudden break (p.100).
 - No indicator in the book is specified precisely enough to replicate without guessing. TTICK, V-factor, TRIN, and NYSE Issues need data the repo may not have. Check before any spec depends on them.
 - His entries rely on discretionary confirmation across several indicators at once. Turning that into rules will cut trade count sharply. Measure the trade-count cost, as the house rules require.
+
+## Additions from a full read of the book (Dec 12 2026)
+- New York clock (book is Central; New York is one hour later all year). Trade zone one 10:00-11:15 ET; no new orders 11:15 ET-13:30 ET; 12:30 CT pivot = 13:30 ET; no shorts 13:30-14:00 ET; trade zone two 13:30-14:15 ET (chapter 12 starts at 13:00 ET); avoid 14:15-15:15 ET; "Grim Reaper" 14:30-15:00 ET (chapters 6 and 12: 14:30-15:15 ET); trade zone three 15:15-15:45 ET; day session close 16:15 ET; Globex reopen 16:30 ET (Sunday 18:00 ET); S&P day open 09:30 ET; DAX close 14:00 ET; DAX pivot 07:00 ET.
+- Reference-bar re-check (missing from S2): if no signal in the 09:00-09:15 CT entry window, look again at the 09:30 CT bar. Do not enter after 09:15 CT unless that check gives a signal.
+- Early loss cap (p.150, missing): in the first half hour, lose no more than one tenth of the daily tilt.
+- Stock stops (missing from the risk section): initial stop just above the day's high for shorts or just below the day's low for longs.
+- Arithmetic (p.68): $50 a day for 235 days is $11,750, not the more-than-$12,000 stated. That is about 117%, not a doubling.
+- Arithmetic (p.126): the eBay example's $600 gross profit less a $200 loss is $400 before costs; the text presents it as after costs.
+- Market history (p.67): the book gives the Nasdaq high as 4884 on 24 March 2000. The other summary notes the record was about 5,048 on 10 March 2000. Check before relying on book history.
+- H1 time stop: a 2-bar (10-minute) variant in addition to the 3-bar version.
+- H2 trend average: add a 50-day average to the 65-day grid.
+- H3 window: add the London-New York overlap window 08:00-11:30 ET as an alternative to the book's windows.
+- H4 round-number break and retest (no owner spec; G6 covers only stops): levels at multiples of $10 and $25; enter the bar after a 5-minute close beyond the level by 0.25 x ATR; stop 0.25 x ATR back through the level; target the next round level; test only 10:00-11:15 ET and 13:30-14:15 ET.
+- H5 Early Bird (no owner spec): at 04:30 ET, compare the direction since 00:00 ET of an Asian index, the DAX and the dollar index (inverted for gold). Trade only if all three agree; enter 05:00 ET; stop at 1R; take half off at 1R and the rest at 2R.
+- H6 loss overlays (no owner spec): halt the session after three consecutive losing trades; halt after a daily loss of 2% of account; flatten 08:25-08:35 ET on scheduled release days, or 08:25-08:40 ET for the larger ones.

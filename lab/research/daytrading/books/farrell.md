@@ -192,3 +192,18 @@ All specs below are hypotheses from the book, untested. Where the book gives no 
 - **Unverified claims in the book:** "Majority of day traders lose money" (p. 2); "99 percent" system reliability (p. 166); estimates of commissions and trading volume (pp. 17, 162). All author estimates, none sourced.
 
 Word count: about 3,800 (checked with wc -w after writing).
+
+## Additions from a full read of the book (Dec 12 2026)
+
+- Commission arithmetic (pp.3-4, 161-162): 5,000 trades at $8 is about $40,000, not the upwards of $1 million the book also quotes. One figure is wrong, so do not use either as a cost input.
+- Breakeven (p.14): a $500 commission on 1,000 shares is $0.50 a share. A round trip costs about $1 a share, so the half-point breakeven ignores the exit leg.
+- Chapter 8 loss (pp.146-151): the losing legs sum to about $12,560. Netting the roughly $685 gain on the 500-share trade gives a net loss of about $11,880. The "more than $12,000" figure is gross.
+- Chapter 8 fills (pp.146-151): several fill totals are off by $10 to $15 (for example $2,260, not $2,250). Recompute any figure before reuse.
+- Lopsided book (pp.44-45): a bid size many times the ask size is an early sign of imbalance. This needs depth-of-market data and cannot be tested on 5m bars.
+- Spot gold fills: retail spot gold is a dealer quote, not an exchange book. A limit order can be re-quoted or subject to last-look rules. Check the broker's fill rules before assuming a limit fills at the touch.
+- Gold session timing: CME gold futures trade almost around the clock with a daily break, so there is no 09:30 print. Use the current Globex calendar. The 17:00 ET spot close and the 18:00 ET futures reopen are the nearest analogues.
+- Cost hurdle: measure round-trip cost (spread plus slippage) in ATR units on the 5m gold data before any test. If cost takes most of an average bar's range, drop the spec.
+- Stale-quote guard (pp.154, 176; not in owner rules): block new orders when the last quote is older than a few seconds or trades print outside the quote.
+- Spec H-D (new, liquidity-spike filter): block market orders when a 5m range exceeds 2 or 3 times ATR(20), or when the spread is above its 90th percentile, for 2 or 4 bars. While blocked, wait for a limit at the pre-spike midpoint or skip. Measure fill price against signal price.
+- Spec H-F (new, daily loss cap): after losses of 2R or 3R in a session, stop new entries and lock out the same direction for 6 or 12 bars. Measure expectancy, maximum drawdown and blocked trades.
+- Spec G1 (add): test the short mirror (shock bar closes up by K times ATR(14), K of 1.5 or 2.5). Spec G6 (add): test a hold variant that enters in the gap direction after three consecutive 5m closes beyond the prior close.

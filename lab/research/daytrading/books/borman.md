@@ -206,3 +206,19 @@ All eight are hypotheses from the book, untested. The book gives the idea; the n
 - **No evidence.** No setup in the book reports win rate, expectancy, sample size or an out-of-sample test. The statistics in section 9 are anecdotal or historical facts.
 - **Psychology claims** (p.205-209) are not testable in the lab and should not be turned into rules.
 - **Scope.** The whole book was read. Sections 2, 3, 6, 7 and 10 are the candidate inputs to gold 5m research; the rest is background.
+
+## Additions from a full read of the book (Dec 12 2026)
+
+- Loss streaks (p.143): 50 losses of 2% each, compounded, leave about 36% of the account, not zero. The "zero" result only holds if each 2% is taken from the starting balance.
+- Margin example (pp.139-140): labelled 50%, but $10,000 cash plus $5,000 borrowed on $15,000 is 1.5:1 (about 67% cash). Check the book's stock margin figure against current rules before use.
+- Allocation example (pp.162-163): the dollar figures per $10,000 do not reconcile to thirds and the leverage is not stated. Do not reuse the numbers.
+- Annualisation (pp.193-194): 1% per 6-hour hold shown as 1,460% a year (simple). The method assumes unlimited repeatable capacity, so it is not a return forecast. A 2.5% monthly return equals 34.5% a year only if it repeats.
+- News gaps (pp.22-25): a stop placed before a central-bank statement filled into the spike. Stops do not cap loss through a news gap; model slippage beyond the stop on news days.
+- No-setup rule (pp.171-172): not trading is a valid outcome, so stop when no setup appears. Study the market before trading the first minutes of the session, and do not trade without a written plan (p.169).
+- Reserve rule (pp.231-233): keep about 12 months of living costs before going full time. Never trade rent or bill money, and keep retirement accounts out of trading.
+- Terminology (pp.59, 119-120): the book uses quantitative easing for central-bank FX intervention. QE normally means central-bank bond purchases to expand money supply.
+- Commission (p.85): the FX per-trade commission is described as flat, but the examples scale with trade size. The glossary equates a basis point with a pip, which is not a general identity.
+- Gold contract (p.17): the book states .999 fineness. COMEX gold futures are generally described with a 0.995 minimum. Verify before coding the contract spec.
+- Metals (p.74): the book names e-mini gold and silver contracts. Current CME specs differ, so verify. Safe-haven partners include CHF and JPY (pp.76, 90-91), not only the commodity currencies.
+- Commodity cycles (pp.63, 118-119): the book says commodities trend over multi-year cycles and can move independently of stocks, with no statistics. Futures margin is raised in volatile periods (p.89).
+- Tax (not in the book): regulated futures, including many gold contracts, get blended 60/40 treatment, and the 30-day wash-sale rule applies to losses. The book's advice to sell losers to offset gains ignores wash sales. Verify with a tax adviser.

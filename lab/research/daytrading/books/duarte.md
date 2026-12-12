@@ -218,3 +218,23 @@ Priority: H8 first, as the control. Then H1 and H2, which rest on clearer mechan
 - Costs: the book has no per-trade cost model for futures or gold. Use `app/src/engine/costs.ts`.
 - Event calendar: H2 and any news blackout need a dated source for US releases. The Alpha Vantage connector is not enough for this (CLAUDE.md, data connectors).
 - Contract rolls: front-month gold roll dates must be handled to avoid false breakouts.
+
+## Additions from a full read of the book (Dec 12 2026)
+
+- Stock example (Ch.1): 15 trades at $15 net is $225, or 22.5% of $1,000 a month. The book's 250%-a-year and $2,500-by-year-end figures match neither simple nor compounded maths. Adding $225 a month to $1,000 gives about $3,700.
+- Margin example (Ch.6): the book says 50% margin and then says the buyer pays two-thirds down. $660 per $1,000 of stock implies about 34% margin.
+- Index futures (Ch.1): the book says a contract trades at the index level in dollars. The S&P 500 e-mini is priced at $50 per index point, so the book is off by a factor of 50.
+- Two-percent rule (Ch.5, Ch.6): 50 losses reach zero only if each 2% is of starting capital. If it is of current equity, the balance never reaches zero. The book does not say which it means.
+- FX sizing example (Ch.8): the stated formula gives about $55,556, not $11,088.90, and the allocations add to more than the account. Do not reproduce it.
+- Pip (Ch.3): the book defines a pip as a basis-point commission. For most pairs the standard pip is a 0.0001 price move.
+- Swiss franc event (Ch.1, Ch.9): the EUR/CHF levels given (1.10 to 0.98) do not match the widely reported move from the 1.20 floor removed in January 2015. Treat it as an anecdote and model gap slippage separately.
+- Accumulation/distribution (Ch.7): described as a short-seller measure. It is a money-flow measure, so the book's reading of it is wrong.
+- Tax (Ch.1, Ch.9): the book omits the 30-day wash-sale rule, which breaks its advice to sell losers to offset gains. Regulated futures get blended 60/40 treatment (Section 1256), which is not mentioned. Verify with a tax adviser.
+- Margin rules: the book's margin figures do not match current US stock initial margin (50%) or current US retail FX caps on major pairs. Its claim that $1,000 is enough for stock day trading conflicts with the $25,000 pattern day trader rule.
+- Cash interest (Ch.5): $50,000 at 2.5% is $1,250 a year, or $6.25 per session only over about 200 sessions. The book assumes this silently.
+- Spot gold volume: the book's volume advice assumes futures. Spot gold has no central volume, so futures volume is the usable proxy.
+- Demo sequencing (Ch.8): the book suggests equities or ETFs first, leveraged ETFs after about 3 months, and FX or futures later. It also says to switch markets every 2 to 3 months rather than raise leverage after a flat spell.
+- Spec D1 (new, opening range): range from 08:00 to 08:30 ET. Entries 08:30 to 11:30 ET on a close beyond the range. Stop at the opposite side or 1.0 ATR, target 1R or 2R, flat at 11:30 ET.
+- Spec D2 (new, prior-day high/low): break of the prior day's high or low on a bar with volume at least 1.5 times its 20-bar average. Stop 0.75 or 1.0 ATR, target 1.5R or 2R, time stop 12:00 ET. Optional 6-bar retest variant.
+- Spec D3 (new, RSI fade in a flat range): RSI(14) crosses back inside 70/30 (or 80/20). Flat range means the 1-hour ATR is below 0.8 or 1.0 times its 20-day average. Stop 1.0 ATR beyond the extreme, target 0.5 ATR to the midline or 1R, time stop 45 minutes.
+- Spec D4 (new, news blackout): no entries from 5 minutes before to 15 or 30 minutes after CPI, NFP, the 14:00 ET FOMC decision, PCE and ISM releases. Needs a dated calendar. Run D1 and D2 with and without it.
