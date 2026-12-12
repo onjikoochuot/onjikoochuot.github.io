@@ -1,0 +1,26 @@
+Day Trading lab round 3: longer holds (pre-registered in lab/research/daytrading/PREREG.md). Costs: CFD, half the measured spread + 1 tick per side.
+R = (exit - entry) / initial risk, after costs. Older = first 70% of session days, newer = last 30%. PASS needs every PREREG condition. costR = average cost per trade in R.
+
+== xauusd (3598 session days, newer half from 2022-10-05)
+variant  nOld  nNew  avgR old  avgR new  t old  t new  old@2x  yrs+  hiVol  loVol  gross  costR  verdict  idea
+H1      2103   831    +0.013    +0.024  +0.45  +0.58  -0.050   57% -0.010 +0.069 +0.073  0.057  fail     Asia range break, stop other side, hold to 16:55
+H2      2016   891    +0.030    -0.083  +0.63  -1.36  -0.089   57% -0.025 +0.041 +0.102  0.106  fail     London 60-min ORB, stop other side, hold to 16:55
+H3      2261  1016    -0.082    +0.005  -2.89  +0.11  -0.176   29% -0.073 -0.009 +0.030  0.085  fail     NY 08:20 30-min ORB, stop other side, hold to 16:55
+H4       698   335    -0.007    +0.028  -0.40  +1.27  -0.031   50% -0.000 +0.027 +0.026  0.021  fail     10:00 momentum > 0.5 dATR, stop 1 dATR, hold to 16:55
+H5       359   176    -0.001    +0.033  -0.06  +0.98  -0.026   50% +0.001 +0.023 +0.032  0.022  fail     H4 with the 20-day trend only
+H6       837   288    -0.008    +0.012  -0.41  +0.39  -0.032   50% -0.000 -0.017 +0.019  0.022  fail     03:00-08:20 drift > 0.25 dATR, stop 1 dATR, hold to 16:55
+H4b      698   335    +0.002    +0.032  +0.13  +1.70  -0.022   71% -0.002 +0.045 +0.033  0.021  fail     H4, exit 13:30
+H6b      837   288    -0.005    +0.007  -0.26  +0.24  -0.028   43% -0.003 -0.012 +0.020  0.022  fail     H6, exit 13:30
+
+== xagusd (3598 session days, newer half from 2022-10-05)  [check only]
+variant  nOld  nNew  avgR old  avgR new  t old  t new  old@2x  yrs+  hiVol  loVol  gross  costR  verdict  idea
+H1      2026   808    -0.137    -0.069  -4.69  -1.61  -0.289   21% -0.095 -0.081 +0.015  0.133  fail     Asia range break, stop other side, hold to 16:55
+H2      1967   888    -0.302    -0.272  -7.13  -4.66  -0.569    0% -0.321 -0.312 -0.057  0.235  fail     London 60-min ORB, stop other side, hold to 16:55
+H3      2244  1021    -0.214    -0.116  -7.88  -2.64  -0.432    7% -0.163 -0.237 +0.008  0.191  fail     NY 08:20 30-min ORB, stop other side, hold to 16:55
+H4       699   314    -0.049    -0.001  -2.87  -0.04  -0.108   29% +0.003 -0.049 +0.018  0.052  fail     10:00 momentum > 0.5 dATR, stop 1 dATR, hold to 16:55
+H5       360   161    -0.048    +0.024  -1.90  +0.67  -0.107   43% +0.021 -0.038 +0.027  0.052  fail     H4 with the 20-day trend only
+H6       792   284    -0.049    -0.053  -2.60  -1.71  -0.109   14% -0.040 -0.060 +0.003  0.053  fail     03:00-08:20 drift > 0.25 dATR, stop 1 dATR, hold to 16:55
+H4b      699   314    -0.035    -0.028  -2.31  -1.28  -0.092   36% -0.019 -0.020 +0.016  0.049  fail     H4, exit 13:30
+H6b      792   284    -0.044    -0.053  -2.39  -1.73  -0.101   14% -0.044 -0.046 +0.004  0.051  fail     H6, exit 13:30
+
+Reading: 0 of 8 pass. Holding for hours does shrink costs (about 0.02R a trade for H4-H6, down from 0.2-0.7R in round 1), but the gross edge shrinks with them: before costs gold earned only +0.02 to +0.10R a trade, with no variant at t >= 2 in both halves. The best (H4b) is positive in the newer half (t 1.70) but flat in the older half. Silver loses everywhere. Total trials: 156, passes: 0.

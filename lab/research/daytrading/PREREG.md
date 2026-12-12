@@ -1,6 +1,6 @@
 # Day Trading pre-registrations (gold 5m master prompt, Part 8.1)
 
-Trial count so far: 132 (round 1, `../daytrading-prereg-2026-12-11.md`, none passed).
+Trial count so far: 156 (round 1: 132 in `../daytrading-prereg-2026-12-11.md`, round 2: 16, round 3: 8).
 
 ## Cost-to-range by hour (Part 6), gold XAU/USD, development data only (2013-01 to 2022-10)
 Round-trip cost = the full measured Dukascopy spread for that hour + 1 tick ($0.10) of slippage per side.
