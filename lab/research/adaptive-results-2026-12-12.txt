@@ -1,0 +1,28 @@
+Adaptive trade management study: 1228 edge trades, 38068 daily trade states, 47 markets. R after costs.
+Baseline 'live' = today's rule: whole position to target 2 or the tested trailing stop, 60-day limit.
+
+variant     old: live  variant    diff      t |  new: live  variant    diff      t |  commod   other  verdict
+P              +0.197   +0.197  -0.001  -0.05 |     +0.251   +0.206  -0.045  -1.21 |  -0.023  -0.013  fail  protect profit (+0.5R at 1.5R, +1.5R at 2.5R)
+R              +0.197   +0.163  -0.034  -1.96 |     +0.251   +0.203  -0.048  -1.83 |  -0.073  -0.030  fail  exit when the engine reads a sell
+G              +0.197   +0.029  -0.168  -4.16 |     +0.251   +0.087  -0.164  -2.42 |  -0.235  -0.151  fail  exit when the buy reading is gone
+S              +0.197   +0.174  -0.023  -2.50 |     +0.251   +0.245  -0.006  -0.44 |  -0.037  -0.013  fail  exit after a 2.5 ATR one-day fall
+F              +0.197   +0.124  -0.073  -2.98 |     +0.251   +0.196  -0.055  -1.24 |  -0.108  -0.058  fail  exit a 1R+ winner on a close under EMA20
+
+Learned exit model (gradient-boosted trees on 14 chart features; trained on the oldest 49%, threshold 0.5 chosen on the next 21%):
+  tuning part (21%): improvement +0.002R a trade (t +0.85), 263 trades
+  UNSEEN newest 30%: live +0.251R, model +0.246R, improvement -0.005R (paired t -0.52), 385 trades, model stepped in on 6
+  by market type (unseen): commodities -0.025 (n 71), stocks/indices -0.001 (n 314)
+  verdict: fail (needs paired t >= 2 on the tuning part and the unseen part, better in both market types)
+
+'Only when a loss is nearly certain' model (owner rule): acts only at or above a confidence level; otherwise the trade runs untouched.
+  tuning part, confidence >= 0.60: stepped in on 201 of 263 trades, right 117/201, improvement -0.205R (t -2.85)
+  tuning part, confidence >= 0.70: stepped in on 127 of 263 trades, right 83/127, improvement -0.103R (t -2.18)
+  tuning part, confidence >= 0.80: stepped in on 54 of 263 trades, right 41/54, improvement -0.043R (t -1.51)
+  tuning part, confidence >= 0.85: stepped in on 25 of 263 trades, right 20/25, improvement -0.017R (t -0.91)
+  tuning part, confidence >= 0.90: stepped in on 7 of 263 trades, right 5/7, improvement -0.011R (t -1.08)
+  tuning part, confidence >= 0.95: stepped in on 0 of 263 trades, right 0/1, improvement +0.000R (t +0.00)
+  chosen level 0.85. UNSEEN newest 30%: stepped in on 57 of 385 trades, right 47 of 57 (82%), improvement -0.048R a trade (paired t -1.51)
+  by market type (unseen): commodities -0.253, others -0.001
+  verdict: fail (needs paired t >= 2 on the tuning and unseen parts, better in both market types)
+
+Reading (Dec 12): on daily edge trades every adaptive exit, the learned model and the 'nearly certain loss' model (right 82% of the time when it acted) lower results versus today's trailing-stop management. The existing trailing stop already does the adapting. Decision: not built.

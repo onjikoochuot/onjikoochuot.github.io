@@ -1,0 +1,25 @@
+Adaptive trade management study: 59165 edge trades, 3494690 daily trade states, 25 markets. R after costs.
+Baseline 'live' = today's rule: whole position to target 2 or the tested trailing stop, 60-day limit.
+
+variant     old: live  variant    diff      t |  new: live  variant    diff      t |  commod   other  verdict
+P              -0.251   -0.274  -0.024  -3.76 |     -0.191   -0.208  -0.017  -1.96 |  -0.035  -0.012  fail  protect profit (+0.5R at 1.5R, +1.5R at 2.5R)
+T              -0.251   -0.291  -0.041  -5.21 |     -0.191   -0.211  -0.020  -1.86 |  -0.054  -0.021  fail  trail the stop 2x ATR behind the best price once 1R up
+
+Learned exit model (gradient-boosted trees on 14 chart features; trained on the oldest 49%, threshold 2.0 chosen on the next 21%):
+  tuning part (21%): improvement -0.003R a trade (t -1.03), 12425 trades
+  UNSEEN newest 30%: live -0.191R, model -0.194R, improvement -0.003R (paired t -1.43), 17763 trades, model stepped in on 12
+  by market type (unseen): commodities -0.001 (n 7225), stocks/indices -0.004 (n 10538)
+  verdict: fail (needs paired t >= 2 on the tuning part and the unseen part, better in both market types)
+
+'Only when a loss is nearly certain' model (owner rule): acts only at or above a confidence level; otherwise the trade runs untouched.
+  tuning part, confidence >= 0.60: stepped in on 10303 of 12425 trades, right 6944/10303, improvement -0.056R (t -3.65)
+  tuning part, confidence >= 0.70: stepped in on 8404 of 12425 trades, right 6226/8404, improvement -0.049R (t -3.60)
+  tuning part, confidence >= 0.80: stepped in on 5674 of 12425 trades, right 4789/5674, improvement -0.034R (t -3.58)
+  tuning part, confidence >= 0.85: stepped in on 3920 of 12425 trades, right 3492/3920, improvement -0.024R (t -3.42)
+  tuning part, confidence >= 0.90: stepped in on 1585 of 12425 trades, right 1478/1585, improvement -0.010R (t -2.10)
+  tuning part, confidence >= 0.95: stepped in on 10 of 12425 trades, right 10/10, improvement +0.000R (t +2.82)
+  chosen level 0.95. UNSEEN newest 30%: stepped in on 16 of 17763 trades, right 16 of 16 (100%), improvement +0.000R a trade (paired t +3.53)
+  by market type (unseen): commodities +0.000, others +0.000
+  verdict: PASS (needs paired t >= 2 on the tuning and unseen parts, better in both market types)
+
+Reading (Dec 12): every adaptive rule makes day trades worse. The 'nearly certain loss' model passes the letter of the bar only at 95% confidence, where it acts on 16 of 17,763 unseen trades (all correct) for +0.000R a trade: no practical benefit. Owner rule: use adaptation only where it genuinely helps. Decision: not built.

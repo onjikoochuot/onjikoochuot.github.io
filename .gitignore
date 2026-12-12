@@ -5,3 +5,5 @@ dist
 
 # Owner's private copies of trading books (copyrighted, never commit)
 books-private/
+
+lab/out/
