@@ -8,7 +8,7 @@ from collections import defaultdict
 from zoneinfo import ZoneInfo
 
 NY, LD = ZoneInfo("America/New_York"), ZoneInfo("Europe/London")
-TICK = {"xauusd": 0.10, "xagusd": 0.005}
+TICK = {"xauusd": 0.10, "xagusd": 0.005, "coppercmdusd": 0.0005, "lightcmdusd": 0.01, "gascmdusd": 0.001}
 END_S = (16 * 60 + 55 + 300) % 1440  # 16:55 NY in "shifted minutes" (19:00 NY = 0)
 S = lambda h, m=0: (h * 60 + m + 300) % 1440  # NY clock -> shifted minutes, so a session day runs 19:00 NY (0) .. 18:59 NY (1439)
 
@@ -230,7 +230,7 @@ def main():
     data_dir, out = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else None)
     lines = ["Day Trading lab round 2 (pre-registered in lab/research/daytrading/PREREG.md). Costs: CFD, half the measured spread + 1 tick per side.",
              "R = (exit - entry) / initial risk, after costs. Older = first 70% of session days, newer = last 30%. PASS needs every PREREG condition.", ""]
-    for inst in ["xauusd", "xagusd"]:
+    for inst in (sys.argv[3].split(",") if len(sys.argv) > 3 else ["xauusd", "xagusd"]):
         res, cut, n = run_inst(data_dir, inst)
         lines.append(f"== {inst} ({n} session days, newer half from {cut}){'  [check only]' if inst != 'xauusd' else ''}")
         lines.append(f"{'variant':6} {'nOld':>5} {'nNew':>5} {'avgR old':>9} {'avgR new':>9} {'t old':>6} {'t new':>6} {'old@2x':>7} {'yrs+':>5} {'hiVol':>6} {'loVol':>6} {'gross':>6}  verdict  idea")

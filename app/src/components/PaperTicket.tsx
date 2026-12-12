@@ -7,7 +7,7 @@ import { paper, save, store, type AutoPick } from "../lib/api";
 import WhenToOpen, { defaultWait, levelProblem, waitFields, waitSentence, type Wait } from "./WhenToOpen";
 
 /** A setup to paper trade, with Viko's latest price for it (the trade itself opens at the live price). */
-export type PaperPick = AutoPick & { entry: number; tip?: string };
+export type PaperPick = AutoPick & { entry: number; tip?: string; /** Day Trading: close at this many hours from now (the rule's time exit). */ closeAfterHours?: number };
 type Split = "each" | "equal";
 
 /** Proposed cap (owner to confirm): more than this many open bets in one direction on one asset class is really one big bet. */
@@ -74,8 +74,8 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
     const ok: string[] = [], bad: string[] = [];
     for (const p of picks) {
       try {
-        if (waiting) { await paper.pendingAdd(appKey, { kind: "paper", pick: { ...p, tip: p.tip ?? "" }, ...waitFields(wait), amount: Math.round(per * 100) / 100, closeAfterHours: closeAfter || undefined }); ok.push(p.label); continue; }
-        await paper.open(appKey, { symbol: p.symbol, label: p.label, tf: p.tf, dir: p.dir, stop: p.stop, target1: p.target1, target2: p.target2, setup: `${p.name}, ${p.tf}`, score: p.score, tip: p.tip ?? "", source: "manual", amount: Math.round(per * 100) / 100, closeAfterHours: closeAfter || undefined }); ok.push(p.label); }
+        if (waiting) { await paper.pendingAdd(appKey, { kind: "paper", pick: { ...p, tip: p.tip ?? "" }, ...waitFields(wait), amount: Math.round(per * 100) / 100, closeAfterHours: p.closeAfterHours ?? (closeAfter || undefined) }); ok.push(p.label); continue; }
+        await paper.open(appKey, { symbol: p.symbol, label: p.label, tf: p.tf, dir: p.dir, stop: p.stop, target1: p.target1, target2: p.target2, setup: `${p.name}, ${p.tf}`, score: p.score, tip: p.tip ?? "", source: "manual", amount: Math.round(per * 100) / 100, closeAfterHours: p.closeAfterHours ?? (closeAfter || undefined) }); ok.push(p.label); }
       catch (e) { bad.push(`${p.label}: ${(e as Error).message}`); }
     }
     setBusy(false);
@@ -106,11 +106,11 @@ export default function PaperTicket({ picks, appKey, onClose, onNeedKey, onDone 
                 <span className="money-in"><input className="cur" value="$" readOnly aria-label="Currency" /><input type="number" min={1} step="any" inputMode="decimal" autoFocus value={amount || ""} onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))} aria-label="Amount" /></span>
                 {balance != null && Number.isFinite(balance) && <small className="sub">Paper balance: ${balance.toFixed(2)}</small>}
               </label>
-              <div className="auto-field"><span className="auto-label">Close it</span>
+              {picks.every((p) => p.closeAfterHours) ? <p className="sub">Day trade: Viko closes it at the rule's time limit (in about {Math.round(Math.max(...picks.map((p) => p.closeAfterHours!)) * 10) / 10} hours) if the stop isn't hit first.</p> : <div className="auto-field"><span className="auto-label">Close it</span>
                 <div className="seg wrap" role="radiogroup" aria-label="Close it">{([[0, "At target or stop (up to 2 months)"], [24, "Within 24 h"], [48, "Within 48 h"], [72, "Within 72 h"], [168, "Within a week"]] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={closeAfter === v} className={closeAfter === v ? "on" : ""} onClick={() => setCloseAfter(v)}>{l}</button>)}</div>
                 {closeAfter > 0 && picks.some((p) => p.tf === "1d") && <small className="err">Daily-chart trades usually need weeks: in testing, half took over a month. A short time limit cuts most of them before they pay.</small>}
                 <small className="sub">{closeAfter ? `If a trade hasn't reached its target or stop after ${closeAfter} hours, Viko closes it at the market price so you see the result.` : "Each trade stays open until it reaches its targets or its (trailing) stop-loss."}</small>
-              </div>
+              </div>}
               {many && (
                 <div className="auto-field"><span className="auto-label">Share the money</span>
                   <div className="seg" role="radiogroup" aria-label="Share the money">{([["each", "Same amount on each"], ["equal", "Split it equally"]] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={split === v} className={split === v ? "on" : ""} onClick={() => setSplit(v)}>{l}</button>)}</div>

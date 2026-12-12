@@ -1,6 +1,6 @@
 # Day Trading pre-registrations (gold 5m master prompt, Part 8.1)
 
-Trial count so far: 156 (round 1: 132 in `../daytrading-prereg-2026-12-11.md`, round 2: 16, round 3: 8).
+Trial count so far: 228 (round 1: 132 in `../daytrading-prereg-2026-12-11.md`, round 2: 16, round 3: 8, round 4: 72). Passes: 0.
 
 ## Cost-to-range by hour (Part 6), gold XAU/USD, development data only (2013-01 to 2022-10)
 Round-trip cost = the full measured Dukascopy spread for that hour + 1 tick ($0.10) of slippage per side.
@@ -36,3 +36,8 @@ The owner asked to test holding for hours, where costs are a smaller share of ea
 - **H5** H4, only when that direction agrees with the 20-day trend.
 - **H6** London-session drift: at 08:20 NY, if price has moved more than 0.25x daily ATR since 03:00 NY, enter in that direction; stop 1x daily ATR; hold to 16:55 NY.
 - **H4b / H6b** H4 and H6 with an earlier exit at 13:30 NY.
+
+Round 3 result: 0 of 8 passed (round3-results-2026-12-12.txt).
+
+## Round 4 (Dec 12 2026): the same 24 rules, unchanged, on copper, crude oil and natural gas. 72 trials.
+Run because the owner asked for these markets. No rule was changed. Result: 0 of 72 passed (round4-other-markets-*.txt). The owner then asked for a Day Trading section anyway; the app shows the five least-bad rules with these results, for practice (paper) only.

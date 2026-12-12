@@ -1,0 +1,60 @@
+Day Trading lab round 2 (pre-registered in lab/research/daytrading/PREREG.md). Costs: CFD, half the measured spread + 1 tick per side.
+R = (exit - entry) / initial risk, after costs. Older = first 70% of session days, newer = last 30%. PASS needs every PREREG condition.
+
+== coppercmdusd (3592 session days, newer half from 2022-10-07)  [check only]
+variant  nOld  nNew  avgR old  avgR new  t old  t new  old@2x  yrs+  hiVol  loVol  gross  verdict  idea
+A1      1960   907    -0.187    -0.155  -7.10  -3.96  -0.399   14% -0.178 -0.220 +0.020  fail     Asia range break, target 1x range
+A1f     1314   576    -0.209    -0.188  -6.30  -3.74  -0.451    7% -0.227 -0.238 +0.024  fail     same, quiet-range days only
+A2      1960   907    -0.186    -0.173  -5.85  -3.82  -0.393    0% -0.190 -0.180 +0.011  fail     Asia range break, exit 11:00 NY
+A2f     1314   576    -0.228    -0.216  -5.45  -3.58  -0.466    0% -0.264 -0.211 -0.003  fail     same, quiet-range days only
+B15t    2470  1069    -0.360    -0.234 -19.72  -8.53  -0.686    0% -0.268 -0.399 -0.025  fail     NY 08:20 15-min ORB, target 1x
+B15x    2470  1069    -0.327    -0.235  -9.70  -5.42  -0.653    0% -0.295 -0.308 -0.002  fail     NY 08:20 15-min ORB, exit 11:30
+B30t    2365  1042    -0.266    -0.162 -14.83  -5.97  -0.509    0% -0.225 -0.268 -0.012  fail     NY 08:20 30-min ORB, target 1x
+B30x    2365  1042    -0.242    -0.184  -9.41  -5.25  -0.483    7% -0.242 -0.203 -0.003  fail     NY 08:20 30-min ORB, exit 11:30
+C30t    2321  1015    -0.289    -0.211 -15.06  -7.11  -0.566    0% -0.197 -0.363 -0.012  fail     London 08:00 30-min ORB, target 1x
+C30x    2321  1015    -0.271    -0.168  -8.25  -3.38  -0.540    0% -0.179 -0.332 +0.007  fail     London 30-min ORB, exit 11:00 NY
+C60t    1962   901    -0.192    -0.146  -9.36  -4.81  -0.410    0% -0.120 -0.253 +0.020  fail     London 08:00 60-min ORB, target 1x
+C60x    1962   901    -0.183    -0.122  -5.92  -2.83  -0.395    0% -0.133 -0.188 +0.029  fail     London 60-min ORB, exit 11:00 NY
+D10t     964   423    -0.451    -0.426  -7.91  -4.97  -0.958    0% -0.400 -0.564 +0.040  fail     Failed prior-day level (0.1 ATR), target mid
+D10x     974   428    -0.452    -0.394  -7.05  -3.32  -0.953    0% -0.415 -0.504 +0.043  fail     same, exit 11:30
+D25t     931   402    -0.400    -0.328  -7.55  -4.12  -0.839    0% -0.299 -0.513 +0.022  fail     Failed prior-day level (0.25 ATR), target mid
+D25x     940   407    -0.398    -0.271  -6.71  -2.33  -0.830    7% -0.328 -0.435 +0.036  fail     same, exit 11:30
+
+== lightcmdusd (3504 session days, newer half from 2022-11-14)  [check only]
+variant  nOld  nNew  avgR old  avgR new  t old  t new  old@2x  yrs+  hiVol  loVol  gross  verdict  idea
+A1      2217  1010    -0.247    -0.177  -9.41  -4.51  -0.477    0% -0.146 -0.292 -0.011  fail     Asia range break, target 1x range
+A1f     1430   644    -0.283    -0.202  -8.70  -4.13  -0.550    0% -0.143 -0.307 -0.009  fail     same, quiet-range days only
+A2      2217  1010    -0.159    -0.215  -3.58  -3.70  -0.389   14% -0.148 -0.125 +0.037  fail     Asia range break, exit 11:00 NY
+A2f     1430   644    -0.180    -0.204  -3.00  -2.55  -0.447   14% -0.132 -0.107 +0.061  fail     same, quiet-range days only
+B15t    2444  1044    -0.300    -0.226 -16.50  -8.18  -0.561    0% -0.215 -0.372 -0.030  fail     NY 08:20 15-min ORB, target 1x
+B15x    2444  1044    -0.282    -0.196  -6.96  -3.35  -0.543    7% -0.174 -0.333 -0.008  fail     NY 08:20 15-min ORB, exit 11:30
+B30t    2394  1031    -0.218    -0.158 -11.94  -5.69  -0.403    0% -0.144 -0.217 -0.025  fail     NY 08:20 30-min ORB, target 1x
+B30x    2394  1031    -0.178    -0.177  -5.62  -4.05  -0.363    7% -0.100 -0.248 -0.003  fail     NY 08:20 30-min ORB, exit 11:30
+C30t    2380  1037    -0.234    -0.185 -12.27  -6.43  -0.463    0% -0.113 -0.333 -0.005  fail     London 08:00 30-min ORB, target 1x
+C30x    2380  1037    -0.141    -0.166  -3.40  -2.58  -0.370   29% -0.046 -0.228 +0.065  fail     London 30-min ORB, exit 11:00 NY
+C60t    2199   978    -0.168    -0.135  -8.50  -4.52  -0.343    0% -0.107 -0.248 +0.004  fail     London 08:00 60-min ORB, target 1x
+C60x    2199   978    -0.070    -0.081  -1.88  -1.56  -0.245   36% -0.044 -0.104 +0.088  fail     London 60-min ORB, exit 11:00 NY
+D10t     990   401    -0.275    -0.348  -4.50  -3.54  -0.621    7% -0.230 -0.282 +0.045  fail     Failed prior-day level (0.1 ATR), target mid
+D10x     997   402    -0.225    -0.346  -2.99  -3.11  -0.568   29% -0.131 -0.345 +0.079  fail     same, exit 11:30
+D25t     942   383    -0.264    -0.343  -4.86  -4.36  -0.557    0% -0.243 -0.269 +0.002  fail     Failed prior-day level (0.25 ATR), target mid
+D25x     950   384    -0.275    -0.317  -4.27  -3.40  -0.566    7% -0.160 -0.388 -0.001  fail     same, exit 11:30
+
+== gascmdusd (3593 session days, newer half from 2022-10-07)  [check only]
+variant  nOld  nNew  avgR old  avgR new  t old  t new  old@2x  yrs+  hiVol  loVol  gross  verdict  idea
+A1      2058  1024    -0.764    -0.578 -24.79 -14.60  -1.532    0% -0.465 -1.114 -0.021  fail     Asia range break, target 1x range
+A1f     1278   619    -0.889    -0.663 -22.16 -13.18  -1.806    0% -0.531 -1.266 +0.000  fail     same, quiet-range days only
+A2      2058  1024    -0.652    -0.551 -10.94  -8.02  -1.380    0% -0.415 -1.055 +0.028  fail     Asia range break, exit 11:00 NY
+A2f     1278   619    -0.781    -0.629  -9.33  -6.47  -1.646    0% -0.455 -1.282 +0.037  fail     same, quiet-range days only
+B15t    2501  1063    -0.347    -0.162 -18.74  -5.94  -0.710    0% -0.181 -0.500 +0.025  fail     NY 08:20 15-min ORB, target 1x
+B15x    2501  1063    -0.282    -0.105  -7.99  -2.27  -0.643    7% -0.137 -0.405 +0.086  fail     NY 08:20 15-min ORB, exit 11:30
+B30t    2407  1025    -0.229    -0.119 -12.33  -4.34  -0.494    7% -0.125 -0.338 +0.036  fail     NY 08:20 30-min ORB, target 1x
+B30x    2407  1025    -0.207    -0.097  -7.73  -2.71  -0.466    7% -0.114 -0.299 +0.053  fail     NY 08:20 30-min ORB, exit 11:30
+C30t    2274  1038    -1.328    -0.776 -19.01 -23.27  -2.633    0% -0.720 -2.050 -0.017  fail     London 08:00 30-min ORB, target 1x
+C30x    2274  1038    -1.112    -0.702 -10.79  -8.28  -2.316    0% -0.649 -1.566 +0.063  fail     London 30-min ORB, exit 11:00 NY
+C60t    1855   956    -0.823    -0.624 -31.52 -19.71  -1.618    0% -0.541 -1.165 -0.043  fail     London 08:00 60-min ORB, target 1x
+C60x    1855   956    -0.655    -0.540 -12.00  -7.27  -1.381    0% -0.457 -0.894 +0.037  fail     London 60-min ORB, exit 11:00 NY
+D10t    1065   511    -0.505    -0.218  -8.52  -2.69  -1.095    7% -0.180 -0.673 +0.104  fail     Failed prior-day level (0.1 ATR), target mid
+D10x    1077   511    -0.427    -0.033  -5.36  -0.21  -1.003   14% -0.032 -0.623 +0.204  fail     same, exit 11:30
+D25t    1029   488    -0.421    -0.223  -7.85  -3.15  -0.925    0% -0.160 -0.580 +0.083  fail     Failed prior-day level (0.25 ATR), target mid
+D25x    1039   489    -0.373    -0.234  -5.21  -2.71  -0.862    7% -0.170 -0.533 +0.100  fail     same, exit 11:30
+
