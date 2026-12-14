@@ -1,4 +1,5 @@
-# Viko overhaul plan: a strategy-testing workbench (paper only), 2026-12-14
+# Viko overhaul plan: a strategy-testing workbench (paper only)
+**Status: approved by the owner on 2026-12-14. All suggested decisions accepted (section 7).**
 
 **Scope (owner's decision):** test strategies with backtests and paper trading only. No real money, no broker connections, no prop firms, no payouts. Real-money and broker features are frozen and hidden, not deleted.
 
@@ -123,11 +124,34 @@ Phases 1–2 decide everything else: **if nothing survives the backtest gate, th
 
 ---
 
-## 7. Decisions for the owner
-1. **Where the market data lives:** a private GitHub repo (recommended; works from the lab automatically) or only on the owner's PC.
-2. **"Worst realistic" cost profile:** suggest Pepperstone Razor as the normal profile and a standard-spread account as the stress test.
-3. **Run the old wave-3 rule as the control (S0)?** Recommended yes. It proves the lab tells the truth.
-4. **Untouched holdout:** suggest keeping the most recent ~2 years hidden until a strategy's rules are frozen.
-5. **Strategies on paper at once:** suggest 3.
+## 7. Owner decisions (approved 2026-12-14)
+1. **Market data lives in a private GitHub repo,** so the lab can read it automatically. Large files go in release assets, never in the public app repo.
+2. **Cost profiles:** Pepperstone Razor (raw spread + commission) is the normal profile. A standard-spread account is the stress profile. Every result is shown under both, plus 2× costs.
+3. **S0 control runs first:** the old wave-3 rule and random entries with the same exits. The lab must report "no edge beyond random/holding" for it before any other result is trusted.
+4. **Untouched holdout: the most recent ~2 years** of data stay hidden until a strategy's rules are frozen. Each strategy is checked against them once.
+5. **At most 3 strategies on paper at once.**
 
-Nothing is built until the owner approves this plan.
+---
+
+## 8. Instructions for Claude Code (local session)
+
+Read `CLAUDE.md`, this plan, and the four specs in this folder. Then work phase by phase (section 6), reporting to the owner in 10 lines or fewer after each phase. Plain language, with numbers.
+
+**Ground rules**
+- **Paper only.** Freeze and hide real-money, broker and auto-trade features behind a feature flag. Don't delete them, and don't touch broker keys, real-money settings or limits.
+- **Every strategy is pre-registered** in `lab/research/README.md` before it runs, and every run goes into the global trial ledger, kept or killed.
+- **Compute, don't estimate. No look-ahead.** Next-bar fills. Fair costs under both profiles plus 2×.
+- **Controls in every report:** random entries with the same exits, and doing nothing / buy-and-hold. Older 70% and newer 30%, plus the ~2-year holdout used once.
+- Fix the audit findings before trusting any result. The list is in `../round2/05-lab-code-audit.md`, `../round2/04-honest-stats-recipe.md` and `../round2/13-data-sources.md`.
+
+**Working method**
+- Use subagents for bulk work (Haiku for data and searching, Sonnet for routine implementation and test runs). Decisions, verification and commits stay with the lead session. Never `git add -A`.
+- Checks before every push: `npx tsc --noEmit -p tsconfig.app.json`, `npx vitest run`, and a browser check at phone width for UI changes.
+
+**First job: Phases 0–2**
+1. Freeze and hide the real-money parts.
+2. Build the lab data and cost layers. Start by testing a Dukascopy download from a GitHub runner; if it's blocked, set up a local-fetch fallback.
+3. Fix the stats and fill bugs.
+4. Run S0, then S1–S3 backtests, and report the results table.
+
+Stop there for the owner's review before Phase 3.
