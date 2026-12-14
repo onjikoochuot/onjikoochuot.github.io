@@ -47,7 +47,7 @@
 - [x] Funding-rate caution for crypto longs — closed without testing (Nov 26): crypto is no longer approved at all, so the filter can't change any approval; reopen only if crypto returns to the edge
 - [ ] (added Dec 4) Time stop: close an edge trade that has not reached halfway to target 1 after N daily bars (try N = 10, 20, 30); exit variant, paired test on the same entries like `lab/exit-paired.mjs`
 - [ ] (added Dec 4) Wyckoff spring at the wave-2 low: wave 2's low dipped below the prior swing low / range support and the bar closed back above it (filter on edge setups)
-- [ ] (added Dec 4) Re-check "reward to target 2 ≥ 4R" (Sprint 6 improvement t 1.72, Dec 1 slice +0.391R n=425) on the next full lab run; adopt as a rule only if the improvement t reaches 2 and frequency stays findable
+- [x] (added Dec 4; DROPPED Dec 14) Re-check "reward to target 2 ≥ 4R": Dec 14 full lab (`lab-run-2026-12-14.txt`, run 49197062717): older n=304 +0.301R, newest n=130 +0.627R, but improvement t fell to 1.22 (was 1.72) and it keeps only 29% of trades, so it fails the bar and frequency. Original note: (Sprint 6 improvement t 1.72, Dec 1 slice +0.391R n=425) on the next full lab run; adopt as a rule only if the improvement t reaches 2 and frequency stays findable
 
 _Note: the lab-data branch holds only the latest run (the Nov 25 evening run was weekly-only). Re-run the full lab before comparing._
 
@@ -265,3 +265,7 @@ Pre-registration: `daytrading-prereg-2026-12-11.md` (committed a6d58bb before an
 - Before costs, 100 of 132 are slightly positive (best: EMA20 pullback on 5m, +0.07R all markets, +0.13R on gold). Costs (spread + 1 tick per side) cost 0.2-0.7R per trade because the stops are small next to the spread. Lesson: intraday rules need stops/targets that are large compared with the round-trip cost (Part 6 of the gold master prompt), or they cannot survive.
 - Code checked by hand: next-bar-open fills, stop checked on the entry bar, gap-aware stops, stop assumed first when stop and target share a bar.
 Trials counted: 132 (for the deflated Sharpe in later rounds).
+
+## 2026-12-14 — Check-up: fresh full lab run (`lab-run-2026-12-14.txt`, run 49197062717): rule unchanged
+Approved (current rule): n=994, 43% wins, +0.247R after costs, t 5.10; older 70% n=676 +0.222R (t 3.91), newest 30% n=318 +0.301R (t 3.30). Previous (Nov 30): n=975, +0.234R.
+Idea tested: "reward to target 2 >= 4R" (sprint6.py on edge rows): improvement t 1.22, keeps 29% of trades. DROPPED.
