@@ -254,7 +254,7 @@ export const GROUPS: Record<string, string> = {
   "yahoo:BSX": "stock:Healthcare",
   "yahoo:ZTS": "stock:Healthcare",
   "yahoo:WM": "stock:Industrials",
-  "yahoo:MMC": "stock:Financial Services",
+  "yahoo:MRSH": "stock:Financial Services",
   "yahoo:MSI": "stock:Technology",
   "yahoo:XLV": "stock:Healthcare",
   "yahoo:XLI": "stock:Industrials",

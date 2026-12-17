@@ -111,6 +111,7 @@ async function yahoo(sym, tf, memo) {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${iv}&range=${range}&includePrePost=false`;
   const j = await once(memo, url, async () => {
     let r = await fetch(url, { headers: UA });
+    if (!r.ok && range === "730d") r = await fetch(url.replace("range=730d", "range=2y"), { headers: UA });
     if (!r.ok) r = await fetch(url.replace("query1", "query2"), { headers: UA });
     if (!r.ok) throw new Error(`yahoo ${r.status}`);
     return await r.json();
@@ -139,7 +140,24 @@ async function yahoo(sym, tf, memo) {
     }
     out = agg;
   }
+  if (tf === "1d" && out.length < 30) out = await viaUS(sym, memo) ?? out;
   return out.slice(-1e3);
+}
+var US_REGION = "us-east-1";
+async function viaUS(sym, memo) {
+  const env = (k) => globalThis.Deno?.env?.get(k);
+  const region = env("SB_REGION"), base = env("SUPABASE_URL");
+  if (!region || !base || region === US_REGION) return null;
+  try {
+    const url = `${base}/functions/v1/viko-market/candles?symbol=${encodeURIComponent(`yahoo:${sym}`)}&tf=1d`;
+    return await once(memo, url, async () => {
+      const r = await fetch(url, { headers: { "x-region": US_REGION } });
+      const c = r.ok ? (await r.json()).candles : null;
+      return Array.isArray(c) && c.length ? c : null;
+    });
+  } catch {
+    return null;
+  }
 }
 async function candles(symbol, tf, memo) {
   const m = symbol.match(/^(crypto|yahoo):([A-Za-z0-9.=^\-]{1,24})$/);
@@ -439,7 +457,7 @@ var GROUPS = {
   "yahoo:BSX": "stock:Healthcare",
   "yahoo:ZTS": "stock:Healthcare",
   "yahoo:WM": "stock:Industrials",
-  "yahoo:MMC": "stock:Financial Services",
+  "yahoo:MRSH": "stock:Financial Services",
   "yahoo:MSI": "stock:Technology",
   "yahoo:XLV": "stock:Healthcare",
   "yahoo:XLI": "stock:Industrials",

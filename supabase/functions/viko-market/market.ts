@@ -37,6 +37,8 @@ export async function yahoo(sym: string, tf: Tf, memo?: Memo): Promise<Candle[]>
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${iv}&range=${range}&includePrePost=false`;
   const j = await once(memo, url, async () => {
     let r = await fetch(url, { headers: UA });
+    // Yahoo refuses 730d of hourly bars for shares listed a little over two years ago; 2y works for them.
+    if (!r.ok && range === "730d") r = await fetch(url.replace("range=730d", "range=2y"), { headers: UA });
     if (!r.ok) r = await fetch(url.replace("query1", "query2"), { headers: UA });
     if (!r.ok) throw new Error(`yahoo ${r.status}`);
     return await r.json();
@@ -61,7 +63,27 @@ export async function yahoo(sym: string, tf: Tf, memo?: Memo): Promise<Candle[]>
     }
     out = agg;
   }
+  if (tf === "1d" && out.length < 30) out = (await viaUS(sym, memo)) ?? out;
   return out.slice(-1000);
+}
+
+/**
+ * Yahoo's European servers sometimes hold a broken daily history (Cotton: 1 bar since Dec 9 2026) while the US ones are complete.
+ * Ask our own viko-market from the US region instead. Never hops when already in the US or when the region is unknown, so it can't loop.
+ */
+const US_REGION = "us-east-1";
+async function viaUS(sym: string, memo?: Memo): Promise<Candle[] | null> {
+  const env = (k: string): string | undefined => (globalThis as any).Deno?.env?.get(k);
+  const region = env("SB_REGION"), base = env("SUPABASE_URL");
+  if (!region || !base || region === US_REGION) return null;
+  try {
+    const url = `${base}/functions/v1/viko-market/candles?symbol=${encodeURIComponent(`yahoo:${sym}`)}&tf=1d`;
+    return await once(memo, url, async () => {
+      const r = await fetch(url, { headers: { "x-region": US_REGION } });
+      const c = r.ok ? (await r.json()).candles : null;
+      return Array.isArray(c) && c.length ? c as Candle[] : null;
+    });
+  } catch { return null; }
 }
 
 export async function candles(symbol: string, tf: Tf, memo?: Memo): Promise<Candle[]> {

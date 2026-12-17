@@ -19,7 +19,7 @@ const FUND = {
   EEM: "Emerging markets index", VWO: "Emerging markets index", EWZ: "Emerging markets index", "^BVSP": "Emerging markets index", "^GSPTSE": "Canada index", EWC: "Canada index",
 };
 // Yahoo search returns no sector for these (renamed/delisted ticker): set by hand.
-const OVERRIDE = { MMC: "stock:Financial Services" };
+const OVERRIDE = { MRSH: "stock:Financial Services" };
 const out = {}, unknown = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 for (const [id, , market] of UNIVERSE) {
   if (!id.startsWith("yahoo:") || (market !== "Stocks" && market !== "Indices")) continue;
