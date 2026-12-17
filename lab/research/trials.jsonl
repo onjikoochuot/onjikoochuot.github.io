@@ -442,3 +442,6 @@
 {"date": "2026-12-05", "system": "daily-money", "source": "dmlab", "trial": "exit|4h|T", "n": 3212, "avgR": -0.0477, "sharpe": -0.0955, "t": -5.413, "tOld": -4.728, "tNew": -2.675, "kept": false}
 {"date": "2026-12-05", "system": "daily-money", "source": "dmlab", "trial": "exit|4h|V", "n": 3299, "avgR": -0.07, "sharpe": -0.09, "t": -5.169, "tOld": -4.586, "tNew": -2.444, "kept": false}
 {"date": "2026-12-05", "system": "daily", "source": "htfstudy", "trial": "HTF from complete chunks only (htfCompleteOnly)", "n": 977, "avgR": 0.233, "sharpe": null, "t": 5.05, "tOld": 3.77, "tNew": 3.37, "kept": false}
+{"date": "2026-12-17", "system": "daily", "source": "timestop", "trial": "time stop 10 bars if not halfway to T1", "n": 1052, "avgR": 0.059, "sharpe": null, "t": 1.9, "tOld": 1.16, "tNew": 1.62, "kept": false}
+{"date": "2026-12-17", "system": "daily", "source": "timestop", "trial": "time stop 20 bars if not halfway to T1", "n": 1052, "avgR": 0.128, "sharpe": null, "t": 3.29, "tOld": 2.33, "tNew": 2.36, "kept": false}
+{"date": "2026-12-17", "system": "daily", "source": "timestop", "trial": "time stop 30 bars if not halfway to T1", "n": 1052, "avgR": 0.189, "sharpe": null, "t": 4.31, "tOld": 3.28, "tNew": 2.8, "kept": false}

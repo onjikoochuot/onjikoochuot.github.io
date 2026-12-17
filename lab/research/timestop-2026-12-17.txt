@@ -1,0 +1,28 @@
+1052 edge trades on 47 markets before the holdout; 176 later trades left unscored
+## base
+  older 70%       n= 717 avgR=+0.193 t=+3.55 | vs base +0.000R paired t=+0.00 month-cluster t=+0.00, trades changed 0
+  newer 30%       n= 335 avgR=+0.307 t=+3.45 | vs base +0.000R paired t=+0.00 month-cluster t=+0.00, trades changed 0
+  stocks/indices  n= 868 avgR=+0.246 t=+4.83 | vs base +0.000R paired t=+0.00 month-cluster t=+0.00, trades changed 0
+  commodities     n= 184 avgR=+0.148 t=+1.28 | vs base +0.000R paired t=+0.00 month-cluster t=+0.00, trades changed 0
+  all             n=1052 avgR=+0.229 t=+4.91 | vs base +0.000R paired t=+0.00 month-cluster t=+0.00, trades changed 0
+## ts10
+  older 70%       n= 717 avgR=+0.042 t=+1.16 | vs base -0.150R paired t=-3.75 month-cluster t=-3.05, trades changed 439
+  newer 30%       n= 335 avgR=+0.095 t=+1.62 | vs base -0.213R paired t=-3.30 month-cluster t=-2.92, trades changed 222
+  stocks/indices  n= 868 avgR=+0.066 t=+1.97 | vs base -0.180R paired t=-4.80 month-cluster t=-3.81, trades changed 547
+  commodities     n= 184 avgR=+0.024 t=+0.30 | vs base -0.124R paired t=-1.50 month-cluster t=-1.42, trades changed 114
+  all             n=1052 avgR=+0.059 t=+1.90 | vs base -0.170R paired t=-4.99 month-cluster t=-4.14, trades changed 661
+  bar: FAIL
+## ts20
+  older 70%       n= 717 avgR=+0.105 t=+2.33 | vs base -0.088R paired t=-2.88 month-cluster t=-2.36, trades changed 286
+  newer 30%       n= 335 avgR=+0.178 t=+2.36 | vs base -0.130R paired t=-2.92 month-cluster t=-2.91, trades changed 145
+  stocks/indices  n= 868 avgR=+0.145 t=+3.43 | vs base -0.101R paired t=-3.65 month-cluster t=-3.01, trades changed 359
+  commodities     n= 184 avgR=+0.046 t=+0.47 | vs base -0.101R paired t=-1.69 month-cluster t=-1.68, trades changed 72
+  all             n=1052 avgR=+0.128 t=+3.29 | vs base -0.101R paired t=-4.03 month-cluster t=-3.44, trades changed 431
+  bar: FAIL
+## ts30
+  older 70%       n= 717 avgR=+0.168 t=+3.28 | vs base -0.025R paired t=-1.21 month-cluster t=-1.19, trades changed 201
+  newer 30%       n= 335 avgR=+0.233 t=+2.80 | vs base -0.075R paired t=-2.43 month-cluster t=-2.70, trades changed 92
+  stocks/indices  n= 868 avgR=+0.210 t=+4.39 | vs base -0.036R paired t=-1.91 month-cluster t=-1.84, trades changed 249
+  commodities     n= 184 avgR=+0.087 t=+0.80 | vs base -0.060R paired t=-1.62 month-cluster t=-1.71, trades changed 44
+  all             n=1052 avgR=+0.189 t=+4.31 | vs base -0.041R paired t=-2.39 month-cluster t=-2.43, trades changed 293
+  bar: FAIL

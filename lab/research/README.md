@@ -45,7 +45,7 @@
 - [x] Count stability — dropped (count unchanged on the previous bar: +0.22R, test +0.14R; brand-new count: +0.23R, test +0.31R; no gain)
 - [x] Weekly timeframe — dropped (only 62 setups in 30 markets with enough weekly history; the edge rule averaged −0.11R, recent −0.31R; no edge, too few trades)
 - [x] Funding-rate caution for crypto longs — closed without testing (Nov 26): crypto is no longer approved at all, so the filter can't change any approval; reopen only if crypto returns to the edge
-- [ ] (added Dec 4) Time stop: close an edge trade that has not reached halfway to target 1 after N daily bars (try N = 10, 20, 30); exit variant, paired test on the same entries like `lab/exit-paired.mjs`
+- [x] **DROPPED Dec 17** (10 bars -0.170R, 20 bars -0.101R, 30 bars -0.041R per trade vs the live exit) (added Dec 4) Time stop: close an edge trade that has not reached halfway to target 1 after N daily bars (try N = 10, 20, 30); exit variant, paired test on the same entries like `lab/exit-paired.mjs`
 - [ ] (added Dec 4) Wyckoff spring at the wave-2 low: wave 2's low dipped below the prior swing low / range support and the bar closed back above it (filter on edge setups)
 - [x] (added Dec 4; DROPPED Dec 14) Re-check "reward to target 2 ≥ 4R": Dec 14 full lab (`lab-run-2026-12-14.txt`, run 49197062717): older n=304 +0.301R, newest n=130 +0.627R, but improvement t fell to 1.22 (was 1.72) and it keeps only 29% of trades, so it fails the bar and frequency. Original note: (Sprint 6 improvement t 1.72, Dec 1 slice +0.391R n=425) on the next full lab run; adopt as a rule only if the improvement t reaches 2 and frequency stays findable
 
@@ -269,3 +269,9 @@ Trials counted: 132 (for the deflated Sharpe in later rounds).
 ## 2026-12-14 — Check-up: fresh full lab run (`lab-run-2026-12-14.txt`, run 49197062717): rule unchanged
 Approved (current rule): n=994, 43% wins, +0.247R after costs, t 5.10; older 70% n=676 +0.222R (t 3.91), newest 30% n=318 +0.301R (t 3.30). Previous (Nov 30): n=975, +0.234R.
 Idea tested: "reward to target 2 >= 4R" (sprint6.py on edge rows): improvement t 1.22, keeps 29% of trades. DROPPED.
+
+## 2026-12-17 — Time stop on edge trades (`lab/timestop.ts`, `lab/timestop_bar.py`, `timestop-2026-12-17.txt`): DROPPED
+Pre-registered in the script header: close at the bar's close after N = 10/20/30 daily bars if price never got halfway to target 1; same entries, live exit (T2-only, trail, gap-aware) as the base; entries from Dec 17 2024 on (the overhaul plan's 2-year holdout) counted but not scored.
+1,052 trades on 47 markets. Base: older 70% +0.193R (t 3.55), newer 30% +0.307R (t 3.45). Change on the same trades, older / newer: 10 bars -0.150R / -0.213R (paired t -3.75 / -3.30); 20 bars -0.088R / -0.130R (t -2.88 / -2.92); 30 bars -0.025R / -0.075R (t -1.21 / -2.43). Worse in both halves and both market types: slow starters often recover, so patience pays.
+Trade count is higher than the main lab's 994 because the replay takes every approved setup and is not blocked by open WATCH setups. Old-lab caveats still apply (entry at the signal close, no financing, survivor list). Full lab not re-run: engine unchanged since the Dec 14 run.
+Tooling: Yahoo is reachable from the check-up sandbox now, so small studies can run there without GitHub Actions.
