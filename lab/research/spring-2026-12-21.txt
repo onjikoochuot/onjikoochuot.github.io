@@ -1,0 +1,15 @@
+1052 edge trades on 47 markets before the holdout; 176 later trades left unscored
+## springA
+  older 70%       rule n= 717 +0.193R (t +3.55) | spring n= 389 +0.213R (t +3.09, win 47%) | no spring n= 328 +0.168R | Welch t +0.41
+  newer 30%       rule n= 335 +0.307R (t +3.45) | spring n= 165 +0.168R (t +1.55, win 44%) | no spring n= 170 +0.443R | Welch t -1.55
+  stocks/indices  rule n= 868 +0.246R (t +4.83) | spring n= 481 +0.214R (t +3.47, win 47%) | no spring n= 387 +0.286R | Welch t -0.69
+  commodities     rule n= 184 +0.148R (t +1.28) | spring n=  73 +0.103R (t +0.61, win 38%) | no spring n= 111 +0.177R | Welch t -0.32
+  all             rule n=1052 +0.229R (t +4.91) | spring n= 554 +0.200R (t +3.43, win 46%) | no spring n= 498 +0.262R | Welch t -0.66
+  bar: FAIL
+## springB
+  older 70%       rule n= 717 +0.193R (t +3.55) | spring n= 256 +0.207R (t +2.33, win 46%) | no spring n= 461 +0.185R | Welch t +0.20
+  newer 30%       rule n= 335 +0.307R (t +3.45) | spring n= 103 +0.179R (t +1.37, win 44%) | no spring n= 232 +0.365R | Welch t -1.07
+  stocks/indices  rule n= 868 +0.246R (t +4.83) | spring n= 314 +0.190R (t +2.45, win 45%) | no spring n= 554 +0.278R | Welch t -0.86
+  commodities     rule n= 184 +0.148R (t +1.28) | spring n=  45 +0.260R (t +1.12, win 44%) | no spring n= 139 +0.111R | Welch t +0.56
+  all             rule n=1052 +0.229R (t +4.91) | spring n= 359 +0.199R (t +2.70, win 45%) | no spring n= 693 +0.245R | Welch t -0.48
+  bar: FAIL

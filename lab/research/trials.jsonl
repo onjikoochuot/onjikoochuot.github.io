@@ -445,3 +445,5 @@
 {"date": "2026-12-17", "system": "daily", "source": "timestop", "trial": "time stop 10 bars if not halfway to T1", "n": 1052, "avgR": 0.059, "sharpe": null, "t": 1.9, "tOld": 1.16, "tNew": 1.62, "kept": false}
 {"date": "2026-12-17", "system": "daily", "source": "timestop", "trial": "time stop 20 bars if not halfway to T1", "n": 1052, "avgR": 0.128, "sharpe": null, "t": 3.29, "tOld": 2.33, "tNew": 2.36, "kept": false}
 {"date": "2026-12-17", "system": "daily", "source": "timestop", "trial": "time stop 30 bars if not halfway to T1", "n": 1052, "avgR": 0.189, "sharpe": null, "t": 4.31, "tOld": 3.28, "tNew": 2.8, "kept": false}
+{"date": "2026-12-21", "system": "daily", "source": "spring", "trial": "wave-2 spring, reclaimed within 3 bars", "n": 554, "avgR": 0.2, "sharpe": null, "t": 3.43, "tOld": 3.09, "tNew": 1.55, "kept": false}
+{"date": "2026-12-21", "system": "daily", "source": "spring", "trial": "wave-2 spring, reclaimed same bar", "n": 359, "avgR": 0.199, "sharpe": null, "t": 2.7, "tOld": 2.33, "tNew": 1.37, "kept": false}
