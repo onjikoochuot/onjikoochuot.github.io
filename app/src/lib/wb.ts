@@ -28,7 +28,7 @@ export function useWb(key: string): Wb {
     catch (e) { if (cur.current !== key) return; setBad(e instanceof KeyError); setError((e as Error).message); }
     finally { if (cur.current === key) setLoading(false); }
   }, [key]);
-  useEffect(() => { setData(null); setError(""); setBad(false); setLoading(!!key); if (!key) return; void reload(); return every(reload, 60_000); }, [key, reload]);
+  useEffect(() => { setData(null); setError(""); setBad(false); setLoading(!!key); if (!key) return; void reload(); return every(reload, 180_000); }, [key, reload]);
   return { data, error, badKey, loading, reload };
 }
 export type Result = { id: string; family: string; name: string; n: number; nOld: number; nNew: number; from: string; cut: string; to: string; gross: number; net: number; old: number; new: number; std: number; dbl: number; t: number; sd: number; win: number; random: number; pRandom: number; dd: number; perWeek: number; need: number | null; fails?: string[]; devPass?: boolean };

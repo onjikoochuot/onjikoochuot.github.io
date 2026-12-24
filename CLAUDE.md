@@ -38,7 +38,7 @@ The main (most capable) model plans, decides and verifies; cheaper models do the
 ## Where things are
 - App: `app/` (React + Vite + TypeScript). Checks: `npx tsc --noEmit -p tsconfig.app.json`, `npx vitest run`, browser tests `app/tests/*.mjs`.
 - **Viko has its own Supabase project: `uqadknhcrctqgfljpuoq`** (since Dec 24 2026). `fkrgiaeglingmogcsyik` belongs to Reddit Monitor: never change its tables, functions or jobs for Viko work. Old Viko tables and functions there are frozen history with all jobs inactive.
-- Workbench server: `supabase/functions/viko-workbench/` and `viko-market/` (tables `wb_*`, job `viko-workbench-tick` every 5 minutes). Browser test: `npx vite build && node tests/wb.mjs` in `app/`.
+- Workbench server: `supabase/functions/viko-workbench/` and `viko-market/` (tables `wb_*`, job `viko-workbench-tick`: every 30 minutes, every 5 while a manual trade is open or waiting). Both Supabase projects share one free quota (5 GB transfer, 1 GB logs a month): keep polling and requests low. Browser test: `npx vite build && node tests/wb.mjs` in `app/`.
 - Old server (frozen): `supabase/functions/` (Supabase project fkrgiaeglingmogcsyik). Loaders pin a compiled `main.js` by commit; `scripts/build-functions.sh` builds everything; an engine change needs two commits (build engine.js, then repin). Server tests: from `supabase/functions`, `deno test --no-check --allow-env --import-map=tests/import_map.json tests/managers.test.ts`.
 - Lab: GitHub Actions "Viko lab" → results on the `lab-data` branch; analysis `lab/analyze.py`, `lab/combos.py`, `lab/audit.py`, `lab/sprint*.py`. Notes and idea checklist: `lab/research/`.
 
