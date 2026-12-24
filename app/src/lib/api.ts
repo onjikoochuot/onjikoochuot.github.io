@@ -1,7 +1,7 @@
 import type { Candle, Setup, Tf } from "../engine/types";
 import { forget, shared } from "./poll";
 
-export const API = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-market";
+export const API = "https://uqadknhcrctqgfljpuoq.supabase.co/functions/v1/viko-market";
 
 export type Market = "Crypto" | "Stocks" | "Indices" | "Forex" | "Commodities";
 export type Instrument = { id: string; label: string; name: string; market: Market };

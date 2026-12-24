@@ -3,7 +3,7 @@ import type { Row, Status } from "../wb/paper";
 import { every } from "./poll";
 import results from "../wb/results.json";
 
-const URL_ = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-workbench";
+const URL_ = "https://uqadknhcrctqgfljpuoq.supabase.co/functions/v1/viko-workbench";
 export type Trade = Row & { id: string; late: boolean; setup: string | null; reason: string | null; note: string | null; random_r: number | null };
 export type Strat = { id: string; status: Status; status_reason: string | null; started_at: string; ended_at: string | null };
 export type WbEvent = { id: number; at: string; kind: string; strategy_id: string | null; message: string };
