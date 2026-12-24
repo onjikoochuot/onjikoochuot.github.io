@@ -7,7 +7,7 @@ const URL_ = "https://fkrgiaeglingmogcsyik.supabase.co/functions/v1/viko-workben
 export type Trade = Row & { id: string; late: boolean; setup: string | null; reason: string | null; note: string | null; random_r: number | null };
 export type Strat = { id: string; status: Status; status_reason: string | null; started_at: string; ended_at: string | null };
 export type WbEvent = { id: number; at: string; kind: string; strategy_id: string | null; message: string };
-export type State = { state: { paused: boolean; last_tick: string | null; last_ok: string | null; feeds: Record<string, number>; errors: string[] }; strategies: Strat[]; open: Trade[]; closed: Trade[]; events: WbEvent[]; at: number };
+export type State = { state: { paused: boolean; last_tick: string | null; last_ok: string | null; feeds: Record<string, number>; errors: string[] }; strategies: Strat[]; open: Trade[]; closed: Trade[]; cancelled?: Trade[]; events: WbEvent[]; at: number };
 export class KeyError extends Error {}
 export async function call<T>(key: string, route: string, body?: unknown): Promise<T> {
   let r: Response;
@@ -33,6 +33,11 @@ export function useWb(key: string): Wb {
 }
 export type Result = { id: string; family: string; name: string; n: number; nOld: number; nNew: number; from: string; cut: string; to: string; gross: number; net: number; old: number; new: number; std: number; dbl: number; t: number; sd: number; win: number; random: number; pRandom: number; dd: number; perWeek: number; need: number | null; fails?: string[]; devPass?: boolean };
 export const LAB = results as unknown as { ranOn: string; picks: string[]; rows: Result[] };
+/** A price as typed. "1,1735" and "4,190.5" both work; anything unclear is NaN. `near` is the current price. */
+export function parsePrice(v: string, near = 0): number {
+  const s = v.trim().replace(/\s/g, ""), x = near >= 100 && /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
+  return /^\d+(\.\d*)?$|^\.\d+$/.test(x) ? Number(x) : NaN;
+}
 export const rFmt = (v: number | null | undefined, d = 2) => (v == null || !Number.isFinite(v) ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}R`);
 export const money = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}$${Math.abs(v).toFixed(2)}`;
 export const px = (v: number | null | undefined) => (v == null ? "–" : v >= 1000 ? v.toFixed(1) : v >= 20 ? v.toFixed(3) : v.toFixed(5));

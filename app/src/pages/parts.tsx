@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { MARKETS, STRATEGIES } from "../wb/strategies";
 import { R_MONEY, type Status } from "../wb/paper";
 import { money, px, rFmt, when, type Trade } from "../lib/wb";
@@ -7,6 +7,8 @@ export const stratName = (id: string | null) => STRATEGIES.find((s) => s.id === 
 const CHIP: Record<Status, [string, string]> = { testing: ["Testing, unproven", "watch"], passed: ["Passed", "ok"], killed: ["Killed", "bad"], stopped: ["Stopped", "no"] };
 export const StatusChip = ({ s }: { s: Status }) => <span className={`tag ${CHIP[s][1]}`}>{CHIP[s][0]}</span>;
 export const tone = (v: number | null | undefined) => (v == null || Math.abs(v) < 0.005 ? "flat" : v > 0 ? "bull" : "bear");
+/** Result message; scrolls into view because the button that caused it may be far down the page. */
+export function Msg({ m, bad }: { m: string; bad?: boolean }) { const r = useRef<HTMLParagraphElement>(null); useEffect(() => { r.current?.scrollIntoView({ block: "center" }); }, [m, bad]); return <p ref={r} className={bad ? "err" : "okmsg"} role={bad ? "alert" : "status"}>{m}</p>; }
 export const Note = ({ children, kind = "info" }: { children: ReactNode; kind?: "info" | "bad" }) => <p className={`wb-note ${kind}`} role={kind === "bad" ? "alert" : undefined}>{children}</p>;
 export const Empty = ({ title, children }: { title: string; children: ReactNode }) => <div className="card wb-empty"><h3>{title}</h3><p>{children}</p></div>;
 export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => <dl className="wb-facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
@@ -14,6 +16,7 @@ const HOW: Record<string, string> = { stop: "hit the stop", target: "hit the tar
 
 export function TradeCard({ t, children }: { t: Trade; children?: ReactNode }) {
   const m = MARKETS[t.market], open = t.status === "open";
+  if (t.status === "pending") return <li className="card wb-trade"><div className="wb-trade-top"><div><b>{t.dir > 0 ? "Buy" : "Sell"} {m?.label ?? t.market}</b><span className="sub">Your trade: {t.setup}</span></div><span className="tag watch">Waiting</span></div><p className="fine wb-meta">Opens at the next price after you tapped. That takes 5 to 20 minutes, because some prices arrive late. Price when you tapped: {px(t.entry)}. Stop {px(t.stop)}{t.target ? `, target ${px(t.target)}` : ""}.</p>{children}</li>;
   return (
     <li className="card wb-trade">
       <div className="wb-trade-top">

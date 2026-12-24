@@ -1,61 +1,90 @@
 // Paper trading on the workbench engine. Pure functions: the server (supabase/functions/viko-workbench) only adds prices and storage.
 // Every decision goes through the same plans() and simulate() as the lab, so paper and backtest can be compared trade for trade.
-import { nightCost, run, sideCost, simulate, tradeDay, type Bar, type Dir, type Plan, type Trade } from "./engine";
+import { local, nightCost, run, sideCost, simulate, tradeDay, type Bar, type Dir, type Plan, type Trade } from "./engine";
 import type { Strategy } from "./strategies";
 
 export type Status = "testing" | "passed" | "killed" | "stopped";
 export type Row = { // one paper trade as stored
   id?: string; ledger: "strategy" | "manual"; strategy_id: string | null; market: string; dir: Dir; entry_t: number; entry: number; stop: number;
-  target: number | null; plan_exit_t: number | null; exit_t: number | null; exit: number | null; how: string | null; gross_r: number | null; cost_r: number | null; net_r: number | null; status: "open" | "closed"; last_price: number | null;
+  target: number | null; plan_exit_t: number | null; exit_t: number | null; exit: number | null; how: string | null; gross_r: number | null; cost_r: number | null; net_r: number | null; status: "pending" | "open" | "closed" | "cancelled"; last_price: number | null; close_asked_t?: number | null;
 };
 export const START_ACCOUNT = 10000, RISK_PCT = 0.5, R_MONEY = (START_ACCOUNT * RISK_PCT) / 100;
 
-/** Merge candles onto a clean grid. Feeds sometimes add an extra bar stamped "now"; it belongs to the running bar. */
+/** Merge candles onto a clean grid. Feeds sometimes add an extra bar stamped "now": it belongs to the running bar, and if that bar
+ *  isn't there yet it is dropped, because its price is not that bar's real open. */
 export function grid(b: Bar[], step: number): Bar[] {
   const out: Bar[] = [];
   for (const x of b) {
     if (![x.o, x.h, x.l, x.c].every((v) => Number.isFinite(v) && v > 0)) continue;
     const t = Math.floor(x.t / step) * step, p = out[out.length - 1];
     if (p && t < p.t) continue;
-    if (p && p.t === t) { p.h = Math.max(p.h, x.h); p.l = Math.min(p.l, x.l); p.c = x.c; } else out.push({ t, o: x.o, h: x.h, l: x.l, c: x.c });
+    if (p && p.t === t) { p.h = Math.max(p.h, x.h); p.l = Math.min(p.l, x.l); p.c = x.c; } else if (x.t === t) out.push({ t, o: x.o, h: x.h, l: x.l, c: x.c });
   }
   return out;
 }
 const fields = (t: Trade) => ({ last_price: t.last, exit_t: t.exitT, exit: t.exit, how: t.how === "open" ? null : t.how, gross_r: t.gross, cost_r: t.cost, net_r: t.net, status: (t.how === "open" ? "open" : "closed") as Row["status"] });
 
+const LATE = 3600, WAIT = 6 * 3600;
+/** A planned exit whose bar is missing from the feed: wait a few hours for the feed to fill the hole before using a later price. */
+const holey = (t: { how: string | null; exit_t: number | null }, planned: number | null | undefined, now: number) => t.how === "time" && planned != null && t.exit_t! >= planned + LATE && now < planned + WAIT;
+export type Step = { update: Partial<Row> | null; fresh: Row[]; problem?: string };
 /** What a strategy should do on one market now: update its open trade and list trades that started since `from`. */
-export function step(s: Strategy, m: string, b: Bar[], from: number, open: Row | null, lastExit: number, allowNew: boolean): { update: Partial<Row> | null; fresh: Row[] } {
-  const plans = s.plans(b, m); let update: Partial<Row> | null = null, free = Math.max(from, lastExit);
+export function step(s: Strategy, m: string, b: Bar[], from: number, open: Row | null, lastExit: number, allowNew: boolean, now = Infinity): Step {
+  let update: Partial<Row> | null = null, free = Math.max(from, lastExit);
   if (open) {
-    const i = b.findIndex((x) => x.t === open.entry_t); if (i < 0) return { update: null, fresh: [] };
-    // keep the entry and stop we recorded, even if the feed later revises the bar
-    const c = b.slice(); c[i] = { ...c[i]!, o: open.entry };
-    const again = plans.find((p) => p.i === i), pl: Plan = { i, dir: open.dir, risk: Math.abs(open.entry - open.stop), exitT: open.plan_exit_t ?? undefined, exitWhen: again?.exitWhen };
+    let c = b.slice(), i = c.findIndex((x) => x.t >= open.entry_t);
+    if (!c.length || c[0]!.t > open.entry_t) return { update: null, fresh: [], problem: "prices don't reach back to this trade's entry" };
+    // keep the entry we recorded, even if the feed later revises or loses that bar
+    if (i < 0) i = c.length;
+    if (c[i]?.t === open.entry_t) c[i] = { ...c[i]!, o: open.entry, h: Math.max(c[i]!.h, open.entry), l: Math.min(c[i]!.l, open.entry) }; else c = [...c.slice(0, i), { t: open.entry_t, o: open.entry, h: open.entry, l: open.entry, c: open.entry }, ...c.slice(i)];
+    const again = s.plans(c, m).find((p) => p.i === i), pl: Plan = { i, dir: open.dir, risk: Math.abs(open.entry - open.stop), exitT: open.plan_exit_t ?? undefined, exitWhen: again?.exitWhen };
     const t = simulate(c, pl, m)!; update = fields(t);
+    if (holey({ how: t.how, exit_t: t.exitT }, open.plan_exit_t, now)) return { update: null, fresh: [], problem: "the price at the planned exit is missing, waiting for it" };
     if (t.how === "open") return { update, fresh: [] };
     free = Math.max(free, t.exitT! + (t.how === "stop" ? 1 : 0));
   }
   if (!allowNew) return { update, fresh: [] };
-  const due = plans.filter((p) => b[p.i]!.t >= free), by = new Map(due.map((p) => [p.i, p]));
-  return { update, fresh: run(b, due, m).map((t) => ({ ledger: "strategy", strategy_id: s.id, market: m, dir: t.dir, entry_t: t.entryT, entry: t.entry, stop: t.stop, target: null, plan_exit_t: by.get(t.i)!.exitT ?? null, ...fields(t) })) };
+  const due = s.plans(b, m).filter((p) => b[p.i]!.t >= free), by = new Map(due.map((p) => [p.i, p]));
+  const fresh = run(b, due, m).map((t): Row => ({ ledger: "strategy", strategy_id: s.id, market: m, dir: t.dir, entry_t: t.entryT, entry: t.entry, stop: t.stop, target: null, plan_exit_t: by.get(t.i)!.exitT ?? null, ...fields(t) }));
+  const hole = fresh.findIndex((r) => holey(r, r.plan_exit_t, now));
+  return hole < 0 ? { update, fresh } : { update, fresh: fresh.slice(0, hole), problem: "the price at a planned exit is missing, waiting for it" };
 }
 
-/** Manual trade on 5-minute bars after the entry: stop first, then target, both filled at the open if price gapped past them. */
-export function manual(r: Row, b: Bar[], closeNow?: { t: number; price: number }): Partial<Row> {
-  const risk = Math.abs(r.entry - r.stop); let px = r.entry, t = r.entry_t, how: string | null = null;
+/** 5-minute bars, with hourly bars in front of them to cover trades older than the 5-minute history. */
+export function stitch(h1: Bar[], m5: Bar[]): Bar[] { return m5.length ? [...h1.filter((x) => x.t + 3600 <= m5[0]!.t), ...m5] : []; }
+/** Manual trade. It fills at the open of the first 5-minute bar that starts after the tap, and closes the same way, so a delayed
+ *  feed can't hand out an old price. In between: stop first, then target, both at the open if price gapped past them. */
+export function manual(r: Row, b: Bar[]): Partial<Row> | null {
+  let entry = r.entry, entry_t = r.entry_t;
+  if (r.status === "pending") {
+    const e = b.find((x) => x.t >= r.entry_t); if (!e) return null; // no newer price yet
+    entry = e.o; entry_t = e.t;
+    if (r.dir * (entry - r.stop) <= 0 || (r.target && r.dir * (r.target - entry) <= 0)) return { status: "cancelled", how: "price had already passed your stop or target", entry: r.entry, last_price: entry };
+  }
+  const risk = Math.abs(entry - r.stop), ask = r.close_asked_t ?? Infinity; let px = entry, t = entry_t, how: string | null = null;
   for (const x of b) {
-    if (x.t < r.entry_t) continue; // the running bar at entry is skipped: part of it is from before the entry
+    if (x.t < entry_t) continue;
     t = x.t; px = x.c;
-    if (r.dir * (x.o - r.stop) <= 0) { px = x.o; how = "stop"; break; }
-    if (r.target && r.dir * (x.o - r.target) >= 0) { px = x.o; how = "target"; break; }
+    if (x.t > entry_t) {
+      if (r.dir * (x.o - r.stop) <= 0) { px = x.o; how = "stop"; break; }
+      if (r.target && r.dir * (x.o - r.target) >= 0) { px = x.o; how = "target"; break; }
+      if (x.t >= ask) { px = x.o; how = "closed by you"; break; }
+    }
     if (r.dir > 0 ? x.l <= r.stop : x.h >= r.stop) { px = r.stop; how = "stop"; break; }
     if (r.target && (r.dir > 0 ? x.h >= r.target : x.l <= r.target)) { px = r.target; how = "target"; break; }
   }
-  if (!how && closeNow) { how = "closed by you"; px = closeNow.price; t = closeNow.t; }
-  const nights = Math.max(0, tradeDay(t) - tradeDay(r.entry_t));
-  const cost = (sideCost(r.market, r.entry_t, "normal") * r.entry + sideCost(r.market, t, "normal") * px + nights * nightCost(r.market, r.dir) * r.entry) / risk, gross = (r.dir * (px - r.entry)) / risk;
-  return { last_price: px, exit_t: how ? t : null, exit: how ? px : null, how, gross_r: gross, cost_r: cost, net_r: gross - cost, status: how ? "closed" : "open" };
+  const nights = Math.max(0, tradeDay(t) - tradeDay(entry_t));
+  const cost = (sideCost(r.market, entry_t, "normal", entry) * entry + sideCost(r.market, t, "normal", px) * px + nights * nightCost(r.market, r.dir) * entry) / risk, gross = (r.dir * (px - entry)) / risk;
+  return { entry, entry_t, last_price: px, exit_t: how ? t : null, exit: how ? px : null, how, gross_r: gross, cost_r: cost, net_r: gross - cost, status: how ? "closed" : "open" };
 }
+/** Should this market be trading at time t? Holidays are not known here. */
+export function isOpen(m: string, t: number): boolean {
+  if (m === "deuidxeur" || m === "gbridxgbp") { const x = local(t, m === "deuidxeur" ? "Europe/Berlin" : "Europe/London"), [a, z] = m === "deuidxeur" ? [540, 1050] : [480, 990]; return x.dow > 0 && x.dow < 6 && x.min >= a! && x.min < z!; }
+  const x = local(t, "America/New_York"); return x.dow !== 6 && !(x.dow === 5 && x.min >= 1020) && !(x.dow === 0 && x.min < 1080) && !(x.min >= 1020 && x.min < 1080);
+}
+/** The feed has gone quiet although the market should be open. */
+export const isStale = (m: string, last: number, now: number) => now - last > 9000 && isOpen(m, now) && isOpen(m, now - 4500) && isOpen(m, now - 9000);
+
 /** Average result, before costs, of the same trade opened at every hourly bar before it: same direction, stop and target size, longest hold as given. */
 export function randomLike(r: Row, hourly: Bar[], holdSec: number): number | null {
   const rs = Math.abs(r.entry - r.stop) / r.entry, rt = r.target ? Math.abs(r.target - r.entry) / r.entry : Infinity; let sum = 0, n = 0;

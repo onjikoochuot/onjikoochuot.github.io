@@ -42,7 +42,7 @@ function trades(s: Strategy): T[] {
     const b = load(m, s.tf), plans = s.plans(b, m), by = new Map<number, Plan>(plans.map((p) => [p.i, p]));
     const other = (t: Trade, p: "standard" | "double") => { // same trade, different cost profile
       const nights = Math.max(0, tradeDay(b[t.k]!.t) - tradeDay(t.entryT)), px = t.exit!;
-      return t.gross - (sideCost(m, t.entryT, p) * t.entry + sideCost(m, b[t.k]!.t, p) * px + nights * nightCost(m, t.dir) * (p === "double" ? 2 : 1) * t.entry) / Math.abs(t.entry - t.stop);
+      return t.gross - (sideCost(m, t.entryT, p, t.entry) * t.entry + sideCost(m, b[t.k]!.t, p, px) * px + nights * nightCost(m, t.dir) * (p === "double" ? 2 : 1) * t.entry) / Math.abs(t.entry - t.stop);
     };
     for (const t of run(b, plans, m)) if (t.how !== "open") {
       const pl = by.get(t.i)!;

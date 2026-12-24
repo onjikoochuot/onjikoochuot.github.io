@@ -55,7 +55,7 @@ export default function App() {
   const [view, setView] = useState<View>(() => viewOf(location.hash)), [key, setK] = useState<string>(() => store("jkey", "")), [settings, setSettings] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme === "light" ? "light" : "dark"));
   const wb = useWb(key), main = useRef<HTMLElement>(null), first = useRef(true);
-  const setKey = (k: string) => { save("jkey", k); setK(k); };
+  const setKey = (k: string) => { save("jkey", k); if (k === key) void wb.reload(); else setK(k); };
   useEffect(() => { const f = () => setView(viewOf(location.hash)); addEventListener("hashchange", f); addEventListener("popstate", f); return () => { removeEventListener("hashchange", f); removeEventListener("popstate", f); }; }, []);
   useEffect(() => { document.title = `${LABEL[view]} | Viko`; if (first.current) { first.current = false; return; } window.scrollTo(0, 0); main.current?.focus({ preventScroll: true }); }, [view]);
   const flip = useCallback(() => { const t: Theme = theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; try { localStorage.setItem("viko-theme", t); } catch { /* private mode */ } document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = t === "dark" ? "#0E1A21" : "#EBF0EF"; setTheme(t); }, [theme]);

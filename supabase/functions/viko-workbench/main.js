@@ -153,10 +153,11 @@ function wall(day, min, tz) {
 var NY = "America/New_York";
 var tradeDay = (t) => Math.floor((t + tzOffset(t, NY) + 7 * 3600) / 86400);
 var FX = /* @__PURE__ */ new Set(["eurusd", "gbpusd", "usdjpy", "audusd", "nzdusd", "usdcad", "usdchf"]);
-function sideCost(m, t, p) {
-  const half = SPREAD_PPM[m][new Date(t * 1e3).getUTCHours()] / 2 * 1e-6;
+var USD_QUOTE = /* @__PURE__ */ new Set(["eurusd", "gbpusd", "audusd", "nzdusd"]);
+function sideCost(m, t, p, price2) {
+  const ny = Math.floor(local(t, NY).min / 60), half = SPREAD_PPM[m][(ny + 4) % 24] / 2 * 1e-6;
   const fx = FX.has(m), gold = m === "xauusd";
-  const comm = fx ? 35e-6 : gold ? 15e-6 : 0, slip = fx ? 1e-5 : gold ? 3e-5 : 2e-5;
+  const comm = fx ? 35e-6 / (USD_QUOTE.has(m) ? price2 : 1) : gold ? 0.035 / price2 : 0, slip = fx ? 1e-5 : gold ? 3e-5 : 2e-5;
   if (p === "double") return 2 * (half + comm + slip);
   if (p === "standard") return half + (fx ? 5e-5 : gold ? 1e-4 : 5e-5) + slip;
   return half + comm + slip;
@@ -197,7 +198,7 @@ function simulate(b, pl, m, p = "normal") {
   }
   const lastBar = b[Math.min(k, b.length - 1)], px = exit ?? lastBar.c;
   const nights = Math.max(0, tradeDay(lastBar.t) - tradeDay(e.t));
-  const cost = (sideCost(m, e.t, p) * entry + sideCost(m, lastBar.t, p) * px + nights * nightCost(m, pl.dir) * (p === "double" ? 2 : 1) * entry) / pl.risk;
+  const cost = (sideCost(m, e.t, p, entry) * entry + sideCost(m, lastBar.t, p, px) * px + nights * nightCost(m, pl.dir) * (p === "double" ? 2 : 1) * entry) / pl.risk;
   const gross = pl.dir * (px - entry) / pl.risk;
   return { entryT: e.t, exitT: exit === null ? null : lastBar.t, dir: pl.dir, entry, stop, exit, gross, cost, net: gross - cost, how, last: px, i: pl.i, k: Math.min(k, b.length - 1) };
 }
@@ -329,7 +330,10 @@ function lastHalfHour(b, m, min) {
   const c = ctx(b), out = [];
   let prevClose = NaN;
   for (const d of weekdays(b, tz)) {
-    const tc = wall(d, close, tz), z = barAt(b, tc - 300, 300), p = barAt(b, wall(d, open + 25, tz), 300), i = barAt(b, tc - 1800, 300);
+    const tc = wall(d, close, tz), p0 = barAt(b, wall(d, open, tz), 300);
+    let z = -1;
+    if (p0 >= 0) for (z = p0; z + 1 < b.length && b[z + 1].t < tc && b[z + 1].t - b[z].t <= 1800; z++) ;
+    const p = barAt(b, wall(d, open + 25, tz), 300), i = barAt(b, tc - 1800, 300);
     const pc = prevClose;
     if (z >= 0) prevClose = b[z].c;
     if (i < 0 || p < 0 || !(pc > 0)) continue;
@@ -344,7 +348,7 @@ function lastHalfHour(b, m, min) {
 function overnight(b, trend) {
   const c = ctx(b), out = [], wd = weekdays(b, NY2);
   for (let j = 0; j + 1 <= wd.length; j++) {
-    const d = wd[j], i = barAt(b, wall(d, 960, NY2), 3 * 3600);
+    const d = wd[j], i = barAt(b, wall(d, 960, NY2), 3600);
     if (i < 1) continue;
     let nx = d + 1;
     while ([0, 6].includes((nx + 4) % 7)) nx++;
@@ -418,9 +422,9 @@ var STRATEGIES = [
   { id: "S1b", family: "London fix", name: "London fix reversal, big moves only", tf: "1h", markets: FIX, rule: "Same as the London fix reversal, but only when the hour before 16:00 moved more than 15% of a normal day's range.", plans: (b, m) => fix(b, m, { min: 0.15, hold: 1 }) },
   { id: "S1c", family: "London fix", name: "London fix reversal, held 3 hours", tf: "1h", markets: FIX, rule: "Same as the big-moves version, but held until 19:00 London.", plans: (b, m) => fix(b, m, { min: 0.15, hold: 3 }) },
   { id: "S1d", family: "London fix", name: "Dollar falls after the fix", tf: "1h", markets: FIX, rule: "At 16:00 London every weekday, sell the dollar. Leave at 19:00 London. Stop: half a normal day's range.", plans: (b, m) => fix(b, m, { min: 0, hold: 3, usd: true }) },
-  { id: "S1e", family: "London fix", name: "Month-end fix reversal", tf: "1h", markets: FIX, rule: "The 3-hour fix reversal, only on the last weekday of the month, any size of move.", plans: (b, m) => fix(b, m, { min: 0, hold: 3, monthEnd: true }) },
+  { id: "S1e", family: "London fix", name: "Month-end fix reversal", tf: "1h", markets: FIX, rule: "On the last weekday of each month at 16:00 London, trade against the move of the hour before. Leave at 19:00 London. Stop: half a normal day's range.", plans: (b, m) => fix(b, m, { min: 0, hold: 3, monthEnd: true }) },
   { id: "S2a", family: "Index momentum", name: "First half hour predicts the last", tf: "5m", markets: IDX, rule: "If the index is up on yesterday's close after the first 30 minutes, buy 30 minutes before the close; if down, sell. Leave at the close. Stop: half a normal day's range.", plans: (b, m) => lastHalfHour(b, m, 0) },
-  { id: "S2b", family: "Index momentum", name: "First half hour, big moves only", tf: "5m", markets: IDX, rule: "Same, but only when the first 30 minutes moved more than 30% of a normal day's range.", plans: (b, m) => lastHalfHour(b, m, 0.3) },
+  { id: "S2b", family: "Index momentum", name: "First half hour, big moves only", tf: "5m", markets: IDX, rule: "Same, but only when the index is more than 30% of a normal day's range away from yesterday's close after the first 30 minutes.", plans: (b, m) => lastHalfHour(b, m, 0.3) },
   { id: "S3a", family: "Home hours", name: "Euro weak in European hours", tf: "1h", markets: ["eurusd"], rule: "Sell EUR/USD at 08:00 Berlin, leave at 15:00 Berlin. Stop: one normal day's range.", plans: (b) => clock(b, BER, 480, 900, -1, 1) },
   { id: "S3b", family: "Home hours", name: "Dollar weak in US hours", tf: "1h", markets: ["eurusd"], rule: "Buy EUR/USD at 12:00 New York (after the London fix), leave at 16:00 New York. Stop: one normal day's range.", plans: (b) => clock(b, NY2, 720, 960, 1, 1) },
   { id: "S3c", family: "Home hours", name: "Yen weak in Tokyo hours", tf: "1h", markets: ["usdjpy"], rule: "Buy USD/JPY at 09:00 Tokyo, leave at 15:00 Tokyo. Stop: one normal day's range.", plans: (b) => clock(b, TYO, 540, 900, 1, 1) },
@@ -429,7 +433,7 @@ var STRATEGIES = [
   { id: "S4b", family: "Overnight drift", name: "Overnight drift, every night", tf: "1h", markets: ["usa500idxusd", "usatechidxusd"], rule: "Buy at every New York close, leave at 09:00 New York the next weekday. Stop: one normal day's range.", plans: (b) => overnight(b, false) },
   { id: "S5a", family: "Multi-day", name: "20-day breakout with the trend", tf: "1h", markets: MULTI, rule: "Trade a close beyond the 20-day high (above the 200-day average) or low (below it). Leave after 10 days. Stop: 2 normal days' range.", plans: (b) => daily(b, "breakout") },
   { id: "S5b", family: "Multi-day", name: "Pullback in a trend", tf: "1h", markets: MULTI, rule: "Above the 200-day average, buy a sharp 2-day dip (RSI-2 under 10); below it, sell a sharp rise (over 90). Leave when price crosses the 5-day average or after 10 days. Stop: 3 normal days' range.", plans: (b) => daily(b, "pullback") },
-  { id: "S5c", family: "Multi-day", name: "12-month trend, monthly", tf: "1h", markets: MULTI, rule: "On the first trading day of each month, buy if price is higher than 12 months ago, sell if lower. Hold for the month. Stop: 4 normal days' range.", plans: (b) => daily(b, "trend12") }
+  { id: "S5c", family: "Multi-day", name: "12-month trend, monthly", tf: "1h", markets: MULTI, rule: "On the first trading day of each month, buy if price is higher than 252 trading days ago (about a year), sell if lower. Hold for the month. Stop: 4 normal days' range.", plans: (b) => daily(b, "trend12") }
 ];
 
 // app/src/wb/paper.ts
@@ -446,45 +450,69 @@ function grid(b, step2) {
       p.h = Math.max(p.h, x.h);
       p.l = Math.min(p.l, x.l);
       p.c = x.c;
-    } else out.push({ t, o: x.o, h: x.h, l: x.l, c: x.c });
+    } else if (x.t === t) out.push({ t, o: x.o, h: x.h, l: x.l, c: x.c });
   }
   return out;
 }
 var fields = (t) => ({ last_price: t.last, exit_t: t.exitT, exit: t.exit, how: t.how === "open" ? null : t.how, gross_r: t.gross, cost_r: t.cost, net_r: t.net, status: t.how === "open" ? "open" : "closed" });
-function step(s, m, b, from, open, lastExit, allowNew) {
-  const plans = s.plans(b, m);
+var LATE = 3600;
+var WAIT = 6 * 3600;
+var holey = (t, planned, now2) => t.how === "time" && planned != null && t.exit_t >= planned + LATE && now2 < planned + WAIT;
+function step(s, m, b, from, open, lastExit, allowNew, now2 = Infinity) {
   let update = null, free = Math.max(from, lastExit);
   if (open) {
-    const i = b.findIndex((x) => x.t === open.entry_t);
-    if (i < 0) return { update: null, fresh: [] };
-    const c = b.slice();
-    c[i] = { ...c[i], o: open.entry };
-    const again = plans.find((p) => p.i === i), pl = { i, dir: open.dir, risk: Math.abs(open.entry - open.stop), exitT: open.plan_exit_t ?? void 0, exitWhen: again?.exitWhen };
+    let c = b.slice(), i = c.findIndex((x) => x.t >= open.entry_t);
+    if (!c.length || c[0].t > open.entry_t) return { update: null, fresh: [], problem: "prices don't reach back to this trade's entry" };
+    if (i < 0) i = c.length;
+    if (c[i]?.t === open.entry_t) c[i] = { ...c[i], o: open.entry, h: Math.max(c[i].h, open.entry), l: Math.min(c[i].l, open.entry) };
+    else c = [...c.slice(0, i), { t: open.entry_t, o: open.entry, h: open.entry, l: open.entry, c: open.entry }, ...c.slice(i)];
+    const again = s.plans(c, m).find((p) => p.i === i), pl = { i, dir: open.dir, risk: Math.abs(open.entry - open.stop), exitT: open.plan_exit_t ?? void 0, exitWhen: again?.exitWhen };
     const t = simulate(c, pl, m);
     update = fields(t);
+    if (holey({ how: t.how, exit_t: t.exitT }, open.plan_exit_t, now2)) return { update: null, fresh: [], problem: "the price at the planned exit is missing, waiting for it" };
     if (t.how === "open") return { update, fresh: [] };
     free = Math.max(free, t.exitT + (t.how === "stop" ? 1 : 0));
   }
   if (!allowNew) return { update, fresh: [] };
-  const due = plans.filter((p) => b[p.i].t >= free), by = new Map(due.map((p) => [p.i, p]));
-  return { update, fresh: run(b, due, m).map((t) => ({ ledger: "strategy", strategy_id: s.id, market: m, dir: t.dir, entry_t: t.entryT, entry: t.entry, stop: t.stop, target: null, plan_exit_t: by.get(t.i).exitT ?? null, ...fields(t) })) };
+  const due = s.plans(b, m).filter((p) => b[p.i].t >= free), by = new Map(due.map((p) => [p.i, p]));
+  const fresh = run(b, due, m).map((t) => ({ ledger: "strategy", strategy_id: s.id, market: m, dir: t.dir, entry_t: t.entryT, entry: t.entry, stop: t.stop, target: null, plan_exit_t: by.get(t.i).exitT ?? null, ...fields(t) }));
+  const hole = fresh.findIndex((r) => holey(r, r.plan_exit_t, now2));
+  return hole < 0 ? { update, fresh } : { update, fresh: fresh.slice(0, hole), problem: "the price at a planned exit is missing, waiting for it" };
 }
-function manual(r, b, closeNow) {
-  const risk = Math.abs(r.entry - r.stop);
-  let px = r.entry, t = r.entry_t, how = null;
+function stitch(h1, m5) {
+  return m5.length ? [...h1.filter((x) => x.t + 3600 <= m5[0].t), ...m5] : [];
+}
+function manual(r, b) {
+  let entry = r.entry, entry_t = r.entry_t;
+  if (r.status === "pending") {
+    const e = b.find((x) => x.t >= r.entry_t);
+    if (!e) return null;
+    entry = e.o;
+    entry_t = e.t;
+    if (r.dir * (entry - r.stop) <= 0 || r.target && r.dir * (r.target - entry) <= 0) return { status: "cancelled", how: "price had already passed your stop or target", entry: r.entry, last_price: entry };
+  }
+  const risk = Math.abs(entry - r.stop), ask = r.close_asked_t ?? Infinity;
+  let px = entry, t = entry_t, how = null;
   for (const x of b) {
-    if (x.t < r.entry_t) continue;
+    if (x.t < entry_t) continue;
     t = x.t;
     px = x.c;
-    if (r.dir * (x.o - r.stop) <= 0) {
-      px = x.o;
-      how = "stop";
-      break;
-    }
-    if (r.target && r.dir * (x.o - r.target) >= 0) {
-      px = x.o;
-      how = "target";
-      break;
+    if (x.t > entry_t) {
+      if (r.dir * (x.o - r.stop) <= 0) {
+        px = x.o;
+        how = "stop";
+        break;
+      }
+      if (r.target && r.dir * (x.o - r.target) >= 0) {
+        px = x.o;
+        how = "target";
+        break;
+      }
+      if (x.t >= ask) {
+        px = x.o;
+        how = "closed by you";
+        break;
+      }
     }
     if (r.dir > 0 ? x.l <= r.stop : x.h >= r.stop) {
       px = r.stop;
@@ -497,15 +525,19 @@ function manual(r, b, closeNow) {
       break;
     }
   }
-  if (!how && closeNow) {
-    how = "closed by you";
-    px = closeNow.price;
-    t = closeNow.t;
-  }
-  const nights = Math.max(0, tradeDay(t) - tradeDay(r.entry_t));
-  const cost = (sideCost(r.market, r.entry_t, "normal") * r.entry + sideCost(r.market, t, "normal") * px + nights * nightCost(r.market, r.dir) * r.entry) / risk, gross = r.dir * (px - r.entry) / risk;
-  return { last_price: px, exit_t: how ? t : null, exit: how ? px : null, how, gross_r: gross, cost_r: cost, net_r: gross - cost, status: how ? "closed" : "open" };
+  const nights = Math.max(0, tradeDay(t) - tradeDay(entry_t));
+  const cost = (sideCost(r.market, entry_t, "normal", entry) * entry + sideCost(r.market, t, "normal", px) * px + nights * nightCost(r.market, r.dir) * entry) / risk, gross = r.dir * (px - entry) / risk;
+  return { entry, entry_t, last_price: px, exit_t: how ? t : null, exit: how ? px : null, how, gross_r: gross, cost_r: cost, net_r: gross - cost, status: how ? "closed" : "open" };
 }
+function isOpen(m, t) {
+  if (m === "deuidxeur" || m === "gbridxgbp") {
+    const x2 = local(t, m === "deuidxeur" ? "Europe/Berlin" : "Europe/London"), [a, z] = m === "deuidxeur" ? [540, 1050] : [480, 990];
+    return x2.dow > 0 && x2.dow < 6 && x2.min >= a && x2.min < z;
+  }
+  const x = local(t, "America/New_York");
+  return x.dow !== 6 && !(x.dow === 5 && x.min >= 1020) && !(x.dow === 0 && x.min < 1080) && !(x.min >= 1020 && x.min < 1080);
+}
+var isStale = (m, last, now2) => now2 - last > 9e3 && isOpen(m, now2) && isOpen(m, now2 - 4500) && isOpen(m, now2 - 9e3);
 function randomLike(r, hourly, holdSec) {
   const rs = Math.abs(r.entry - r.stop) / r.entry, rt = r.target ? Math.abs(r.target - r.entry) / r.entry : Infinity;
   let sum = 0, n = 0;
@@ -579,25 +611,35 @@ var feeds = /* @__PURE__ */ new Map();
 function bars(market, tf) {
   const k = market + tf, hit = feeds.get(k);
   if (hit && Date.now() - hit.at < 45e3) return hit.p;
-  const p = candles(MARKETS[market].live, tf).then((c) => grid(c, tf === "5m" ? 300 : 3600));
+  let h = 0;
+  const slow = new Promise((_, no) => {
+    h = setTimeout(() => no(new Error("prices took too long")), 15e3);
+  });
+  const p = Promise.race([candles(MARKETS[market].live, tf), slow]).finally(() => clearTimeout(h)).then((c) => grid(c, tf === "5m" ? 300 : 3600));
   p.catch(() => feeds.delete(k));
   feeds.set(k, { at: Date.now(), p });
   return p;
 }
 async function price(market) {
   const b5 = await bars(market, "5m"), z = b5[b5.length - 1];
-  if (!z || now() - z.t > 1500) throw new Bad(`${MARKETS[market].label} is closed right now, or prices are delayed. Try again when the market is open.`);
-  return { price: z.c, t: now(), b5 };
+  if (!z || now() - z.t > 1800) throw new Bad(`${MARKETS[market].label} is closed right now, or prices are delayed. Try again when the market is open.`);
+  return { price: z.c, t: now() };
 }
 var event = (db, kind, message, strategy_id = null) => db.from("wb_events").insert({ kind, message, strategy_id });
 async function tick(db) {
-  const lock = ok(await db.rpc("wb_lock", { p_seconds: 120 }));
+  const lock = ok(await db.rpc("wb_lock", { p_seconds: 280 }));
   if (!lock) return { skipped: "another check is running" };
   const st = ok(await db.from("wb_state").select("*").eq("id", 1).single()), health = {}, errors = [];
   let opened = 0, closed = 0;
   try {
     const strategies = ok(await db.from("wb_strategies").select("*"));
-    const open = ok(await db.from("wb_trades").select("*").eq("status", "open"));
+    const open = ok(await db.from("wb_trades").select("*").in("status", ["open", "pending"]));
+    const said = /* @__PURE__ */ new Set(), quiet = (m, last) => {
+      if (!said.has(m) && isStale(m, last, now())) {
+        said.add(m);
+        errors.push(`${MARKETS[m].label}: no new prices for ${Math.round((now() - last) / 3600)} hours. The market may be on holiday, or the price feed has stopped`);
+      }
+    };
     for (const s of STRATEGIES) {
       const rec = strategies.find((x) => x.id === s.id);
       if (!rec) continue;
@@ -609,9 +651,10 @@ async function tick(db) {
           const b = await bars(m, s.tf), last = b[b.length - 1];
           health[m] = last?.t ?? null;
           if (!last) throw new Error("no prices");
+          quiet(m, last.t);
           const prev = ok(await db.from("wb_trades").select("exit_t,how").eq("strategy_id", s.id).eq("market", m).eq("status", "closed").order("exit_t", { ascending: false }).limit(1));
-          const out = step(s, m, b, Math.floor(Date.parse(rec.started_at) / 1e3), mine, prev[0] ? prev[0].exit_t + (prev[0].how === "stop" ? 1 : 0) : 0, active);
-          if (mine && !out.update) errors.push(`${s.id} ${m}: entry bar is missing from the price feed`);
+          const out = step(s, m, b, Math.floor(Math.max(Date.parse(rec.started_at), st.resumed_at ? Date.parse(st.resumed_at) : 0) / 1e3), mine, prev[0] ? prev[0].exit_t + (prev[0].how === "stop" ? 1 : 0) : 0, active, now());
+          if (out.problem) errors.push(`${s.name}, ${MARKETS[m].label}: ${out.problem}`);
           if (mine && out.update) {
             ok(await db.from("wb_trades").update({ ...out.update, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", mine.id).eq("status", "open"));
             if (out.update.status === "closed") closed++;
@@ -622,7 +665,7 @@ async function tick(db) {
             closed += add.filter((r) => r.status === "closed").length;
           }
         } catch (e) {
-          errors.push(`${s.id} ${m}: ${e.message}`);
+          errors.push(`${s.name}, ${MARKETS[m].label}: ${e.message}`);
         }
       }
       if (rec.status === "testing" || rec.status === "passed") {
@@ -636,11 +679,18 @@ async function tick(db) {
     }
     for (const r of open) if (r.ledger === "manual") {
       try {
-        const u = manual(r, await bars(r.market, "5m"));
-        await saveManual(db, r, u);
-        if (u.status === "closed") closed++;
+        const b5 = await manualBars(r);
+        if (b5.length) {
+          health[r.market] = b5[b5.length - 1].t;
+          quiet(r.market, b5[b5.length - 1].t);
+        }
+        const u = manual(r, b5);
+        if (u) {
+          await saveManual(db, r, u);
+          if (u.status === "closed") closed++;
+        }
       } catch (e) {
-        errors.push(`manual ${r.market}: ${e.message}`);
+        errors.push(`Your trade, ${MARKETS[r.market].label}: ${e.message}`);
       }
     }
   } catch (e) {
@@ -650,18 +700,28 @@ async function tick(db) {
   await db.from("wb_state").update({ last_tick: at, ...errors.length ? {} : { last_ok: at }, feeds: health, errors, locked_until: null }).eq("id", 1);
   return { opened, closed, errors };
 }
-async function closedOf(db, id) {
-  return ok(await db.from("wb_trades").select("entry_t,net_r").eq("strategy_id", id).eq("status", "closed").order("entry_t").limit(5e3));
+async function pages(q) {
+  const out = [];
+  for (let a = 0; ; a += 1e3) {
+    const x = ok(await q(a, a + 999));
+    out.push(...x);
+    if (x.length < 1e3) return out;
+  }
+}
+var closedOf = (db, id) => pages((a, z) => db.from("wb_trades").select("entry_t,net_r").eq("strategy_id", id).eq("status", "closed").order("entry_t").order("id").range(a, z));
+async function manualBars(r) {
+  const b = await bars(r.market, "5m");
+  return b[0] && b[0].t > r.entry_t ? stitch(await bars(r.market, "1h"), b) : b;
 }
 async function saveManual(db, r, u) {
   let random_r = null;
   if (u.status === "closed") {
     try {
-      random_r = randomLike(r, await bars(r.market, "1h"), u.exit_t - r.entry_t);
+      random_r = randomLike({ ...r, ...u }, await bars(r.market, "1h"), u.exit_t - u.entry_t);
     } catch {
     }
   }
-  return ok(await db.from("wb_trades").update({ ...u, random_r, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", r.id).eq("status", "open").select().maybeSingle());
+  return ok(await db.from("wb_trades").update({ ...u, random_r, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", r.id).in("status", ["open", "pending"]).select().maybeSingle());
 }
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -673,11 +733,11 @@ Deno.serve(async (req) => {
       const [state, strategies, open, done, events] = await Promise.all([
         db.from("wb_state").select("paused,last_tick,last_ok,feeds,errors").eq("id", 1).single(),
         db.from("wb_strategies").select("*").order("id"),
-        db.from("wb_trades").select("*").eq("status", "open").order("entry_t", { ascending: false }),
-        db.from("wb_trades").select("*").eq("status", "closed").order("exit_t", { ascending: false }).limit(1e3),
+        db.from("wb_trades").select("*").in("status", ["open", "pending"]).order("entry_t", { ascending: false }),
+        pages((a, z) => db.from("wb_trades").select("*").in("status", ["closed", "cancelled"]).order("exit_t", { ascending: false, nullsFirst: true }).order("id").range(a, z)),
         db.from("wb_events").select("*").order("at", { ascending: false }).limit(30)
       ]);
-      return json({ state: ok(state), strategies: ok(strategies), open: ok(open), closed: ok(done), events: ok(events), at: Date.now() });
+      return json({ state: ok(state), strategies: ok(strategies), open: ok(open), closed: done.filter((r) => r.status === "closed"), cancelled: done.filter((r) => r.status === "cancelled").slice(0, 20), events: ok(events), at: Date.now() });
     }
     if (req.method !== "POST") return json({ error: "not found" }, 404);
     if (route === "tick") return json(await tick(db));
@@ -697,21 +757,22 @@ Deno.serve(async (req) => {
       if (again) return json({ trade: again });
       if (!(stop > 0) || dir * (q.price - stop) <= 0) throw new Bad(`The stop must be ${dir > 0 ? "below" : "above"} the current price (${q.price}).`);
       if (target !== null && (!(target > 0) || dir * (target - q.price) <= 0)) throw new Bad(`The target must be ${dir > 0 ? "above" : "below"} the current price (${q.price}).`);
-      if (Math.abs(q.price - stop) < 6 * sideCost(market, q.t, "normal") * q.price) throw new Bad("That stop is so close that trading costs would eat over a third of your risk. Move it further away.");
+      if (Math.abs(q.price - stop) < 6 * sideCost(market, q.t, "normal", q.price) * q.price) throw new Bad("That stop is so close that trading costs would eat over a third of your risk. Move it further away.");
       if (Math.abs(q.price - stop) > 0.25 * q.price) throw new Bad("That stop is more than 25% away. Check the number.");
-      const recent = ok(await db.from("wb_trades").select("entry_t,status").eq("ledger", "manual").or(`status.eq.open,entry_t.gte.${Math.floor(q.t / 86400) * 86400}`));
-      if (recent.filter((r) => r.status === "open").length >= MAX_OPEN) throw new Bad(`You already have ${MAX_OPEN} manual trades open. Close one first.`);
-      if (recent.filter((r) => r.entry_t >= Math.floor(q.t / 86400) * 86400).length >= MAX_DAY) throw new Bad(`That's ${MAX_DAY} manual trades today, the daily limit. It resets at midnight UTC.`);
-      const trade = ok(await db.from("wb_trades").insert({ ledger: "manual", market, dir, entry_t: q.t, entry: q.price, stop, target, status: "open", last_price: q.price, setup, reason, client_id }).select().single());
+      if (target !== null && Math.abs(target - q.price) > 0.5 * q.price) throw new Bad("That target is more than 50% away. Check the number.");
+      const recent = ok(await db.from("wb_trades").select("entry_t,status").eq("ledger", "manual").or(`status.in.(open,pending),entry_t.gte.${Math.floor(q.t / 86400) * 86400}`));
+      if (recent.filter((r) => r.status === "open" || r.status === "pending").length >= MAX_OPEN) throw new Bad(`You already have ${MAX_OPEN} manual trades open. Close one first.`);
+      if (recent.filter((r) => r.status !== "cancelled" && r.entry_t >= Math.floor(q.t / 86400) * 86400).length >= MAX_DAY) throw new Bad(`That's ${MAX_DAY} manual trades today, the daily limit. It resets at midnight UTC.`);
+      const trade = ok(await db.from("wb_trades").insert({ ledger: "manual", market, dir, entry_t: q.t, entry: q.price, stop, target, status: "pending", last_price: q.price, setup, reason, client_id }).select().single());
       return json({ trade });
     }
     if (route === "manual-close" || route === "manual-note") {
       const r = ok(await db.from("wb_trades").select("*").eq("id", String(b.id ?? "")).eq("ledger", "manual").maybeSingle());
       if (!r) throw new Bad("That trade wasn't found.");
       if (route === "manual-note") return json({ trade: ok(await db.from("wb_trades").update({ note: String(b.note ?? "").slice(0, 2e3) }).eq("id", r.id).select().single()) });
-      if (r.status !== "open") return json({ trade: r });
-      const q = await price(r.market);
-      return json({ trade: await saveManual(db, r, manual(r, q.b5, { t: q.t, price: q.price })) });
+      if (r.status === "pending") return json({ trade: ok(await db.from("wb_trades").update({ status: "cancelled", how: "cancelled by you" }).eq("id", r.id).eq("status", "pending").select().maybeSingle()) ?? r });
+      if (r.status !== "open" || r.close_asked_t) return json({ trade: r });
+      return json({ trade: ok(await db.from("wb_trades").update({ close_asked_t: now() }).eq("id", r.id).eq("status", "open").select().maybeSingle()) ?? r });
     }
     if (route === "strategy-stop") {
       const id = String(b.id ?? ""), done = ok(await db.from("wb_strategies").update({ status: "stopped", status_reason: "Stopped by you.", ended_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", id).in("status", ["testing", "passed"]).select().maybeSingle());
@@ -721,7 +782,7 @@ Deno.serve(async (req) => {
     }
     if (route === "pause") {
       if (typeof b.paused !== "boolean") throw new Bad("Say whether to pause or resume.");
-      ok(await db.from("wb_state").update({ paused: b.paused }).eq("id", 1));
+      ok(await db.from("wb_state").update({ paused: b.paused, ...b.paused ? {} : { resumed_at: (/* @__PURE__ */ new Date()).toISOString() } }).eq("id", 1));
       await event(db, b.paused ? "paused" : "resumed", b.paused ? "New automatic paper trades paused by you." : "Automatic paper trades resumed by you.");
       return json({ paused: b.paused });
     }

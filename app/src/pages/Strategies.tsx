@@ -3,7 +3,7 @@ import ConfirmButton from "../components/Confirm";
 import { call, LAB, rFmt, when, type State, type Strat, type Trade } from "../lib/wb";
 import { MARKETS, STRATEGIES } from "../wb/strategies";
 import { RULES, stats } from "../wb/paper";
-import { Empty, Note, StatusChip, tone } from "./parts";
+import { Empty, Msg, Note, StatusChip, tone } from "./parts";
 
 /** Running total in R, drawn from the first closed trade. */
 export function Curve({ x }: { x: Trade[] }) {
@@ -38,7 +38,7 @@ export default function Strategies({ d, appKey, reload }: { d: State; appKey: st
   return (
     <section className="view">
       <div className="view-head"><div><h2>Strategies</h2><p>None passed the lab, so these three are the least bad, on paper to see how they behave live. Expect them to lose slowly or go nowhere.</p></div></div>
-      {msg && <p className={msg.bad ? "err" : "okmsg"} role="status">{msg.m}</p>}
+      {msg && <Msg {...msg} />}
       {d.strategies.length ? <ul className="wb-list">{d.strategies.map((s) => <Card key={s.id} s={s} appKey={appKey} done={done} trades={d.closed.filter((t) => t.strategy_id === s.id)} />)}</ul> : <Empty title="No strategies yet">Strategies come from the lab.</Empty>}
       <div className="card wb-text"><h3>How a verdict is made</h3><p>Nobody can pass a strategy by hand. The numbers decide:</p><ul><li>Killed if t is {RULES.killT} or lower from trade {RULES.killFrom} on, or {RULES.killLateT} or lower from trade {RULES.killLate} on.</li><li>Passed if t reaches {RULES.passT} from trade {RULES.passFrom} on.</li><li>Anything else keeps testing.</li></ul><p className="fine">t measures how unlikely a result is to be luck. These three have such small edges in the backtest that paper trading can kill them, but would need years to prove them.</p></div>
       <div className="card wb-pause"><div><b>Automatic paper trades are {d.state.paused ? "paused" : "on"}</b><span className="sub">Paper money only. Open trades always run to their exit.</span></div>{d.state.paused ? <button type="button" className="btn primary" disabled={busy} onClick={() => pause(false)}>Resume</button> : <ConfirmButton label="Pause" question="Pause all new automatic trades?" yes="Pause" busy={busy} onConfirm={() => pause(true)} />}</div>

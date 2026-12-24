@@ -16,7 +16,7 @@ export default function Today({ d }: { d: State }) {
       <div className="view-head"><div><h2>Today</h2><p>Paper money only. Each trade risks $50 of a $10,000 practice account (1R = $50).</p></div></div>
       {stale && <Note kind="bad">Automatic checks have stopped. Last check: {ago(d.state.last_tick, d.at)}. Open trades aren't being updated, so don't trust the prices below.</Note>}
       {d.state.paused && <Note>New automatic trades are paused. Resume them on the Strategies page.</Note>}
-      {!stale && d.state.errors.length > 0 && <Note kind="bad">The last check had a problem with {d.state.errors.length === 1 ? "one market" : `${d.state.errors.length} markets`}: {d.state.errors[0]}. It will try again within 5 minutes.</Note>}
+      {!stale && d.state.errors.length > 0 && <Note kind="bad">The last check found a problem. {d.state.errors[0]}.{d.state.errors.length > 1 ? ` And ${d.state.errors.length - 1} more.` : ""} It tries again every 5 minutes.</Note>}
       <div className="wb-strip card">
         <div><span className="sub">Practice account</span><b className="mono">${eq.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></div>
         <div><span className="sub">Closed today</span><b className={`mono ${tone(todayR)}`}>{today.length ? rFmt(todayR) : "None"}</b></div>
@@ -24,7 +24,7 @@ export default function Today({ d }: { d: State }) {
         <div><span className="sub">Last check</span><b>{ago(d.state.last_tick, d.at)}</b></div>
       </div>
       <h3 className="wb-h">Open trades</h3>
-      {d.open.length ? <ul className="wb-list">{d.open.map((t) => <TradeCard key={t.id} t={t} />)}</ul> : <Empty title="No open trades">Strategies open trades by themselves at the times below. Nothing needs you.</Empty>}
+      {d.open.length ? <ul className="wb-list">{d.open.map((t) => <TradeCard key={t.id} t={t} />)}</ul> : <Empty title="No open trades">{d.state.paused ? "New automatic trades are paused." : running.length ? "Strategies open trades by themselves at the times below. Nothing needs you." : "No strategy is being tested right now."}</Empty>}
       <h3 className="wb-h">Being tested</h3>
       {running.length ? <ul className="wb-rows card">{running.map((s) => { const x = STRATEGIES.find((q) => q.id === s.id)!; return <li key={s.id}><div><b>{x.name}</b><span className="sub">{NEXT[s.id]}. {x.markets.map((m) => MARKETS[m]!.label).join(", ")}</span></div><StatusChip s={s.status} /></li>; })}</ul> : <Empty title="Nothing is being tested">Every strategy was killed or stopped. New ideas start in the lab.</Empty>}
     </section>

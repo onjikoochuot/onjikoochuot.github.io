@@ -891,6 +891,9 @@ body:has(.modal) .qm-fab, body:has(.rail.open) .qm-fab { visibility: hidden; poi
 .dt-hist th { color: var(--mist); font-weight: 500; }
 @media (max-width: 480px) { .dt-hist th:nth-child(2), .dt-hist td:nth-child(2) { display: none; } }
 /* ---------- Workbench (Dec 2026) ---------- */
+html:not([data-theme="light"]) .wb { --anemone: #EA8792; } /* readable red on dark */
+.wb .btn.danger { margin-top: 0; } html:not([data-theme="light"]) .wb .btn.danger { color: var(--on-brass); }
+.wb .big-seg button.on.buy { background: rgba(95,179,137,.12); } .wb .big-seg button.on.sell { background: rgba(217,95,110,.12); }
 .wb-main { width: 100%; max-width: 1100px; margin: 0 auto; outline: 0; }
 .wb .view-head { align-items: flex-start; }
 .wb-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--mist); cursor: pointer; }

@@ -48,12 +48,14 @@ export const tradeDay = (t: number) => Math.floor((t + tzOffset(t, NY) + 7 * 360
 
 // ---------- costs ----------
 export const FX = new Set(["eurusd", "gbpusd", "usdjpy", "audusd", "nzdusd", "usdcad", "usdchf"]);
-/** One side of a trade, as a fraction of price. */
-export function sideCost(m: string, t: number, p: Profile): number {
-  const half = (SPREAD_PPM[m]![new Date(t * 1000).getUTCHours()]! / 2) * 1e-6;
+const USD_QUOTE = new Set(["eurusd", "gbpusd", "audusd", "nzdusd"]); // $3.50 per 100,000 units is a share of the dollar value
+/** One side of a trade, as a fraction of price. Spreads follow the New York clock (they widen at the 17:00 rollover), and were measured
+ *  mostly in New York summer time, when New York is 4 hours behind UTC. */
+export function sideCost(m: string, t: number, p: Profile, price: number): number {
+  const ny = Math.floor(local(t, NY).min / 60), half = (SPREAD_PPM[m]![(ny + 4) % 24]! / 2) * 1e-6;
   const fx = FX.has(m), gold = m === "xauusd";
   // normal = raw-spread account: measured spread + $3.50 per lot per side (about 0.35 pip on EURUSD) + 0.1 pip slippage
-  const comm = fx ? 3.5e-5 : gold ? 1.5e-5 : 0, slip = fx ? 1e-5 : gold ? 3e-5 : 2e-5;
+  const comm = fx ? 3.5e-5 / (USD_QUOTE.has(m) ? price : 1) : gold ? 0.035 / price : 0, slip = fx ? 1e-5 : gold ? 3e-5 : 2e-5;
   if (p === "double") return 2 * (half + comm + slip);
   // standard = no commission, but about 1 pip (FX), 0.02% (gold) or 0.01% (indices) wider spread
   if (p === "standard") return half + (fx ? 5e-5 : gold ? 1e-4 : 5e-5) + slip;
@@ -80,7 +82,7 @@ export function simulate(b: Bar[], pl: Plan, m: string, p: Profile = "normal"): 
   }
   const lastBar = b[Math.min(k, b.length - 1)]!, px = exit ?? lastBar.c;
   const nights = Math.max(0, tradeDay(lastBar.t) - tradeDay(e.t));
-  const cost = (sideCost(m, e.t, p) * entry + sideCost(m, lastBar.t, p) * px + nights * nightCost(m, pl.dir) * (p === "double" ? 2 : 1) * entry) / pl.risk;
+  const cost = (sideCost(m, e.t, p, entry) * entry + sideCost(m, lastBar.t, p, px) * px + nights * nightCost(m, pl.dir) * (p === "double" ? 2 : 1) * entry) / pl.risk;
   const gross = (pl.dir * (px - entry)) / pl.risk;
   return { entryT: e.t, exitT: exit === null ? null : lastBar.t, dir: pl.dir, entry, stop, exit, gross, cost, net: gross - cost, how, last: px, i: pl.i, k: Math.min(k, b.length - 1) };
 }

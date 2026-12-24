@@ -70,7 +70,8 @@ export default function Chart({ candles, analysis, setup, ind, theme }: Props) {
     vol.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     vol.setData(candles.map((k) => ({ time: k.t as UTCTimestamp, value: k.v, color: k.c >= k.o ? C.volUp : C.volDn })));
     added.push(vol);
-    const cs = chart.addSeries(CandlestickSeries, { upColor: C.kelp, downColor: C.anemone, borderVisible: false, wickUpColor: C.kelp, wickDownColor: C.anemone, priceLineColor: C.mist });
+    const lastC = candles[candles.length - 1]!.c, dp = lastC >= 1000 ? 1 : lastC >= 20 ? 3 : lastC >= 0.01 ? 5 : 8;
+    const cs = chart.addSeries(CandlestickSeries, { upColor: C.kelp, downColor: C.anemone, borderVisible: false, wickUpColor: C.kelp, wickDownColor: C.anemone, priceLineColor: C.mist, priceFormat: { type: "price", precision: dp, minMove: 10 ** -dp } });
     cs.setData(candles.map((k) => ({ time: k.t as UTCTimestamp, open: k.o, high: k.h, low: k.l, close: k.c })));
     added.push(cs);
 
@@ -151,7 +152,7 @@ export default function Chart({ candles, analysis, setup, ind, theme }: Props) {
   return (
     <div className="chart-box">
       <div className="ohlc mono" ref={legend} aria-live="off" />
-      <div className="chart" ref={el} role="img" aria-label="Price chart with Elliott wave count and trade levels" />
+      <div className="chart" ref={el} role="img" aria-label="Price chart" />
     </div>
   );
 }

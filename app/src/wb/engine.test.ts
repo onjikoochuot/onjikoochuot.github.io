@@ -57,15 +57,18 @@ describe("fills", () => {
 
 describe("costs", () => {
   it("EUR/USD costs about a pip round trip on the raw account, more on standard, double on stress", () => {
-    const t = Date.UTC(2024, 0, 10, 14) / 1000, n = 2 * sideCost("eurusd", t, "normal") * 1.1 * 1e4;
+    const t = Date.UTC(2024, 0, 10, 14) / 1000, n = 2 * sideCost("eurusd", t, "normal", 1.1) * 1.1 * 1e4;
     expect(n).toBeGreaterThan(0.8); expect(n).toBeLessThan(1.6);
-    expect(sideCost("eurusd", t, "standard")).toBeGreaterThan(sideCost("eurusd", t, "normal"));
-    expect(sideCost("eurusd", t, "double")).toBeCloseTo(2 * sideCost("eurusd", t, "normal"), 12);
+    expect(sideCost("eurusd", t, "standard", 1.1)).toBeGreaterThan(sideCost("eurusd", t, "normal", 1.1));
+    expect(sideCost("eurusd", t, "double", 1.1)).toBeCloseTo(2 * sideCost("eurusd", t, "normal", 1.1), 12);
+    // the 17:00 New York rollover is the dear hour in summer and in winter
+    const roll = [Date.UTC(2024, 6, 10, 21, 30), Date.UTC(2024, 0, 10, 22, 30)].map((x) => sideCost("eurusd", x / 1000, "normal", 1.1));
+    expect(roll[0]).toBeCloseTo(roll[1]!, 12); expect(roll[0]).toBeGreaterThan(2 * sideCost("eurusd", t, "normal", 1.1));
   });
   it("charges financing per night, three nights over a weekend, none intraday", () => {
     const fri = Date.UTC(2024, 0, 12, 15) / 1000, mon = Date.UTC(2024, 0, 15, 15) / 1000;
     const b = [bar(fri, 100, 100, 100, 100), bar(fri + H, 100, 100, 100, 100), bar(mon, 100, 100, 100, 100)];
-    const sides = (a: number, z: number) => (sideCost("usa500idxusd", a, "normal") + sideCost("usa500idxusd", z, "normal")) * 100;
+    const sides = (a: number, z: number) => (sideCost("usa500idxusd", a, "normal", 100) + sideCost("usa500idxusd", z, "normal", 100)) * 100;
     expect(simulate(b, { i: 0, dir: 1, risk: 1, exitT: fri + H }, "usa500idxusd")!.cost).toBeCloseTo(sides(fri, fri + H), 9);
     expect(simulate(b, { i: 0, dir: 1, risk: 1, exitT: mon }, "usa500idxusd")!.cost).toBeCloseTo(sides(fri, mon) + 3 * nightCost("usa500idxusd", 1) * 100, 9);
   });

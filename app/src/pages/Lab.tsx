@@ -27,11 +27,11 @@ export default function Lab() {
   return (
     <section className="view">
       <div className="view-head"><div><h2>Lab</h2><p>{passed.length} of {real.length} rules passed. Every rule was written down before its test was run on up to 13 years of prices.</p></div></div>
-      <Note>None of these has a proven edge. The London fix rules do predict price a little, but the move is smaller than the cost of trading it.</Note>
+      <Note>None of these has a proven edge. The London fix reversals do predict price a little, but the move is about as small as the cost of trading it.</Note>
       {fam.map((f) => <div key={f}><h3 className="wb-h">{f}</h3><ul className="wb-list one">{real.filter((r) => r.family === f).map((r) => <Card key={r.id} r={r} />)}</ul></div>)}
       <h3 className="wb-h">Check on the lab itself</h3><ul className="wb-list one"><Card r={coin} /></ul>
       <div className="card wb-text"><h3>What a rule must do to pass</h3><ul><li>At least 100 trades in both the older and the newer period.</li><li>Make money after costs in both, and still make money at double costs.</li><li>Beat random entries with the same stop and holding time.</li><li>Reach t of 2 or more, and still stand after correcting for how many rules were tried.</li><li>Then make money on prices from December 2024 on, which stay unopened until a rule earns it.</li></ul><p className="fine">Tested {ymd(LAB.ranOn)}. R is the amount risked: +0.10R means earning 10 cents for each dollar risked. Spreads were measured in 2026 and applied to all years; overnight financing is an estimate.</p></div>
-      <details className="card wb-text"><summary>Older ideas that failed</summary><ul><li>Elliott wave-3 entries with Wyckoff: +0.23R a trade, but random entries in the same uptrends made the same. No edge from the waves.</li><li>Day trading gold, silver, copper, oil and gas: 561 rules, none passed.</li><li>Wyckoff springs, time stops and trend filters: no improvement that held up.</li></ul></details>
+      <details className="card wb-text"><summary>Older ideas that failed</summary><ul><li>Elliott wave-3 entries with Wyckoff: +0.23R a trade, but random entries in the same uptrends made the same. No edge from the waves.</li><li>Day trading gold, silver, copper, oil and gas, and intraday rules on currencies, crypto and indices: hundreds of rules, none passed.</li><li>Wyckoff springs, time stops and trend filters: no improvement that held up.</li></ul></details>
     </section>
   );
 }

@@ -63,7 +63,9 @@ function lastHalfHour(b: Bar[], m: string, min: number): Plan[] {
   const de = m === "deuidxeur", tz = de ? BER : NY, open = de ? 540 : 570, close = de ? 1050 : 960;
   const c = ctx(b), out: Plan[] = []; let prevClose = NaN;
   for (const d of weekdays(b, tz)) {
-    const tc = wall(d, close, tz), z = barAt(b, tc - 300, 300), p = barAt(b, wall(d, open + 25, tz), 300), i = barAt(b, tc - 1800, 300);
+    const tc = wall(d, close, tz), p0 = barAt(b, wall(d, open, tz), 300);
+    let z = -1; if (p0 >= 0) for (z = p0; z + 1 < b.length && b[z + 1]!.t < tc && b[z + 1]!.t - b[z]!.t <= 1800; z++); // last cash bar, also on early-close days
+    const p = barAt(b, wall(d, open + 25, tz), 300), i = barAt(b, tc - 1800, 300);
     const pc = prevClose;
     if (z >= 0) prevClose = b[z]!.c;
     if (i < 0 || p < 0 || !(pc > 0)) continue;
@@ -77,7 +79,7 @@ function lastHalfHour(b: Bar[], m: string, min: number): Plan[] {
 function overnight(b: Bar[], trend: boolean): Plan[] {
   const c = ctx(b), out: Plan[] = [], wd = weekdays(b, NY);
   for (let j = 0; j + 1 <= wd.length; j++) {
-    const d = wd[j]!, i = barAt(b, wall(d, 960, NY), 3 * 3600); if (i < 1) continue;
+    const d = wd[j]!, i = barAt(b, wall(d, 960, NY), 3600); if (i < 1) continue;
     let nx = d + 1; while ([0, 6].includes((nx + 4) % 7)) nx++;
     const k = c.di(wall(d, 900, NY)), a = c.atr[k]; if (k < 0 || !a) continue;
     if (trend) { const s = smaBefore(c.d, k, 200); if (!(b[i - 1]!.c > s)) continue; }
@@ -122,7 +124,7 @@ export const STRATEGIES: Strategy[] = [
   { id: "S1d", family: "London fix", name: "Dollar falls after the fix", tf: "1h", markets: FIX, rule: "At 16:00 London every weekday, sell the dollar. Leave at 19:00 London. Stop: half a normal day's range.", plans: (b, m) => fix(b, m, { min: 0, hold: 3, usd: true }) },
   { id: "S1e", family: "London fix", name: "Month-end fix reversal", tf: "1h", markets: FIX, rule: "On the last weekday of each month at 16:00 London, trade against the move of the hour before. Leave at 19:00 London. Stop: half a normal day's range.", plans: (b, m) => fix(b, m, { min: 0, hold: 3, monthEnd: true }) },
   { id: "S2a", family: "Index momentum", name: "First half hour predicts the last", tf: "5m", markets: IDX, rule: "If the index is up on yesterday's close after the first 30 minutes, buy 30 minutes before the close; if down, sell. Leave at the close. Stop: half a normal day's range.", plans: (b, m) => lastHalfHour(b, m, 0) },
-  { id: "S2b", family: "Index momentum", name: "First half hour, big moves only", tf: "5m", markets: IDX, rule: "Same, but only when the first 30 minutes moved more than 30% of a normal day's range.", plans: (b, m) => lastHalfHour(b, m, 0.3) },
+  { id: "S2b", family: "Index momentum", name: "First half hour, big moves only", tf: "5m", markets: IDX, rule: "Same, but only when the index is more than 30% of a normal day's range away from yesterday's close after the first 30 minutes.", plans: (b, m) => lastHalfHour(b, m, 0.3) },
   { id: "S3a", family: "Home hours", name: "Euro weak in European hours", tf: "1h", markets: ["eurusd"], rule: "Sell EUR/USD at 08:00 Berlin, leave at 15:00 Berlin. Stop: one normal day's range.", plans: (b) => clock(b, BER, 480, 900, -1, 1) },
   { id: "S3b", family: "Home hours", name: "Dollar weak in US hours", tf: "1h", markets: ["eurusd"], rule: "Buy EUR/USD at 12:00 New York (after the London fix), leave at 16:00 New York. Stop: one normal day's range.", plans: (b) => clock(b, NY, 720, 960, 1, 1) },
   { id: "S3c", family: "Home hours", name: "Yen weak in Tokyo hours", tf: "1h", markets: ["usdjpy"], rule: "Buy USD/JPY at 09:00 Tokyo, leave at 15:00 Tokyo. Stop: one normal day's range.", plans: (b) => clock(b, TYO, 540, 900, 1, 1) },
@@ -131,5 +133,5 @@ export const STRATEGIES: Strategy[] = [
   { id: "S4b", family: "Overnight drift", name: "Overnight drift, every night", tf: "1h", markets: ["usa500idxusd", "usatechidxusd"], rule: "Buy at every New York close, leave at 09:00 New York the next weekday. Stop: one normal day's range.", plans: (b) => overnight(b, false) },
   { id: "S5a", family: "Multi-day", name: "20-day breakout with the trend", tf: "1h", markets: MULTI, rule: "Trade a close beyond the 20-day high (above the 200-day average) or low (below it). Leave after 10 days. Stop: 2 normal days' range.", plans: (b) => daily(b, "breakout") },
   { id: "S5b", family: "Multi-day", name: "Pullback in a trend", tf: "1h", markets: MULTI, rule: "Above the 200-day average, buy a sharp 2-day dip (RSI-2 under 10); below it, sell a sharp rise (over 90). Leave when price crosses the 5-day average or after 10 days. Stop: 3 normal days' range.", plans: (b) => daily(b, "pullback") },
-  { id: "S5c", family: "Multi-day", name: "12-month trend, monthly", tf: "1h", markets: MULTI, rule: "On the first trading day of each month, buy if price is higher than 12 months ago, sell if lower. Hold for the month. Stop: 4 normal days' range.", plans: (b) => daily(b, "trend12") },
+  { id: "S5c", family: "Multi-day", name: "12-month trend, monthly", tf: "1h", markets: MULTI, rule: "On the first trading day of each month, buy if price is higher than 252 trading days ago (about a year), sell if lower. Hold for the month. Stop: 4 normal days' range.", plans: (b) => daily(b, "trend12") },
 ];
