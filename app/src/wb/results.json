@@ -1,0 +1,946 @@
+{
+ "ranOn": "2026-12-24",
+ "holdout": "2024-12-05",
+ "picks": [
+  "S3a",
+  "S1e",
+  "S4b"
+ ],
+ "files": {
+  "eurusd/1h": "62dc83c17a8d40b3",
+  "gbpusd/1h": "596ffd5704a6a110",
+  "usdjpy/1h": "2a17b8ded3889537",
+  "audusd/1h": "289133a3715dadde",
+  "usa500idxusd/5m": "7001d005e4420269",
+  "usatechidxusd/5m": "ad085a739cbf148c",
+  "deuidxeur/5m": "9d069ec90260384a",
+  "usa500idxusd/1h": "93f4be11a1a74f73",
+  "usatechidxusd/1h": "02a0305490f0fb48",
+  "nzdusd/1h": "e9007116fc0cd5ee",
+  "usdcad/1h": "5356cc6f4f03bf01",
+  "usdchf/1h": "2718f19db12ea424",
+  "xauusd/1h": "eda16c89bcb491a8",
+  "deuidxeur/1h": "54463aebf56a6016",
+  "gbridxgbp/1h": "4c3a449d09fc3c0a",
+  "jpnidxjpy/1h": "821357de9204f10c"
+ },
+ "rows": [
+  {
+   "id": "S0",
+   "family": "Control",
+   "name": "Coin flip (control)",
+   "n": 13392,
+   "nOld": 9360,
+   "nNew": 4032,
+   "from": "2012-01-12",
+   "cut": "2021-01-21",
+   "to": "2024-12-04",
+   "gross": 0.0024,
+   "net": -0.018,
+   "old": -0.0182,
+   "new": -0.0175,
+   "std": -0.0223,
+   "dbl": -0.0384,
+   "t": -4.4,
+   "p": 0.99999,
+   "sd": 0.4713,
+   "win": 0.478,
+   "random": 0.0004,
+   "pRandom": 0.2468,
+   "dd": 249.5,
+   "perWeek": 19.9,
+   "stopped": 0.049,
+   "markets": {
+    "eurusd": {
+     "n": 3348,
+     "net": -0.0122
+    },
+    "gbpusd": {
+     "n": 3348,
+     "net": -0.0164
+    },
+    "usdjpy": {
+     "n": 3348,
+     "net": -0.015
+    },
+    "audusd": {
+     "n": 3348,
+     "net": -0.0285
+    }
+   },
+   "need": null
+  },
+  {
+   "id": "S1a",
+   "family": "London fix",
+   "name": "London fix reversal",
+   "n": 10003,
+   "nOld": 6990,
+   "nNew": 3013,
+   "from": "2012-01-23",
+   "cut": "2021-01-24",
+   "to": "2024-12-04",
+   "gross": 0.01,
+   "net": -0.0248,
+   "old": -0.0213,
+   "new": -0.0328,
+   "std": -0.0334,
+   "dbl": -0.0596,
+   "t": -6.62,
+   "p": 1,
+   "sd": 0.2973,
+   "win": 0.469,
+   "random": 0.0001,
+   "pRandom": 0.001,
+   "dd": 249.8,
+   "perWeek": 14.9,
+   "stopped": 0.01,
+   "markets": {
+    "eurusd": {
+     "n": 3334,
+     "net": -0.0257
+    },
+    "gbpusd": {
+     "n": 3332,
+     "net": -0.0274
+    },
+    "usdjpy": {
+     "n": 3337,
+     "net": -0.0212
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S1b",
+   "family": "London fix",
+   "name": "London fix reversal, big moves only",
+   "n": 4096,
+   "nOld": 2823,
+   "nNew": 1273,
+   "from": "2012-01-24",
+   "cut": "2021-01-25",
+   "to": "2024-12-04",
+   "gross": 0.0152,
+   "net": -0.0205,
+   "old": -0.014,
+   "new": -0.0348,
+   "std": -0.0293,
+   "dbl": -0.0561,
+   "t": -3.06,
+   "p": 0.99891,
+   "sd": 0.3255,
+   "win": 0.486,
+   "random": 0.0004,
+   "pRandom": 0.001,
+   "dd": 90.4,
+   "perWeek": 6.1,
+   "stopped": 0.014,
+   "markets": {
+    "eurusd": {
+     "n": 1404,
+     "net": -0.0213
+    },
+    "gbpusd": {
+     "n": 1433,
+     "net": -0.0195
+    },
+    "usdjpy": {
+     "n": 1259,
+     "net": -0.0206
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S1c",
+   "family": "London fix",
+   "name": "London fix reversal, held 3 hours",
+   "n": 4096,
+   "nOld": 2823,
+   "nNew": 1273,
+   "from": "2012-01-24",
+   "cut": "2021-01-25",
+   "to": "2024-12-04",
+   "gross": 0.023,
+   "net": -0.0126,
+   "old": 0.0005,
+   "new": -0.0419,
+   "std": -0.0214,
+   "dbl": -0.0483,
+   "t": -1.32,
+   "p": 0.90729,
+   "sd": 0.4789,
+   "win": 0.487,
+   "random": 0.0017,
+   "pRandom": 0.008,
+   "dd": 96.8,
+   "perWeek": 6.1,
+   "stopped": 0.054,
+   "markets": {
+    "eurusd": {
+     "n": 1404,
+     "net": -0.0138
+    },
+    "gbpusd": {
+     "n": 1433,
+     "net": -0.0122
+    },
+    "usdjpy": {
+     "n": 1259,
+     "net": -0.0119
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S1d",
+   "family": "London fix",
+   "name": "Dollar falls after the fix",
+   "n": 10020,
+   "nOld": 7002,
+   "nNew": 3018,
+   "from": "2012-01-23",
+   "cut": "2021-01-24",
+   "to": "2024-12-04",
+   "gross": 0.0077,
+   "net": -0.0272,
+   "old": -0.0245,
+   "new": -0.0334,
+   "std": -0.0358,
+   "dbl": -0.062,
+   "t": -4.25,
+   "p": 0.99999,
+   "sd": 0.4641,
+   "win": 0.451,
+   "random": -0.0019,
+   "pRandom": 0.031,
+   "dd": 283,
+   "perWeek": 14.93,
+   "stopped": 0.037,
+   "markets": {
+    "eurusd": {
+     "n": 3340,
+     "net": -0.0109
+    },
+    "gbpusd": {
+     "n": 3340,
+     "net": -0.0265
+    },
+    "usdjpy": {
+     "n": 3340,
+     "net": -0.044
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S1e",
+   "family": "London fix",
+   "name": "Month-end fix reversal",
+   "n": 465,
+   "nOld": 324,
+   "nNew": 141,
+   "from": "2012-01-31",
+   "cut": "2021-01-23",
+   "to": "2024-11-29",
+   "gross": 0.0549,
+   "net": 0.0193,
+   "old": 0.0204,
+   "new": 0.0166,
+   "std": 0.0105,
+   "dbl": -0.0163,
+   "t": 0.81,
+   "p": 0.20994,
+   "sd": 0.4495,
+   "win": 0.523,
+   "random": 0.0018,
+   "pRandom": 0.019,
+   "dd": 7.8,
+   "perWeek": 0.69,
+   "stopped": 0.032,
+   "markets": {
+    "eurusd": {
+     "n": 155,
+     "net": 0.0415
+    },
+    "gbpusd": {
+     "n": 155,
+     "net": 0.0321
+    },
+    "usdjpy": {
+     "n": 155,
+     "net": -0.0158
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": 2170
+  },
+  {
+   "id": "S2a",
+   "family": "Index momentum",
+   "name": "First half hour predicts the last",
+   "n": 1412,
+   "nOld": 986,
+   "nNew": 426,
+   "from": "2023-01-23",
+   "cut": "2024-05-14",
+   "to": "2024-12-04",
+   "gross": 0.0031,
+   "net": -0.0126,
+   "old": -0.0194,
+   "new": 0.0032,
+   "std": -0.029,
+   "dbl": -0.0283,
+   "t": -1.25,
+   "p": 0.8936,
+   "sd": 0.3045,
+   "win": 0.477,
+   "random": 0.0005,
+   "pRandom": 0.3127,
+   "dd": 30.9,
+   "perWeek": 14.51,
+   "stopped": 0.011,
+   "markets": {
+    "usa500idxusd": {
+     "n": 466,
+     "net": -0.0071
+    },
+    "usatechidxusd": {
+     "n": 466,
+     "net": -0.0216
+    },
+    "deuidxeur": {
+     "n": 480,
+     "net": -0.0093
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "no better than random entries",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S2b",
+   "family": "Index momentum",
+   "name": "First half hour, big moves only",
+   "n": 656,
+   "nOld": 453,
+   "nNew": 203,
+   "from": "2023-01-24",
+   "cut": "2024-05-14",
+   "to": "2024-12-04",
+   "gross": -0.004,
+   "net": -0.0198,
+   "old": -0.0348,
+   "new": 0.0136,
+   "std": -0.0364,
+   "dbl": -0.0357,
+   "t": -1.44,
+   "p": 0.92574,
+   "sd": 0.2901,
+   "win": 0.471,
+   "random": 0.0008,
+   "pRandom": 0.7143,
+   "dd": 20.4,
+   "perWeek": 6.75,
+   "stopped": 0.012,
+   "markets": {
+    "usa500idxusd": {
+     "n": 215,
+     "net": -0.0381
+    },
+    "usatechidxusd": {
+     "n": 219,
+     "net": -0.0284
+    },
+    "deuidxeur": {
+     "n": 222,
+     "net": 0.0063
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "no better than random entries",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S3a",
+   "family": "Home hours",
+   "name": "Euro weak in European hours",
+   "n": 3349,
+   "nOld": 2342,
+   "nNew": 1007,
+   "from": "2012-01-23",
+   "cut": "2021-01-24",
+   "to": "2024-12-04",
+   "gross": 0.0248,
+   "net": 0.0073,
+   "old": 0.0104,
+   "new": 0,
+   "std": 0.0028,
+   "dbl": -0.0102,
+   "t": 0.95,
+   "p": 0.17019,
+   "sd": 0.4396,
+   "win": 0.506,
+   "random": 0.0037,
+   "pRandom": 0.002,
+   "dd": 18.5,
+   "perWeek": 4.99,
+   "stopped": 0.028,
+   "markets": {
+    "eurusd": {
+     "n": 3349,
+     "net": 0.0073
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": 14505
+  },
+  {
+   "id": "S3b",
+   "family": "Home hours",
+   "name": "Dollar weak in US hours",
+   "n": 3340,
+   "nOld": 2334,
+   "nNew": 1006,
+   "from": "2012-01-23",
+   "cut": "2021-01-25",
+   "to": "2024-12-04",
+   "gross": 0.0105,
+   "net": -0.0122,
+   "old": -0.0111,
+   "new": -0.0148,
+   "std": -0.0167,
+   "dbl": -0.0348,
+   "t": -2.9,
+   "p": 0.99812,
+   "sd": 0.2481,
+   "win": 0.468,
+   "random": -0.0011,
+   "pRandom": 0.017,
+   "dd": 43.4,
+   "perWeek": 4.98,
+   "stopped": 0.007,
+   "markets": {
+    "eurusd": {
+     "n": 3340,
+     "net": -0.0122
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S3c",
+   "family": "Home hours",
+   "name": "Yen weak in Tokyo hours",
+   "n": 3349,
+   "nOld": 2342,
+   "nNew": 1007,
+   "from": "2012-01-23",
+   "cut": "2021-01-24",
+   "to": "2024-12-04",
+   "gross": -0.0089,
+   "net": -0.0253,
+   "old": -0.0378,
+   "new": 0.0039,
+   "std": -0.0295,
+   "dbl": -0.0416,
+   "t": -4.91,
+   "p": 1,
+   "sd": 0.3156,
+   "win": 0.464,
+   "random": 0.0053,
+   "pRandom": 0.974,
+   "dd": 92.7,
+   "perWeek": 4.99,
+   "stopped": 0.016,
+   "markets": {
+    "usdjpy": {
+     "n": 3349,
+     "net": -0.0253
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "no better than random entries",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S3d",
+   "family": "Home hours",
+   "name": "Dollar/yen weak in US hours",
+   "n": 3340,
+   "nOld": 2334,
+   "nNew": 1006,
+   "from": "2012-01-23",
+   "cut": "2021-01-25",
+   "to": "2024-12-04",
+   "gross": -0.0112,
+   "net": -0.033,
+   "old": -0.034,
+   "new": -0.0306,
+   "std": -0.0373,
+   "dbl": -0.0548,
+   "t": -8.56,
+   "p": 1,
+   "sd": 0.2388,
+   "win": 0.398,
+   "random": -0.003,
+   "pRandom": 0.9291,
+   "dd": 111.7,
+   "perWeek": 4.98,
+   "stopped": 0.006,
+   "markets": {
+    "usdjpy": {
+     "n": 3340,
+     "net": -0.033
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "no better than random entries",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S4a",
+   "family": "Overnight drift",
+   "name": "Overnight drift in uptrends",
+   "n": 4180,
+   "nOld": 2820,
+   "nNew": 1360,
+   "from": "2012-11-06",
+   "cut": "2021-04-20",
+   "to": "2024-12-03",
+   "gross": 0.03,
+   "net": -0.0018,
+   "old": -0.0043,
+   "new": 0.0035,
+   "std": -0.0106,
+   "dbl": -0.0336,
+   "t": -0.18,
+   "p": 0.57052,
+   "sd": 0.5506,
+   "win": 0.522,
+   "random": 0.0427,
+   "pRandom": 0.8162,
+   "dd": 57.9,
+   "perWeek": 6.63,
+   "stopped": 0.036,
+   "markets": {
+    "usa500idxusd": {
+     "n": 2075,
+     "net": -0.0048
+    },
+    "usatechidxusd": {
+     "n": 2105,
+     "net": 0.0011
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "no better than random entries",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S4b",
+   "family": "Overnight drift",
+   "name": "Overnight drift, every night",
+   "n": 5512,
+   "nOld": 3536,
+   "nNew": 1976,
+   "from": "2012-02-09",
+   "cut": "2021-01-29",
+   "to": "2024-12-03",
+   "gross": 0.0301,
+   "net": 0.0003,
+   "old": 0.0035,
+   "new": -0.0056,
+   "std": -0.0077,
+   "dbl": -0.0296,
+   "t": 0.02,
+   "p": 0.49016,
+   "sd": 0.5993,
+   "win": 0.514,
+   "random": 0.0391,
+   "pRandom": 0.7802,
+   "dd": 72.8,
+   "perWeek": 8.24,
+   "stopped": 0.034,
+   "markets": {
+    "usa500idxusd": {
+     "n": 2751,
+     "net": -0.0059
+    },
+    "usatechidxusd": {
+     "n": 2761,
+     "net": 0.0064
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "no better than random entries",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": 15962688
+  },
+  {
+   "id": "S5a",
+   "family": "Multi-day",
+   "name": "20-day breakout with the trend",
+   "n": 1657,
+   "nOld": 1124,
+   "nNew": 533,
+   "from": "2012-10-17",
+   "cut": "2021-03-31",
+   "to": "2024-11-13",
+   "gross": 0.0135,
+   "net": -0.0594,
+   "old": -0.0507,
+   "new": -0.0777,
+   "std": -0.0626,
+   "dbl": -0.1323,
+   "t": -1.93,
+   "p": 0.97309,
+   "sd": 0.9711,
+   "win": 0.456,
+   "random": 0.0242,
+   "pRandom": 0.6494,
+   "dd": 102.8,
+   "perWeek": 2.63,
+   "stopped": 0.332,
+   "markets": {
+    "eurusd": {
+     "n": 134,
+     "net": -0.0644
+    },
+    "gbpusd": {
+     "n": 133,
+     "net": -0.1201
+    },
+    "usdjpy": {
+     "n": 127,
+     "net": 0.0199
+    },
+    "audusd": {
+     "n": 131,
+     "net": -0.1081
+    },
+    "nzdusd": {
+     "n": 135,
+     "net": -0.171
+    },
+    "usdcad": {
+     "n": 126,
+     "net": -0.0181
+    },
+    "usdchf": {
+     "n": 135,
+     "net": -0.1696
+    },
+    "xauusd": {
+     "n": 118,
+     "net": 0.0256
+    },
+    "usa500idxusd": {
+     "n": 137,
+     "net": -0.0102
+    },
+    "usatechidxusd": {
+     "n": 136,
+     "net": 0.0439
+    },
+    "deuidxeur": {
+     "n": 111,
+     "net": 0.0156
+    },
+    "gbridxgbp": {
+     "n": 121,
+     "net": -0.2264
+    },
+    "jpnidxjpy": {
+     "n": 113,
+     "net": 0.0368
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "no better than random entries",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S5b",
+   "family": "Multi-day",
+   "name": "Pullback in a trend",
+   "n": 1744,
+   "nOld": 1197,
+   "nNew": 547,
+   "from": "2012-10-10",
+   "cut": "2021-04-08",
+   "to": "2024-11-27",
+   "gross": 0.027,
+   "net": -0.0025,
+   "old": -0.0106,
+   "new": 0.0152,
+   "std": -0.0046,
+   "dbl": -0.0321,
+   "t": -0.18,
+   "p": 0.5703,
+   "sd": 0.4823,
+   "win": 0.624,
+   "random": 0.0064,
+   "pRandom": 0.0559,
+   "dd": 27.7,
+   "perWeek": 2.76,
+   "stopped": 0.092,
+   "markets": {
+    "eurusd": {
+     "n": 135,
+     "net": -0.0378
+    },
+    "gbpusd": {
+     "n": 150,
+     "net": 0.008
+    },
+    "usdjpy": {
+     "n": 152,
+     "net": 0.0242
+    },
+    "audusd": {
+     "n": 135,
+     "net": 0.0091
+    },
+    "nzdusd": {
+     "n": 141,
+     "net": -0.0275
+    },
+    "usdcad": {
+     "n": 145,
+     "net": -0.0021
+    },
+    "usdchf": {
+     "n": 137,
+     "net": -0.1104
+    },
+    "xauusd": {
+     "n": 126,
+     "net": -0.0753
+    },
+    "usa500idxusd": {
+     "n": 129,
+     "net": 0.1532
+    },
+    "usatechidxusd": {
+     "n": 127,
+     "net": 0.077
+    },
+    "deuidxeur": {
+     "n": 122,
+     "net": 0.0033
+    },
+    "gbridxgbp": {
+     "n": 126,
+     "net": -0.0558
+    },
+    "jpnidxjpy": {
+     "n": 119,
+     "net": 0.0038
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "no better than random entries",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  },
+  {
+   "id": "S5c",
+   "family": "Multi-day",
+   "name": "12-month trend, monthly",
+   "n": 1775,
+   "nOld": 1216,
+   "nNew": 559,
+   "from": "2012-12-31",
+   "cut": "2021-04-14",
+   "to": "2024-10-31",
+   "gross": 0.0056,
+   "net": -0.064,
+   "old": -0.0518,
+   "new": -0.0905,
+   "std": -0.0656,
+   "dbl": -0.1336,
+   "t": -2.16,
+   "p": 0.98443,
+   "sd": 0.7931,
+   "win": 0.457,
+   "random": 0.0247,
+   "pRandom": 0.8212,
+   "dd": 122.1,
+   "perWeek": 2.87,
+   "stopped": 0.221,
+   "markets": {
+    "eurusd": {
+     "n": 143,
+     "net": -0.0477
+    },
+    "gbpusd": {
+     "n": 143,
+     "net": -0.1081
+    },
+    "usdjpy": {
+     "n": 143,
+     "net": 0.0636
+    },
+    "audusd": {
+     "n": 143,
+     "net": -0.026
+    },
+    "nzdusd": {
+     "n": 143,
+     "net": -0.0352
+    },
+    "usdcad": {
+     "n": 143,
+     "net": -0.0612
+    },
+    "usdchf": {
+     "n": 143,
+     "net": -0.2143
+    },
+    "xauusd": {
+     "n": 143,
+     "net": -0.0145
+    },
+    "usa500idxusd": {
+     "n": 130,
+     "net": -0.0297
+    },
+    "usatechidxusd": {
+     "n": 130,
+     "net": 0.0471
+    },
+    "deuidxeur": {
+     "n": 122,
+     "net": -0.1378
+    },
+    "gbridxgbp": {
+     "n": 130,
+     "net": -0.2419
+    },
+    "jpnidxjpy": {
+     "n": 119,
+     "net": -0.035
+    }
+   },
+   "fdr": false,
+   "fails": [
+    "loses after costs in one or both periods",
+    "loses at higher costs",
+    "result could be luck (t below 2)",
+    "no better than random entries",
+    "does not survive the correction for testing 16 rules"
+   ],
+   "devPass": false,
+   "need": null
+  }
+ ]
+}

@@ -280,3 +280,30 @@ Tooling: Yahoo is reachable from the check-up sandbox now, so small studies can 
 Pre-registered in the script header: wave 2's low dips (by at most 1 ATR) under an earlier swing low made since wave 1 began, then a close comes back above it within 3 bars (A) or on the same bar (B). Filter on edge trades, live exit; entries from Dec 17 2024 on counted but not scored.
 1,052 trades on 47 markets (same as Dec 17: rule +0.193R older, +0.307R newer). A: older n=389 +0.213R (t 3.09), newer n=165 +0.168R (t 1.55); kept vs dropped t -0.66. B: older n=256 +0.207R (t 2.33), newer n=103 +0.179R (t 1.37); t -0.48. Both fail: slightly better in the older data, worse than the plain rule in the newer data, and they would drop 47-66% of trades. The reverse ("avoid springs") was not a registered test and is not significant either.
 Full lab not re-run: engine rules unchanged since the Dec 14 run. **The idea checklist is now empty.**
+
+## 2026-12-24 — Workbench lab, 16 pre-registered rules in 5 families (`lab/wb/PREREG.md`, `lab/wb/run.ts`): NONE PASSED
+New engine (next-bar fills, gap-aware stops, raw-spread costs, overnight financing), development data to 2024-12-04, holdout from 2024-12-05 left unopened. R = the rule's stop distance.
+
+| id | rule | trades | before costs | after costs | older / newer | double costs | t | random entries, before costs |
+|---|---|---|---|---|---|---|---|---|
+| S0 | Coin flip (control) | 13392 | +0.002 | -0.018 | -0.018 / -0.018 | -0.038 | -4.4 | +0.000 (p 0.2468) |
+| S1a | London fix reversal | 10003 | +0.010 | -0.025 | -0.021 / -0.033 | -0.060 | -6.62 | +0.000 (p 0.001) |
+| S1b | London fix reversal, big moves only | 4096 | +0.015 | -0.021 | -0.014 / -0.035 | -0.056 | -3.06 | +0.000 (p 0.001) |
+| S1c | London fix reversal, held 3 hours | 4096 | +0.023 | -0.013 | +0.001 / -0.042 | -0.048 | -1.32 | +0.002 (p 0.008) |
+| S1d | Dollar falls after the fix | 10020 | +0.008 | -0.027 | -0.025 / -0.033 | -0.062 | -4.25 | -0.002 (p 0.031) |
+| S1e | Month-end fix reversal | 465 | +0.055 | +0.019 | +0.020 / +0.017 | -0.016 | 0.81 | +0.002 (p 0.019) |
+| S2a | First half hour predicts the last | 1412 | +0.003 | -0.013 | -0.019 / +0.003 | -0.028 | -1.25 | +0.001 (p 0.3127) |
+| S2b | First half hour, big moves only | 656 | -0.004 | -0.020 | -0.035 / +0.014 | -0.036 | -1.44 | +0.001 (p 0.7143) |
+| S3a | Euro weak in European hours | 3349 | +0.025 | +0.007 | +0.010 / +0.000 | -0.010 | 0.95 | +0.004 (p 0.002) |
+| S3b | Dollar weak in US hours | 3340 | +0.011 | -0.012 | -0.011 / -0.015 | -0.035 | -2.9 | -0.001 (p 0.017) |
+| S3c | Yen weak in Tokyo hours | 3349 | -0.009 | -0.025 | -0.038 / +0.004 | -0.042 | -4.91 | +0.005 (p 0.974) |
+| S3d | Dollar/yen weak in US hours | 3340 | -0.011 | -0.033 | -0.034 / -0.031 | -0.055 | -8.56 | -0.003 (p 0.9291) |
+| S4a | Overnight drift in uptrends | 4180 | +0.030 | -0.002 | -0.004 / +0.004 | -0.034 | -0.18 | +0.043 (p 0.8162) |
+| S4b | Overnight drift, every night | 5512 | +0.030 | +0.000 | +0.004 / -0.006 | -0.030 | 0.02 | +0.039 (p 0.7802) |
+| S5a | 20-day breakout with the trend | 1657 | +0.013 | -0.059 | -0.051 / -0.078 | -0.132 | -1.93 | +0.024 (p 0.6494) |
+| S5b | Pullback in a trend | 1744 | +0.027 | -0.003 | -0.011 / +0.015 | -0.032 | -0.18 | +0.006 (p 0.0559) |
+| S5c | 12-month trend, monthly | 1775 | +0.006 | -0.064 | -0.052 / -0.090 | -0.134 | -2.16 | +0.025 (p 0.8212) |
+
+The coin flip shows no edge, as it should. The London-fix reversal is real before costs (beats random, p < 0.02 in all five versions) but smaller than the cost of trading it. Overnight index drift is no better than simply holding the index at random times. Trend and pullback rules show nothing.
+To paper as "unproven" (owner decision, best development t, one per family): S3a (t 0.95), S1e (t 0.81), S4b (t 0.02). At their backtest size, proving S3a needs about 14,500 trades and S1e about 2,170: decades. Paper testing can kill them, but can't realistically prove them.
+One correction to the random control was made after the first run (see PREREG, correction 1); no verdict depends on it.

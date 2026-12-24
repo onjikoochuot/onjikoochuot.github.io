@@ -53,13 +53,12 @@ function trades(s: Strategy): T[] {
 }
 /** Mean gross R of random entries: DRAWS sets, each one random entry per real trade. */
 function random(s: Strategy, x: T[]): { mean: number; p: number } {
-  const holds = x.filter((t) => t.hold > 0).map((t) => t.hold), sum = new Float64Array(DRAWS);
+  const first = x[0]!.entryT, holds = x.filter((t) => t.hold > 0).map((t) => t.hold), sum = new Float64Array(DRAWS);
   for (const m of s.markets) {
     const b = load(m, s.tf), T0 = Float64Array.from(b, (q) => q.t);
     const at = (t: number) => { let lo = 0, hi = T0.length; while (lo < hi) { const c = (lo + hi) >> 1; if (T0[c]! < t) lo = c + 1; else hi = c; } return lo; };
     for (const t of x) if (t.m === m) {
-      let a = at(t.entryT - 60 * 86400); const z = Math.max(a + 1, at(t.entryT + 60 * 86400));
-      if (mode === "holdout") a = Math.max(a, at(HOLDOUT));
+      const a = mode === "holdout" ? at(HOLDOUT) : at(first), z = b.length; // whole period: see PREREG correction 1
       for (let d = 0; d < DRAWS; d++) {
         const i = Math.min(b.length - 2, a + Math.floor(rnd() * (z - a))), hold = t.hold > 0 ? t.hold : holds[Math.floor(rnd() * holds.length)]!;
         const e = b[i]!.o, risk = e * t.rel, stop = e - t.dir * risk, end = b[i]!.t + hold; let px = NaN;
