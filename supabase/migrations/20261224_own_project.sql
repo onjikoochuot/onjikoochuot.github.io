@@ -1,0 +1,3 @@
+-- Dec 24 2026: Viko moved to its own Supabase project, uqadknhcrctqgfljpuoq (migration viko_workbench_init there).
+-- Same wb_* tables as 20261224_workbench.sql plus 20261224_workbench_fixes.sql, with pg_cron, pg_net, viko_config, viko_usage,
+-- viko_usage_caps, wb_lock() and viko_usage_hit(). The cron key was generated inside the database vault; key fingerprints are not in this public file.
