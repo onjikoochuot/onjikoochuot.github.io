@@ -16,11 +16,11 @@
       (function () { try { var t = localStorage.getItem("viko-theme"); if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
         document.documentElement.setAttribute("data-theme", t); document.querySelector('meta[name="theme-color"]').content = t === "dark" ? "#0E1A21" : "#EBF0EF"; } catch (e) { document.documentElement.setAttribute("data-theme", "dark"); } })();
     </script>
-    <meta name="description" content="Viko: Elliott Wave (Neely) and Wyckoff trade analysis with an 80% rule-confluence gate." />
+    <meta name="description" content="Viko: a workbench that tests trading strategies honestly, on paper money." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
-    <title>Viko wave analysis</title>
+    <title>Viko strategy workbench</title>
   </head>
   <body>
     <div id="root"></div>

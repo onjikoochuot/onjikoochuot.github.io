@@ -20,7 +20,10 @@ const top = () => [...stack].reverse().find((o) => o.pushed && !o.detached);
 const saveScroll = () => { try { history.replaceState({ ...(history.state ?? {}), sy: window.scrollY }, ""); } catch { /* ignore */ } };
 
 function onPop(e: PopStateEvent) {
-  if (backing > 0) { backing--; if (backing === 0) flush(); return; }
+  if (backing > 0) { backing--; if (backing > 0) return;
+    const now = e.state as { ov?: string } | null; // two dialogs closed at once: also step over the lower one's entry
+    if (now?.ov && !stack.some((o) => o.token === now.ov)) { backOnce(); return; }
+    flush(); return; }
   const t = top();
   if (t) { t.detached = true; stack.splice(stack.indexOf(t), 1); t.close(); } // Back closes the overlay
   const st = e.state as { ov?: string } | null;

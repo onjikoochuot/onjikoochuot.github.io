@@ -1,5 +1,5 @@
 // Viko service worker: app shell offline, network-first for pages, cache-first for built assets. Market data is never cached here.
-const CACHE = "viko-v1.10.2";
+const CACHE = "viko-v2.0.0";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./index.html", "./manifest.webmanifest", "./icon-192.png"]))); });
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
@@ -11,12 +11,12 @@ self.addEventListener("fetch", (e) => {
 // Trade alerts: shown even when Viko is closed.
 self.addEventListener("push", (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: "Viko", body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Viko", { body: d.body || "", icon: "./icon-192.png", badge: "./icon-192.png", tag: d.tag, data: { url: d.url || "./#auto" } }));
+  e.waitUntil(self.registration.showNotification(d.title || "Viko", { body: d.body || "", icon: "./icon-192.png", badge: "./icon-192.png", tag: d.tag, data: { url: d.url || "./#today" } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   // Absolute URL inside the app's scope, so the installed app (not a browser tab) opens it.
-  const url = new URL((e.notification.data && e.notification.data.url) || "./#auto", self.registration.scope).href;
+  const url = new URL((e.notification.data && e.notification.data.url) || "./#today", self.registration.scope).href;
   const hash = new URL(url).hash;
   e.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

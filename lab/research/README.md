@@ -280,3 +280,30 @@ Tooling: Yahoo is reachable from the check-up sandbox now, so small studies can 
 Pre-registered in the script header: wave 2's low dips (by at most 1 ATR) under an earlier swing low made since wave 1 began, then a close comes back above it within 3 bars (A) or on the same bar (B). Filter on edge trades, live exit; entries from Dec 17 2024 on counted but not scored.
 1,052 trades on 47 markets (same as Dec 17: rule +0.193R older, +0.307R newer). A: older n=389 +0.213R (t 3.09), newer n=165 +0.168R (t 1.55); kept vs dropped t -0.66. B: older n=256 +0.207R (t 2.33), newer n=103 +0.179R (t 1.37); t -0.48. Both fail: slightly better in the older data, worse than the plain rule in the newer data, and they would drop 47-66% of trades. The reverse ("avoid springs") was not a registered test and is not significant either.
 Full lab not re-run: engine rules unchanged since the Dec 14 run. **The idea checklist is now empty.**
+
+## 2026-12-24 — Workbench lab, 16 pre-registered rules in 5 families (`lab/wb/PREREG.md`, `lab/wb/run.ts`): NONE PASSED
+New engine (next-bar fills, gap-aware stops, raw-spread costs, overnight financing), development data to 2024-12-04, holdout from 2024-12-05 left unopened. R = the rule's stop distance. Numbers below are after corrections 1 and 2 in PREREG; no verdict changed with either.
+
+| id | rule | trades | before costs | after costs | older / newer | double costs | t | random entries, before costs |
+|---|---|---|---|---|---|---|---|---|
+| S0 | Coin flip (control) | 13392 | +0.002 | -0.018 | -0.018 / -0.018 | -0.038 | -4.35 | +0.000 (p 0.2468) |
+| S1a | London fix reversal | 10003 | +0.010 | -0.022 | -0.018 / -0.031 | -0.054 | -5.88 | +0.000 (p 0.001) |
+| S1b | London fix reversal, big moves only | 4096 | +0.015 | -0.018 | -0.011 / -0.033 | -0.050 | -2.63 | +0.000 (p 0.001) |
+| S1c | London fix reversal, held 3 hours | 4096 | +0.023 | -0.010 | +0.004 / -0.040 | -0.043 | -1.02 | +0.002 (p 0.008) |
+| S1d | Dollar falls after the fix | 10020 | +0.008 | -0.024 | -0.021 / -0.031 | -0.056 | -3.81 | -0.002 (p 0.031) |
+| S1e | Month-end fix reversal | 465 | +0.055 | +0.022 | +0.024 / +0.019 | -0.011 | 0.93 | +0.002 (p 0.019) |
+| S2a | First half hour predicts the last | 1412 | +0.004 | -0.012 | -0.019 / +0.004 | -0.027 | -1.17 | +0.001 (p 0.2867) |
+| S2b | First half hour, big moves only | 655 | -0.005 | -0.021 | -0.034 / +0.009 | -0.036 | -1.53 | +0.001 (p 0.7812) |
+| S3a | Euro weak in European hours | 3349 | +0.025 | +0.009 | +0.012 / +0.001 | -0.007 | 1.14 | +0.004 (p 0.002) |
+| S3b | Dollar weak in US hours | 3340 | +0.011 | -0.006 | -0.004 / -0.009 | -0.022 | -1.33 | -0.001 (p 0.017) |
+| S3c | Yen weak in Tokyo hours | 3349 | -0.009 | -0.025 | -0.038 / +0.004 | -0.042 | -4.94 | +0.005 (p 0.975) |
+| S3d | Dollar/yen weak in US hours | 3340 | -0.011 | -0.028 | -0.029 / -0.026 | -0.045 | -7.23 | -0.003 (p 0.9291) |
+| S4a | Overnight drift in uptrends | 4095 | +0.033 | +0.001 | -0.003 / +0.008 | -0.032 | 0.07 | +0.043 (p 0.7672) |
+| S4b | Overnight drift, every night | 5407 | +0.033 | +0.003 | +0.005 / -0.002 | -0.028 | 0.24 | +0.039 (p 0.7193) |
+| S5a | 20-day breakout with the trend | 1657 | +0.013 | -0.064 | -0.056 / -0.081 | -0.141 | -2.08 | +0.023 (p 0.6324) |
+| S5b | Pullback in a trend | 1744 | +0.027 | -0.006 | -0.014 / +0.013 | -0.039 | -0.42 | +0.007 (p 0.0589) |
+| S5c | 12-month trend, monthly | 1775 | +0.006 | -0.066 | -0.054 / -0.092 | -0.138 | -2.24 | +0.024 (p 0.8342) |
+
+The coin flip shows no edge, as it should. The four London-fix reversal versions beat random entries before costs (p < 0.02), but the move is about as small as the cost of trading it. Overnight index drift is no better than holding the index at random times. Trend and pullback rules show nothing.
+An independent Python rebuild from the rule text matched S3a and S1e exactly (trade count, gross, net, t) before correction 2.
+To paper as "unproven" (owner decision, best development t, one per family): S3a (t 1.14), S1e (t 0.93), S4b (t 0.24). At their backtest size, reaching t = 2 would take about 10,308 trades for S3a and 2,151 for S1e: decades. Paper testing can kill them, but can't realistically prove them.

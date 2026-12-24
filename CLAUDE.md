@@ -11,9 +11,14 @@ Viko is a rules-based trading app (Elliott Wave per Glenn Neely + Wyckoff) with 
 - **Keep trades findable.** The owner wants about one approval a day across the scanned markets. A filter that halves frequency must add clearly more edge.
 - **Verify current facts** (APIs, broker docs, library syntax) with web search/fetch and cite URLs; don't guess endpoints.
 
-## Current approval rule (read `testedEdge()` in `app/src/engine/analyze.ts` for the truth)
-Daily chart, buy only, wave-3 entry, close above EMA200, stop ≥ 1.5× ATR, stocks/funds/indices/commodities only (not crypto, not forex); plus trigger fired, no must-pass rule broken, reward ≥ 1.5R. Nov 29 2026 re-run with gap-aware stop fills: 975 trades, 43% wins, +0.23R after costs, +0.30R on the newest 30% (old stop-price fills showed 997 trades, +0.26R). Default risk 0.5% per trade.
-Exit (owner decision Nov 30 2026): nothing closes at target 1; the whole position takes profit at target 2 or exits on the trailing stop (`SPLIT_AT_T1` in viko-auto and viko-paper).
+## Current state (Dec 24 2026): a paper-only strategy workbench
+- The app tests strategies on past prices, then on paper money. No real money, brokers or prop firms (owner decision Dec 2026).
+- One engine for lab and paper: `app/src/wb/` (`engine.ts`, `strategies.ts`, `paper.ts`). Lab runner and pre-registration: `lab/wb/`. Results shown in the app: `app/src/wb/results.json`.
+- The old wave-3 rule had no edge over random entries in the same uptrends. 16 new rules were tested on Dec 24 2026 and none passed. S3a, S1e and S4b run on automatic paper trading, marked "unproven" (owner decision). At most 3 strategies on paper at once.
+- Never edit a strategy's rule in place: add a new id, pre-register it, then run it. Prices from 2024-12-05 on are the holdout: only for a rule that has passed the development gate, once.
+- Only the written rule in `paper.ts` (`verdict`) passes or kills a strategy.
+- Elliott and Wyckoff are explanation only, on the Chart page. No scores, picks or alerts for untested setups.
+- Frozen, not deleted: `app/src/OldApp.tsx` and its components, and the functions viko-auto, viko-binance, viko-paper, viko-picks. Their scheduled jobs are inactive.
 
 ## Safety (never break these)
 - Never place real-money trades, change broker keys or real-money settings, delete user data, turn on the paper autopilot, or loosen daily limits on your own. Propose instead.
@@ -32,6 +37,7 @@ The main (most capable) model plans, decides and verifies; cheaper models do the
 
 ## Where things are
 - App: `app/` (React + Vite + TypeScript). Checks: `npx tsc --noEmit -p tsconfig.app.json`, `npx vitest run`, browser tests `app/tests/*.mjs`.
+- Workbench server: `supabase/functions/viko-workbench/` (tables `wb_*`, job `viko-workbench-tick` every 5 minutes). Browser test: `npx vite build && node tests/wb.mjs` in `app/`.
 - Server: `supabase/functions/` (Supabase project fkrgiaeglingmogcsyik). Loaders pin a compiled `main.js` by commit; `scripts/build-functions.sh` builds everything; an engine change needs two commits (build engine.js, then repin). Server tests: from `supabase/functions`, `deno test --no-check --allow-env --import-map=tests/import_map.json tests/managers.test.ts`.
 - Lab: GitHub Actions "Viko lab" → results on the `lab-data` branch; analysis `lab/analyze.py`, `lab/combos.py`, `lab/audit.py`, `lab/sprint*.py`. Notes and idea checklist: `lab/research/`.
 
