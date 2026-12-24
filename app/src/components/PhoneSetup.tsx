@@ -9,7 +9,7 @@ export const setupLink = (key: string) => `${APP}#setup=${encodeURIComponent(key
 export function takeSetupKey(): string | null {
   const m = location.hash.match(/^#setup=(.+)$/);
   if (!m) return null;
-  history.replaceState(null, "", `${location.pathname}#analyse`);
+  history.replaceState(null, "", `${location.pathname}#today`);
   try { return decodeURIComponent(m[1]).trim() || null; } catch { return null; }
 }
 

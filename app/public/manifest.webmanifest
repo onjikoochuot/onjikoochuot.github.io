@@ -1,8 +1,8 @@
 {
-  "name": "Viko wave analysis",
+  "name": "Viko strategy workbench",
   "short_name": "Viko",
-  "description": "Elliott Wave (Neely) and Wyckoff trade analysis, live markets and paper trading.",
-  "start_url": "./#analyse",
+  "description": "Tests trading strategies on past prices and on paper money.",
+  "start_url": "./#today",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
