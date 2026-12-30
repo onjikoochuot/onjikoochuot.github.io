@@ -1,0 +1,19 @@
+{
+  "name": "viko-desktop",
+  "productName": "Viko",
+  "version": "1.0.0",
+  "description": "Viko as its own Windows app (no browser needed)",
+  "main": "main.js",
+  "author": "Viko",
+  "license": "UNLICENSED",
+  "scripts": { "dist": "electron-builder --win nsis --x64" },
+  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "io.github.onjikoochuot.viko",
+    "productName": "Viko",
+    "files": ["main.js"],
+    "directories": { "output": "dist" },
+    "win": { "icon": "build/icon.png", "signAndEditExecutable": false },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "Viko", "artifactName": "Viko-Setup-${version}.exe" }
+  }
+}
