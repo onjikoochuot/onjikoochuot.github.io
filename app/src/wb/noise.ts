@@ -1,12 +1,13 @@
-// S6a: the last day-trading test (owner decision 2027-01-01). Rule text: lab/wb/PREREG.md. Lab only: not in STRATEGIES, so nothing live changes.
-import { atrBefore, days, local, tradeDay, wall, type Bar, type Dir, type Plan } from "../../app/src/wb/engine";
-import type { Strategy } from "../../app/src/wb/strategies";
+// S6a: the last day-trading test (owner decision 2027-01-01). Rule text and pre-registration: lab/wb/PREREG.md.
+import { atrBefore, days, local, tradeDay, wall, type Bar, type Dir, type Plan } from "./engine";
 const NY = "America/New_York";
-export type VBar = Bar & { v?: number };
-function plans(b: VBar[]): Plan[] {
+type Level = { up: number; lo: number; vw: number };
+const back = (at: Map<number, Level>, b: Bar[], dir: Dir) => (k: number) => { const g = at.get(k); return !!g && (dir > 0 ? b[k]!.c < Math.max(g.up, g.vw) : b[k]!.c > Math.min(g.lo, g.vw)); };
+function scan(b: Bar[]): { out: Plan[]; at: Map<number, Level> } {
+  if (!b.length) return { out: [], at: new Map() };
   const ix = new Map<number, number>(); b.forEach((x, i) => ix.set(x.t, i));
   const d = days(b), di = new Map<number, number>(); d.forEach((x, i) => di.set(x.day, i));
-  const at = new Map<number, { up: number; lo: number; vw: number }>(), out: Plan[] = [], hist: number[][] = []; let prev = NaN;
+  const at = new Map<number, Level>(), out: Plan[] = [], hist: number[][] = []; let prev = NaN;
   for (let day = local(b[0]!.t, NY).day, end = local(b[b.length - 1]!.t, NY).day; day <= end; day++) {
     const a = ix.get(wall(day, 570, NY)), z = ix.get(wall(day, 955, NY)); if (a === undefined) continue; // no session
     const open = b[a]!.o, atr = atrBefore(d, di.get(tradeDay(b[a]!.t))!), moves: number[] = []; let pv = 0, vol = 0, q = a;
@@ -19,10 +20,12 @@ function plans(b: VBar[]): Plan[] {
       const s = past.reduce((p, y) => p + y, 0) / past.length, up = Math.max(open, prev) * (1 + s), lo = Math.min(open, prev) * (1 - s), vw = pv / vol;
       at.set(k, { up, lo, vw });
       const dir: Dir | 0 = x.c > up && x.c > vw ? 1 : x.c < lo && x.c < vw ? -1 : 0;
-      if (dir && i !== undefined && atr > 0) out.push({ i, dir, risk: atr, exitT: wall(day, 960, NY), exitWhen: (k) => { const g = at.get(k); return !!g && (dir > 0 ? b[k]!.c < Math.max(g.up, g.vw) : b[k]!.c > Math.min(g.lo, g.vw)); } });
+      if (dir && i !== undefined && atr > 0) out.push({ i, dir, risk: atr, exitT: wall(day, 960, NY), exitWhen: back(at, b, dir) });
     }
     if (z !== undefined) { hist.push(moves); prev = b[z]!.c; } // full sessions only
   }
-  return out;
+  return { out, at };
 }
-export const LAST: Strategy = { id: "S6a", family: "Noise area", name: "Nasdaq noise-area momentum", tf: "5m", markets: ["usatechidxusd"], rule: "Every half hour from 10:00 to 15:30 New York: buy if price is above the top of its normal range for that time of day and above VWAP, sell if below the bottom and below VWAP. Leave at a half-hour check when price falls back inside, or at the close.", plans };
+export const noisePlans = (b: Bar[]): Plan[] => scan(b).out;
+/** The exit check on its own, for an open trade whose entry signal vanished because the feed later revised a price or volume. */
+export const noiseExit = (b: Bar[], dir: Dir) => back(scan(b).at, b, dir);

@@ -245,9 +245,56 @@ function smaBefore(d, i, n) {
   return s / n;
 }
 
+// app/src/wb/noise.ts
+var NY2 = "America/New_York";
+var back = (at, b, dir) => (k) => {
+  const g = at.get(k);
+  return !!g && (dir > 0 ? b[k].c < Math.max(g.up, g.vw) : b[k].c > Math.min(g.lo, g.vw));
+};
+function scan(b) {
+  if (!b.length) return { out: [], at: /* @__PURE__ */ new Map() };
+  const ix = /* @__PURE__ */ new Map();
+  b.forEach((x, i) => ix.set(x.t, i));
+  const d = days(b), di = /* @__PURE__ */ new Map();
+  d.forEach((x, i) => di.set(x.day, i));
+  const at = /* @__PURE__ */ new Map(), out = [], hist = [];
+  let prev = NaN;
+  for (let day = local(b[0].t, NY2).day, end = local(b[b.length - 1].t, NY2).day; day <= end; day++) {
+    const a = ix.get(wall(day, 570, NY2)), z = ix.get(wall(day, 955, NY2));
+    if (a === void 0) continue;
+    const open = b[a].o, atr = atrBefore(d, di.get(tradeDay(b[a].t))), moves = [];
+    let pv = 0, vol = 0, q = a;
+    for (let c = 0; c < 12; c++) {
+      const T = wall(day, 600 + 30 * c, NY2), k = ix.get(T - 300), i = ix.get(T);
+      moves[c] = NaN;
+      if (k === void 0) continue;
+      for (; q <= k; q++) {
+        const x2 = b[q], v = x2.v ?? 0;
+        pv += v * (x2.h + x2.l + x2.c) / 3;
+        vol += v;
+      }
+      const x = b[k];
+      moves[c] = Math.abs(x.c / open - 1);
+      const past = hist.slice(-14).map((h) => h[c]).filter(Number.isFinite);
+      if (hist.length < 14 || past.length < 10 || !(prev > 0) || !(vol > 0)) continue;
+      const s = past.reduce((p, y) => p + y, 0) / past.length, up = Math.max(open, prev) * (1 + s), lo = Math.min(open, prev) * (1 - s), vw = pv / vol;
+      at.set(k, { up, lo, vw });
+      const dir = x.c > up && x.c > vw ? 1 : x.c < lo && x.c < vw ? -1 : 0;
+      if (dir && i !== void 0 && atr > 0) out.push({ i, dir, risk: atr, exitT: wall(day, 960, NY2), exitWhen: back(at, b, dir) });
+    }
+    if (z !== void 0) {
+      hist.push(moves);
+      prev = b[z].c;
+    }
+  }
+  return { out, at };
+}
+var noisePlans = (b) => scan(b).out;
+var noiseExit = (b, dir) => back(scan(b).at, b, dir);
+
 // app/src/wb/strategies.ts
 var LON = "Europe/London";
-var NY2 = "America/New_York";
+var NY3 = "America/New_York";
 var BER = "Europe/Berlin";
 var TYO = "Asia/Tokyo";
 var MARKETS = {
@@ -326,7 +373,7 @@ function fix(b, m, o) {
   return out;
 }
 function lastHalfHour(b, m, min) {
-  const de = m === "deuidxeur", tz = de ? BER : NY2, open = de ? 540 : 570, close = de ? 1050 : 960;
+  const de = m === "deuidxeur", tz = de ? BER : NY3, open = de ? 540 : 570, close = de ? 1050 : 960;
   const c = ctx(b), out = [];
   let prevClose = NaN;
   for (const d of weekdays(b, tz)) {
@@ -346,19 +393,19 @@ function lastHalfHour(b, m, min) {
   return out;
 }
 function overnight(b, trend) {
-  const c = ctx(b), out = [], wd = weekdays(b, NY2);
+  const c = ctx(b), out = [], wd = weekdays(b, NY3);
   for (let j = 0; j + 1 <= wd.length; j++) {
-    const d = wd[j], i = barAt(b, wall(d, 960, NY2), 3600);
+    const d = wd[j], i = barAt(b, wall(d, 960, NY3), 3600);
     if (i < 1) continue;
     let nx = d + 1;
     while ([0, 6].includes((nx + 4) % 7)) nx++;
-    const k = c.di(wall(d, 900, NY2)), a = c.atr[k];
+    const k = c.di(wall(d, 900, NY3)), a = c.atr[k];
     if (k < 0 || !a) continue;
     if (trend) {
       const s = smaBefore(c.d, k, 200);
       if (!(b[i - 1].c > s)) continue;
     }
-    out.push({ i, dir: 1, risk: a, exitT: wall(nx, 540, NY2) });
+    out.push({ i, dir: 1, risk: a, exitT: wall(nx, 540, NY3) });
   }
   return out;
 }
@@ -426,14 +473,15 @@ var STRATEGIES = [
   { id: "S2a", family: "Index momentum", name: "First half hour predicts the last", tf: "5m", markets: IDX, rule: "If the index is up on yesterday's close after the first 30 minutes, buy 30 minutes before the close; if down, sell. Leave at the close. Stop: half a normal day's range.", plans: (b, m) => lastHalfHour(b, m, 0) },
   { id: "S2b", family: "Index momentum", name: "First half hour, big moves only", tf: "5m", markets: IDX, rule: "Same, but only when the index is more than 30% of a normal day's range away from yesterday's close after the first 30 minutes.", plans: (b, m) => lastHalfHour(b, m, 0.3) },
   { id: "S3a", family: "Home hours", name: "Euro weak in European hours", tf: "1h", markets: ["eurusd"], rule: "Sell EUR/USD at 08:00 Berlin, leave at 15:00 Berlin. Stop: one normal day's range.", plans: (b) => clock(b, BER, 480, 900, -1, 1) },
-  { id: "S3b", family: "Home hours", name: "Dollar weak in US hours", tf: "1h", markets: ["eurusd"], rule: "Buy EUR/USD at 12:00 New York (after the London fix), leave at 16:00 New York. Stop: one normal day's range.", plans: (b) => clock(b, NY2, 720, 960, 1, 1) },
+  { id: "S3b", family: "Home hours", name: "Dollar weak in US hours", tf: "1h", markets: ["eurusd"], rule: "Buy EUR/USD at 12:00 New York (after the London fix), leave at 16:00 New York. Stop: one normal day's range.", plans: (b) => clock(b, NY3, 720, 960, 1, 1) },
   { id: "S3c", family: "Home hours", name: "Yen weak in Tokyo hours", tf: "1h", markets: ["usdjpy"], rule: "Buy USD/JPY at 09:00 Tokyo, leave at 15:00 Tokyo. Stop: one normal day's range.", plans: (b) => clock(b, TYO, 540, 900, 1, 1) },
-  { id: "S3d", family: "Home hours", name: "Dollar/yen weak in US hours", tf: "1h", markets: ["usdjpy"], rule: "Sell USD/JPY at 12:00 New York, leave at 16:00 New York. Stop: one normal day's range.", plans: (b) => clock(b, NY2, 720, 960, -1, 1) },
+  { id: "S3d", family: "Home hours", name: "Dollar/yen weak in US hours", tf: "1h", markets: ["usdjpy"], rule: "Sell USD/JPY at 12:00 New York, leave at 16:00 New York. Stop: one normal day's range.", plans: (b) => clock(b, NY3, 720, 960, -1, 1) },
   { id: "S4a", family: "Overnight drift", name: "Overnight drift in uptrends", tf: "1h", markets: ["usa500idxusd", "usatechidxusd"], rule: "When the index is above its 200-day average, buy at the New York close and leave at 09:00 New York the next weekday. Stop: one normal day's range.", plans: (b) => overnight(b, true) },
   { id: "S4b", family: "Overnight drift", name: "Overnight drift, every night", tf: "1h", markets: ["usa500idxusd", "usatechidxusd"], rule: "Buy at every New York close, leave at 09:00 New York the next weekday. Stop: one normal day's range.", plans: (b) => overnight(b, false) },
   { id: "S5a", family: "Multi-day", name: "20-day breakout with the trend", tf: "1h", markets: MULTI, rule: "Trade a close beyond the 20-day high (above the 200-day average) or low (below it). Leave after 10 days. Stop: 2 normal days' range.", plans: (b) => daily(b, "breakout") },
   { id: "S5b", family: "Multi-day", name: "Pullback in a trend", tf: "1h", markets: MULTI, rule: "Above the 200-day average, buy a sharp 2-day dip (RSI-2 under 10); below it, sell a sharp rise (over 90). Leave when price crosses the 5-day average or after 10 days. Stop: 3 normal days' range.", plans: (b) => daily(b, "pullback") },
-  { id: "S5c", family: "Multi-day", name: "12-month trend, monthly", tf: "1h", markets: MULTI, rule: "On the first trading day of each month, buy if price is higher than 252 trading days ago (about a year), sell if lower. Hold for the month. Stop: 4 normal days' range.", plans: (b) => daily(b, "trend12") }
+  { id: "S5c", family: "Multi-day", name: "12-month trend, monthly", tf: "1h", markets: MULTI, rule: "On the first trading day of each month, buy if price is higher than 252 trading days ago (about a year), sell if lower. Hold for the month. Stop: 4 normal days' range.", plans: (b) => daily(b, "trend12") },
+  { id: "S6a", family: "Noise area", name: "Nasdaq momentum", tf: "5m", markets: ["usatechidxusd"], rule: "Every half hour from 10:00 to 15:30 New York, compare the Nasdaq with its normal move for that time of day. Above that range and above the day's average price, buy; below both, sell. Leave at a half-hour check once price falls back, or at 16:00. Safety stop: one normal day's range.", plans: (b) => noisePlans(b), exitFor: noiseExit }
 ];
 
 // app/src/wb/paper.ts
@@ -450,7 +498,8 @@ function grid(b, step2) {
       p.h = Math.max(p.h, x.h);
       p.l = Math.min(p.l, x.l);
       p.c = x.c;
-    } else if (x.t === t) out.push({ t, o: x.o, h: x.h, l: x.l, c: x.c });
+      if (x.v) p.v = (p.v ?? 0) + x.v;
+    } else if (x.t === t) out.push({ t, o: x.o, h: x.h, l: x.l, c: x.c, v: x.v });
   }
   return out;
 }
@@ -466,7 +515,7 @@ function step(s, m, b, from, open, lastExit, allowNew, now2 = Infinity) {
     if (i < 0) i = c.length;
     if (c[i]?.t === open.entry_t) c[i] = { ...c[i], o: open.entry, h: Math.max(c[i].h, open.entry), l: Math.min(c[i].l, open.entry) };
     else c = [...c.slice(0, i), { t: open.entry_t, o: open.entry, h: open.entry, l: open.entry, c: open.entry }, ...c.slice(i)];
-    const again = s.plans(c, m).find((p) => p.i === i), pl = { i, dir: open.dir, risk: Math.abs(open.entry - open.stop), exitT: open.plan_exit_t ?? void 0, exitWhen: again?.exitWhen };
+    const again = s.plans(c, m).find((p) => p.i === i), pl = { i, dir: open.dir, risk: Math.abs(open.entry - open.stop), exitT: open.plan_exit_t ?? void 0, exitWhen: again?.dir === open.dir ? again.exitWhen : s.exitFor?.(c, open.dir) };
     const t = simulate(c, pl, m);
     update = fields(t);
     if (holey({ how: t.how, exit_t: t.exitT }, open.plan_exit_t, now2)) return { update: null, fresh: [], problem: "the price at the planned exit is missing, waiting for it" };

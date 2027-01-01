@@ -1,9 +1,10 @@
 // The strategies under test. Rules were written and committed BEFORE any result was seen (lab/wb/PREREG.md). Never edit a rule in place:
 // add a new id, so the old record stays honest.
 import { atrBefore, days, local, smaBefore, tradeDay, wall, type Bar, type Day, type Dir, type Plan } from "./engine";
+import { noiseExit, noisePlans } from "./noise";
 
 export type Tf = "5m" | "1h";
-export type Strategy = { id: string; family: string; name: string; tf: Tf; markets: string[]; rule: string; plans: (b: Bar[], m: string) => Plan[] };
+export type Strategy = { id: string; family: string; name: string; tf: Tf; markets: string[]; rule: string; plans: (b: Bar[], m: string) => Plan[]; exitFor?: (b: Bar[], dir: Dir) => (k: number) => boolean };
 const LON = "Europe/London", NY = "America/New_York", BER = "Europe/Berlin", TYO = "Asia/Tokyo";
 export const MARKETS: Record<string, { label: string; live: string; feed: string }> = {
   eurusd: { label: "EUR/USD", live: "yahoo:EURUSD=X", feed: "EUR/USD" }, gbpusd: { label: "GBP/USD", live: "yahoo:GBPUSD=X", feed: "GBP/USD" },
@@ -134,4 +135,5 @@ export const STRATEGIES: Strategy[] = [
   { id: "S5a", family: "Multi-day", name: "20-day breakout with the trend", tf: "1h", markets: MULTI, rule: "Trade a close beyond the 20-day high (above the 200-day average) or low (below it). Leave after 10 days. Stop: 2 normal days' range.", plans: (b) => daily(b, "breakout") },
   { id: "S5b", family: "Multi-day", name: "Pullback in a trend", tf: "1h", markets: MULTI, rule: "Above the 200-day average, buy a sharp 2-day dip (RSI-2 under 10); below it, sell a sharp rise (over 90). Leave when price crosses the 5-day average or after 10 days. Stop: 3 normal days' range.", plans: (b) => daily(b, "pullback") },
   { id: "S5c", family: "Multi-day", name: "12-month trend, monthly", tf: "1h", markets: MULTI, rule: "On the first trading day of each month, buy if price is higher than 252 trading days ago (about a year), sell if lower. Hold for the month. Stop: 4 normal days' range.", plans: (b) => daily(b, "trend12") },
+  { id: "S6a", family: "Noise area", name: "Nasdaq momentum", tf: "5m", markets: ["usatechidxusd"], rule: "Every half hour from 10:00 to 15:30 New York, compare the Nasdaq with its normal move for that time of day. Above that range and above the day's average price, buy; below both, sell. Leave at a half-hour check once price falls back, or at 16:00. Safety stop: one normal day's range.", plans: (b) => noisePlans(b), exitFor: noiseExit },
 ];

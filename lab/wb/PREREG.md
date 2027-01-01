@@ -24,7 +24,7 @@ Known weakness: random entries are drawn independently, while real trades cluste
 
 Owner decision 2027-01-01: one last day-trading test. **If it fails, day trading ends.** One rule, one market, no variants, no tuning.
 **Source.** Zarattini, Aziz and Barbon, "Beat the Market" (SSRN 4824172), as rebuilt for Nasdaq futures by github.com/VigorTas/beat-the-market-replication (2010-2026: t 2.74).
-**Rule** (`lab/wb/noise.ts`), Nasdaq 100, 5-minute bars, New York time. For each half-hour check (10:00 to 15:30), s = average over the last 14 full sessions of |close at that time / 09:30 open - 1|.
+**Rule** (`app/src/wb/noise.ts`, moved from `lab/wb/` unchanged), Nasdaq 100, 5-minute bars, New York time. For each half-hour check (10:00 to 15:30), s = average over the last 14 full sessions of |close at that time / 09:30 open - 1|.
 Top = max(open, yesterday's 16:00 close) x (1+s); bottom = min(open, yesterday's close) x (1-s). VWAP from 09:30. Close above top and VWAP: buy at the next bar's open. Close below bottom and VWAP: sell.
 At each check leave a buy if the close is below max(top, VWAP), a sell if above min(bottom, VWAP). Everything closed at 16:00. Safety stop (ours): one normal day's range, which is also 1R.
 **Gates.** Same as above, 1 to 5, on trades before 2024-12-05, then the holdout gate once. Gate 6 (correction for 16 rules) is not applied, because this is one rule fixed by outside work, not picked from a batch. That is kinder to the rule, so a pass earns only a paper trial.

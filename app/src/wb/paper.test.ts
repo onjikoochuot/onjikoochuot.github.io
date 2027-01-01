@@ -7,12 +7,12 @@ const T0 = Date.UTC(2024, 0, 1) / 1000;
 function walk(n: number, sec: number): Bar[] {
   let s = 11, p = 100; const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648), out: Bar[] = [];
   for (let t = T0; out.length < n; t += sec) { const x = local(t, "America/New_York"); if (x.dow === 6 || (x.dow === 5 && x.min >= 1020) || (x.dow === 0 && x.min < 1020)) continue;
-    const o = p, c = o * (1 + (rnd() - 0.5) * 0.006); out.push({ t, o, c, h: Math.max(o, c) * (1 + rnd() * 0.002), l: Math.min(o, c) * (1 - rnd() * 0.002) }); p = c; }
+    const o = p, c = o * (1 + (rnd() - 0.5) * 0.006); out.push({ t, o, c, v: 1 + (out.length % 9), h: Math.max(o, c) * (1 + rnd() * 0.002), l: Math.min(o, c) * (1 - rnd() * 0.002) }); p = c; }
   return out;
 }
 // Parity: feed the server logic one bar at a time and compare with one backtest over the same bars.
 describe("paper trading equals the backtest", () => {
-  for (const id of ["S1a", "S1c", "S1e", "S2a", "S3a", "S4b", "S5a", "S5b"]) it(id, () => {
+  for (const id of ["S1a", "S1c", "S1e", "S2a", "S3a", "S4b", "S5a", "S5b", "S6a"]) it(id, () => {
     const s = STRATEGIES.find((x) => x.id === id)!, m = s.markets[0]!, b = walk(s.tf === "5m" ? 12 * 24 * 25 : 24 * 330, s.tf === "5m" ? 300 : 3600);
     const start = Math.floor(b.length * (id === "S1e" ? 0.55 : id.startsWith("S5") ? 0.9 : 0.93)), from = b[start]!.t, book: Row[] = [];
     for (let n = start + 1; n <= b.length; n++) {
@@ -55,6 +55,12 @@ describe("manual trades", () => {
   it("random twin of a trade in a flat market is near zero", () => {
     const h = walk(900, 3600), v = randomLike(row({ entry_t: h.at(-1)!.t, entry: h.at(-1)!.o, stop: h.at(-1)!.o * 0.99, target: h.at(-1)!.o * 1.01 }), h, 36000)!; expect(Math.abs(v)).toBeLessThan(0.3);
   });
+});
+it("still leaves S6a on its own rule when a revised price removes the entry signal", () => {
+  const s = STRATEGIES.find((x) => x.id === "S6a")!, m = "usatechidxusd", b = walk(12 * 24 * 40, 300), t = run(b, s.plans(b, m), m).find((x) => x.how === "rule")!, flat = b.slice();
+  flat[t.i - 1] = { ...flat[t.i - 1]!, c: b[t.i - 1]!.o * (1 - t.dir * 0.05) }; // the signal bar now closes on the other side
+  const open = row({ ledger: "strategy", strategy_id: "S6a", market: m, dir: t.dir, entry_t: t.entryT, entry: t.entry, stop: t.stop, target: null, plan_exit_t: t.entryT + 86400 });
+  expect(s.plans(flat, m).some((p) => p.i === t.i && p.dir === t.dir)).toBe(false); expect(step(s, m, flat, 0, open, 0, false).update).toMatchObject({ how: "rule", status: "closed" });
 });
 it("cleans an off-grid live bar", () => { expect(grid([B(0, 1, 2, 1, 2), B(3600, 2, 3, 2, 2), B(3725, 2.5, 4, 1, 3)], 3600)).toEqual([B(0, 1, 2, 1, 2), B(3600, 2, 4, 1, 3)]); });
 it("drops a live bar whose real bar hasn't arrived", () => { expect(grid([B(0, 1, 2, 1, 2), B(3725, 2.5, 4, 1, 3)], 3600)).toEqual([B(0, 1, 2, 1, 2)]); });

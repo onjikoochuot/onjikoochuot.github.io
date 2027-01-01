@@ -24,6 +24,7 @@ function Card({ s, trades, appKey, done }: { s: Strat; trades: Trade[]; appKey: 
         <tr><td>Average, after costs</td><td className="r mono">{rFmt(lab.net, 3)}</td><td className={`r mono ${st.n ? tone(st.mean) : ""}`}>{st.n ? rFmt(st.mean, 3) : "–"}</td></tr>
         <tr><td>Winning trades</td><td className="r mono">{Math.round(lab.win * 100)}%</td><td className="r mono">{st.n ? `${Math.round(st.win * 100)}%` : "–"}</td></tr>
         <tr><td>t</td><td className="r mono">{lab.t.toFixed(2)}</td><td className="r mono">{st.n > 1 ? st.t.toFixed(2) : "–"}</td></tr></tbody></table>
+      {lab.holdout && <p className="fine">Backtest: 2023 to 2024. On the newer sealed prices it made only {rFmt(lab.holdout.net, 3)} a trade, t {lab.holdout.t.toFixed(2)}.</p>}
       <Curve x={trades} />
       {live && st.n < RULES.killFrom && <div className="wb-prog"><div role="progressbar" aria-label="Trades until the first verdict" aria-valuemin={0} aria-valuemax={RULES.killFrom} aria-valuenow={st.n}><i style={{ width: `${(st.n / RULES.killFrom) * 100}%` }} /></div><span className="sub">{st.n} of {RULES.killFrom} trades before the rules can judge it, about {Math.max(1, Math.round((RULES.killFrom - st.n) / lab.perWeek))} weeks</span></div>}
       {!live && <Note>{s.status_reason}</Note>}
@@ -37,10 +38,10 @@ export default function Strategies({ d, appKey, reload }: { d: State; appKey: st
   const pause = async (p: boolean) => { setBusy(true); try { await call(appKey, "pause", { paused: p }); done(p ? "New automatic trades are paused. Open ones still run to their exit." : "Automatic paper trades are on again."); } catch (e) { done((e as Error).message, true); } finally { setBusy(false); } };
   return (
     <section className="view">
-      <div className="view-head"><div><h2>Strategies</h2><p>None passed the lab, so these three are the least bad, on paper to see how they behave live. Expect them to lose slowly or go nowhere.</p></div></div>
+      <div className="view-head"><div><h2>Strategies</h2><p>Nasdaq momentum passed the lab, but weakly. The others failed it and run unproven. Expect them to go nowhere or lose slowly.</p></div></div>
       {msg && <Msg {...msg} />}
       {d.strategies.length ? <ul className="wb-list">{d.strategies.map((s) => <Card key={s.id} s={s} appKey={appKey} done={done} trades={d.closed.filter((t) => t.strategy_id === s.id)} />)}</ul> : <Empty title="No strategies yet">Strategies come from the lab.</Empty>}
-      <div className="card wb-text"><h3>How a verdict is made</h3><p>Nobody can pass a strategy by hand. The numbers decide:</p><ul><li>Killed if t is {RULES.killT} or lower from trade {RULES.killFrom} on, or {RULES.killLateT} or lower from trade {RULES.killLate} on.</li><li>Passed if t reaches {RULES.passT} from trade {RULES.passFrom} on.</li><li>Anything else keeps testing.</li></ul><p className="fine">t measures how unlikely a result is to be luck. These three have such small edges in the backtest that paper trading can kill them, but would need years to prove them.</p></div>
+      <div className="card wb-text"><h3>How a verdict is made</h3><p>Nobody can pass a strategy by hand. The numbers decide:</p><ul><li>Killed if t is {RULES.killT} or lower from trade {RULES.killFrom} on, or {RULES.killLateT} or lower from trade {RULES.killLate} on.</li><li>Passed if t reaches {RULES.passT} from trade {RULES.passFrom} on.</li><li>Anything else keeps testing.</li></ul><p className="fine">t measures how unlikely a result is to be luck. These have such small edges in the backtest that paper trading can kill them, but would need years to prove them.</p></div>
       <div className="card wb-pause"><div><b>Automatic paper trades are {d.state.paused ? "paused" : "on"}</b><span className="sub">Paper money only. Open trades always run to their exit.</span></div>{d.state.paused ? <button type="button" className="btn primary" disabled={busy} onClick={() => pause(false)}>Resume</button> : <ConfirmButton label="Pause" question="Pause all new automatic trades?" yes="Pause" busy={busy} onConfirm={() => pause(true)} />}</div>
     </section>
   );

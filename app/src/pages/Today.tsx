@@ -4,7 +4,7 @@ import { MARKETS, STRATEGIES } from "../wb/strategies";
 import { R_MONEY, START_ACCOUNT } from "../wb/paper";
 import { Empty, Note, StatusChip, TradeCard, tone } from "./parts";
 
-const NEXT: Record<string, string> = { S3a: "Weekdays 08:00 to 15:00 Berlin", S1e: "Last weekday of the month, 16:00 to 19:00 London", S4b: "Every weekday from the New York close to 09:00 next morning" };
+const NEXT: Record<string, string> = { S3a: "Weekdays 08:00 to 15:00 Berlin", S1e: "Last weekday of the month, 16:00 to 19:00 London", S4b: "Every weekday from the New York close to 09:00 next morning", S6a: "Weekdays 10:00 to 16:00 New York, on days that move more than normal" };
 export default function Today({ d }: { d: State }) {
   const stale = !d.state.last_tick || d.at - Date.parse(d.state.last_tick) > 40 * 60000;
   const running = d.strategies.filter((s) => s.status === "testing" || s.status === "passed");

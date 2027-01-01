@@ -6,7 +6,7 @@
 //  - every trade pays spread by hour + commission + slippage on both sides, and financing for every night held.
 import { SPREAD_PPM } from "./spreads";
 
-export type Bar = { t: number; o: number; h: number; l: number; c: number }; // t = bar START, unix seconds
+export type Bar = { t: number; o: number; h: number; l: number; c: number; v?: number }; // t = bar START, unix seconds; v = volume, only used by S6a
 export type Dir = 1 | -1;
 export type Plan = {
   i: number;            // entry bar index

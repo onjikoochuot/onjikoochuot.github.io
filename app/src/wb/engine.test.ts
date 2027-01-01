@@ -11,7 +11,7 @@ function walk(n: number, step: number, seed = 7, p0 = 100): Bar[] {
   for (let t = T0; out.length < n; t += step) {
     const x = local(t, "America/New_York"); if (x.dow === 6 || (x.dow === 5 && x.min >= 1020) || (x.dow === 0 && x.min < 1020)) continue;
     const o = p, c = o * (1 + (rnd() - 0.5) * 0.004), h = Math.max(o, c) * (1 + rnd() * 0.001), l = Math.min(o, c) * (1 - rnd() * 0.001);
-    out.push(bar(t, o, h, l, c)); p = c;
+    out.push({ ...bar(t, o, h, l, c), v: 1 }); p = c;
   }
   return out;
 }

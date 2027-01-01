@@ -4,7 +4,7 @@
  "picks": [
   "S3a",
   "S1e",
-  "S4b"
+  "S6a"
  ],
  "files": {
   "eurusd/1h": "62dc83c17a8d40b3",
@@ -940,6 +940,53 @@
    ],
    "devPass": false,
    "need": null
+  },
+  {
+   "id": "S6a",
+   "family": "Noise area",
+   "name": "Nasdaq momentum",
+   "n": 390,
+   "nOld": 266,
+   "nNew": 124,
+   "from": "2023-01-25",
+   "cut": "2024-05-13",
+   "to": "2024-12-02",
+   "gross": 0.0407,
+   "net": 0.0356,
+   "old": 0.0351,
+   "new": 0.0365,
+   "std": 0.0289,
+   "dbl": 0.0304,
+   "t": 2.59,
+   "p": 0.00477,
+   "sd": 0.2894,
+   "win": 0.449,
+   "random": 0.0006,
+   "pRandom": 0.006,
+   "dd": 2.8,
+   "perWeek": 4.03,
+   "stopped": 0,
+   "markets": {
+    "usatechidxusd": {
+     "n": 390,
+     "net": 0.0356
+    }
+   },
+   "fails": [],
+   "devPass": true,
+   "need": 5898,
+   "holdout": {
+    "n": 423,
+    "from": "2024-12-06",
+    "to": "2026-12-03",
+    "net": 0.0132,
+    "dbl": 0.0085,
+    "t": 0.78,
+    "win": 0.395,
+    "dd": 6.1,
+    "random": 0.0012,
+    "pRandom": 0.1798
+   }
   }
  ]
 }

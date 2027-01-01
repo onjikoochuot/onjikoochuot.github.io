@@ -31,7 +31,7 @@ export function useWb(key: string): Wb {
   useEffect(() => { setData(null); setError(""); setBad(false); setLoading(!!key); if (!key) return; void reload(); return every(reload, 180_000); }, [key, reload]);
   return { data, error, badKey, loading, reload };
 }
-export type Result = { id: string; family: string; name: string; n: number; nOld: number; nNew: number; from: string; cut: string; to: string; gross: number; net: number; old: number; new: number; std: number; dbl: number; t: number; sd: number; win: number; random: number; pRandom: number; dd: number; perWeek: number; need: number | null; fails?: string[]; devPass?: boolean };
+export type Result = { id: string; family: string; name: string; n: number; nOld: number; nNew: number; from: string; cut: string; to: string; gross: number; net: number; old: number; new: number; std: number; dbl: number; t: number; sd: number; win: number; random: number; pRandom: number; dd: number; perWeek: number; need: number | null; fails?: string[]; devPass?: boolean; holdout?: { n: number; from: string; to: string; net: number; dbl: number; t: number; win: number; dd: number; random: number; pRandom: number } };
 export const LAB = results as unknown as { ranOn: string; picks: string[]; rows: Result[] };
 /** A price as typed. "1,1735" and "4,190.5" both work; anything unclear is NaN. `near` is the current price. */
 export function parsePrice(v: string, near = 0): number {

@@ -14,7 +14,7 @@ Viko is a rules-based trading app (Elliott Wave per Glenn Neely + Wyckoff) with 
 ## Current state (Dec 24 2026): a paper-only strategy workbench
 - The app tests strategies on past prices, then on paper money. No real money, brokers or prop firms (owner decision Dec 2026).
 - One engine for lab and paper: `app/src/wb/` (`engine.ts`, `strategies.ts`, `paper.ts`). Lab runner and pre-registration: `lab/wb/`. Results shown in the app: `app/src/wb/results.json`.
-- The old wave-3 rule had no edge over random entries in the same uptrends. 16 new rules were tested on Dec 24 2026 and none passed. S3a, S1e and S4b run on automatic paper trading, marked "unproven" (owner decision). At most 3 strategies on paper at once.
+- The old wave-3 rule had no edge over random entries in the same uptrends. 16 new rules were tested on Dec 24 2026 and none passed. On Jan 1 2027 a 17th, S6a (Nasdaq momentum), passed both gates but weakly (holdout t 0.78). S3a, S1e and S6a run on automatic paper trading; S4b was stopped to make room (owner decision). S6a was agreed as the LAST day-trading test: if it is killed, day trading ends. At most 3 strategies on paper at once.
 - Never edit a strategy's rule in place: add a new id, pre-register it, then run it. Prices from 2024-12-05 on are the holdout: only for a rule that has passed the development gate, once.
 - Only the written rule in `paper.ts` (`verdict`) passes or kills a strategy.
 - Elliott and Wyckoff are explanation only, on the Chart page. No scores, picks or alerts for untested setups.

@@ -18,7 +18,7 @@ export function grid(b: Bar[], step: number): Bar[] {
     if (![x.o, x.h, x.l, x.c].every((v) => Number.isFinite(v) && v > 0)) continue;
     const t = Math.floor(x.t / step) * step, p = out[out.length - 1];
     if (p && t < p.t) continue;
-    if (p && p.t === t) { p.h = Math.max(p.h, x.h); p.l = Math.min(p.l, x.l); p.c = x.c; } else if (x.t === t) out.push({ t, o: x.o, h: x.h, l: x.l, c: x.c });
+    if (p && p.t === t) { p.h = Math.max(p.h, x.h); p.l = Math.min(p.l, x.l); p.c = x.c; if (x.v) p.v = (p.v ?? 0) + x.v; } else if (x.t === t) out.push({ t, o: x.o, h: x.h, l: x.l, c: x.c, v: x.v });
   }
   return out;
 }
@@ -37,7 +37,7 @@ export function step(s: Strategy, m: string, b: Bar[], from: number, open: Row |
     // keep the entry we recorded, even if the feed later revises or loses that bar
     if (i < 0) i = c.length;
     if (c[i]?.t === open.entry_t) c[i] = { ...c[i]!, o: open.entry, h: Math.max(c[i]!.h, open.entry), l: Math.min(c[i]!.l, open.entry) }; else c = [...c.slice(0, i), { t: open.entry_t, o: open.entry, h: open.entry, l: open.entry, c: open.entry }, ...c.slice(i)];
-    const again = s.plans(c, m).find((p) => p.i === i), pl: Plan = { i, dir: open.dir, risk: Math.abs(open.entry - open.stop), exitT: open.plan_exit_t ?? undefined, exitWhen: again?.exitWhen };
+    const again = s.plans(c, m).find((p) => p.i === i), pl: Plan = { i, dir: open.dir, risk: Math.abs(open.entry - open.stop), exitT: open.plan_exit_t ?? undefined, exitWhen: again?.dir === open.dir ? again.exitWhen : s.exitFor?.(c, open.dir) };
     const t = simulate(c, pl, m)!; update = fields(t);
     if (holey({ how: t.how, exit_t: t.exitT }, open.plan_exit_t, now)) return { update: null, fresh: [], problem: "the price at the planned exit is missing, waiting for it" };
     if (t.how === "open") return { update, fresh: [] };
