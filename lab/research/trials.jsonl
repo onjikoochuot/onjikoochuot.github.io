@@ -463,3 +463,5 @@
 {"date": "2026-12-24", "system": "workbench", "source": "lab/wb", "trial": "S5a 20-day breakout with the trend", "n": 1657, "avgR": -0.0639, "sharpe": null, "t": -2.08, "tOld": null, "tNew": null, "kept": false}
 {"date": "2026-12-24", "system": "workbench", "source": "lab/wb", "trial": "S5b Pullback in a trend", "n": 1744, "avgR": -0.0059, "sharpe": null, "t": -0.42, "tOld": null, "tNew": null, "kept": false}
 {"date": "2026-12-24", "system": "workbench", "source": "lab/wb", "trial": "S5c 12-month trend, monthly", "n": 1775, "avgR": -0.0664, "sharpe": null, "t": -2.24, "tOld": null, "tNew": null, "kept": false}
+{"date": "2027-01-01", "system": "workbench", "source": "lab/wb", "trial": "S6a Nasdaq noise-area momentum (development)", "n": 390, "avgR": 0.0356, "sharpe": null, "t": 2.59, "tOld": null, "tNew": null, "kept": true}
+{"date": "2027-01-01", "system": "workbench", "source": "lab/wb", "trial": "S6a Nasdaq noise-area momentum (holdout)", "n": 423, "avgR": 0.0132, "sharpe": null, "t": 0.78, "tOld": null, "tNew": null, "kept": true}

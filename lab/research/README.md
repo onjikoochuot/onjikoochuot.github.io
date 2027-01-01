@@ -307,3 +307,13 @@ New engine (next-bar fills, gap-aware stops, raw-spread costs, overnight financi
 The coin flip shows no edge, as it should. The four London-fix reversal versions beat random entries before costs (p < 0.02), but the move is about as small as the cost of trading it. Overnight index drift is no better than holding the index at random times. Trend and pullback rules show nothing.
 An independent Python rebuild from the rule text matched S3a and S1e exactly (trade count, gross, net, t) before correction 2.
 To paper as "unproven" (owner decision, best development t, one per family): S3a (t 1.14), S1e (t 0.93), S4b (t 0.24). At their backtest size, reaching t = 2 would take about 10,308 trades for S3a and 2,151 for S1e: decades. Paper testing can kill them, but can't realistically prove them.
+
+## 2027-01-01: S6a Nasdaq noise-area momentum, the last day-trading test (pre-registered in lab/wb/PREREG.md)
+| Part | Trades | Net R | Older / newer | Double costs | t | Random entries (p) | Max drawdown |
+|---|---|---|---|---|---|---|---|
+| Development, 2023-01 to 2024-12 | 390 | +0.036 | +0.035 / +0.037 | +0.030 | 2.59 | +0.001 (0.006) | 2.8R |
+| Holdout, 2024-12 to 2026-12 (opened once) | 423 | +0.013 | - | +0.009 | 0.78 | +0.001 (0.18) | 6.1R |
+
+**Passed both written gates**, the first rule to do so. But it is weak: the edge fell by about 63% on the sealed prices, t is 0.78 there, the year from July 2025 to June 2026 lost 1.8R, and without the 5 best trades the holdout average is -0.012R.
+An independent Python rebuild of the development part gave 387 trades at +0.035R (the 3 missing were on early-close days). No look-ahead found in 39 truncation checks. The holdout is now spent for this rule.
+It earns at most a paper trial, marked as weak. At the holdout's average, paper t = 3 would need about 5,900 trades, or 28 years: paper can kill it, not prove it.
