@@ -949,3 +949,4 @@ html:not([data-theme="light"]) .wb { --anemone: #EA8792; } /* readable red on da
   .wb .view-head .btn { width: 100%; }
 }
 .wb .brand { min-height: 44px; }
+.wb-sim { display: grid; gap: 10px; border-block: 1px solid var(--rule); padding-block: 12px; } .wb-sim > .btn { justify-self: start; } .wb-sim .fine { margin-top: 10px; }

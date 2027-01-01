@@ -465,3 +465,5 @@
 {"date": "2026-12-24", "system": "workbench", "source": "lab/wb", "trial": "S5c 12-month trend, monthly", "n": 1775, "avgR": -0.0664, "sharpe": null, "t": -2.24, "tOld": null, "tNew": null, "kept": false}
 {"date": "2027-01-01", "system": "workbench", "source": "lab/wb", "trial": "S6a Nasdaq noise-area momentum (development)", "n": 390, "avgR": 0.0356, "sharpe": null, "t": 2.59, "tOld": null, "tNew": null, "kept": true}
 {"date": "2027-01-01", "system": "workbench", "source": "lab/wb", "trial": "S6a Nasdaq noise-area momentum (holdout)", "n": 423, "avgR": 0.0132, "sharpe": null, "t": 0.78, "tOld": null, "tNew": null, "kept": true}
+{"date": "2027-01-01", "system": "workbench", "source": "lab/daytrader", "trial": "D1 Day Trader skill top 3, swing", "n": 4645, "avgR": -0.071, "sharpe": null, "t": -2.31, "tOld": null, "tNew": null, "kept": false}
+{"date": "2027-01-01", "system": "workbench", "source": "lab/daytrader", "trial": "D2 Day Trader skill top 3, same day (worst case)", "n": 1004, "avgR": -0.298, "sharpe": null, "t": -8.3, "tOld": null, "tNew": null, "kept": false}

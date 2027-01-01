@@ -317,3 +317,13 @@ To paper as "unproven" (owner decision, best development t, one per family): S3a
 **Passed both written gates**, the first rule to do so. But it is weak: the edge fell by about 63% on the sealed prices, t is 0.78 there, the year from July 2025 to June 2026 lost 1.8R, and without the 5 best trades the holdout average is -0.012R.
 An independent Python rebuild of the development part gave 387 trades at +0.035R (the 3 missing were on early-close days). No look-ahead found in 39 truncation checks. The holdout is now spent for this rule.
 It earns at most a paper trial, marked as weak. At the holdout's average, paper t = 3 would need about 5,900 trades, or 28 years: paper can kill it, not prove it.
+
+## 2027-01-01: outside scanner "Day Trader skill" (pre-registered in lab/daytrader/PREREG.md, 510 US stocks)
+| Test | Trades | Net R | Older / newer | Double costs | t |
+|---|---|---|---|---|---|
+| D1 daily top 3, held up to 10 days, 2017-2026 | 4,645 | -0.071 | -0.067 / -0.080 | -0.105 | -2.31 |
+| D2 daily top 3, out same day, 2025-2026, worst case | 1,004 | -0.298 | -0.284 / -0.328 | -0.375 | -8.30 |
+| D2, best case (unknown order inside an hour counted in its favour) | 1,004 | -0.031 | -0.007 / -0.083 | -0.108 | -0.83 |
+
+**Failed.** Random stocks bought the same day with the same stop, target and holding limit averaged +0.102R before costs against -0.036R for D1's picks (p 1.000). The scanner is not added to Viko.
+Taken from it instead: the idea of playing one trade 10,000 times (`app/src/wb/sim.ts`, rewritten, made neutral between buying and selling). Checked on 30 random markets: average about -0.03R, close to the cost of trading, as it should be.
