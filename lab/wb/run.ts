@@ -7,6 +7,7 @@ import zlib from "node:zlib";
 import crypto from "node:crypto";
 import { nightCost, run, sideCost, tradeDay, type Bar, type Plan, type Trade } from "../../app/src/wb/engine";
 import { STRATEGIES, type Strategy } from "../../app/src/wb/strategies";
+import { LAST, type VBar } from "./noise";
 
 export const HOLDOUT = Date.UTC(2024, 11, 5) / 1000, DRAWS = 1000;
 const [dir, mode, out, only] = process.argv.slice(2) as [string, "dev" | "holdout", string, string?];
@@ -15,12 +16,12 @@ function load(m: string, tf: string): Bar[] {
   const key = m + tf, hit = cache.get(key); if (hit) return hit;
   const f = `${dir}/${m}/${tf === "5m" ? "m5" : "h1"}.csv.gz`, raw = fs.readFileSync(f);
   files[`${m}/${tf}`] = crypto.createHash("sha256").update(raw).digest("hex").slice(0, 16);
-  const b: Bar[] = [];
+  const b: VBar[] = [];
   for (const line of zlib.gunzipSync(raw).toString().split("\n").slice(1)) {
-    if (!line) continue; const [t, o, h, l, c] = line.split(",").map(Number) as [number, number, number, number, number];
+    if (!line) continue; const [t, o, h, l, c, v] = line.split(",").map(Number) as [number, number, number, number, number, number];
     if (o === h && h === l && l === c) continue; // no trading in this bar
     if (mode === "dev" && t / 1000 >= HOLDOUT) break;
-    b.push({ t: t / 1000, o, h, l, c });
+    b.push({ t: t / 1000, o, h, l, c, v });
   }
   cache.set(key, b); return b;
 }
@@ -82,7 +83,8 @@ const coin: Strategy = { id: "S0", family: "Control", name: "Coin flip (control)
   plans: (b) => b.flatMap((q, i) => (new Date(q.t * 1000).getUTCHours() === 12 && i > 200 ? [{ i, dir: rnd() < 0.5 ? 1 : -1, risk: q.o * 0.007, exitT: q.t + 5 * 3600 } as Plan] : [])) };
 const rows: any[] = [], pick = only?.split(",");
 fs.mkdirSync(out, { recursive: true });
-for (const s of [coin, ...STRATEGIES]) {
+for (const s of [coin, ...STRATEGIES, LAST]) {
+  if (s === LAST && !pick) continue; // a separate test, run by name
   if (pick && !pick.includes(s.id)) continue;
   const x = trades(s); if (!x.length) { rows.push({ id: s.id, n: 0 }); continue; }
   const a = x[0]!.entryT, cut = a + 0.7 * (x[x.length - 1]!.entryT - a), old = x.filter((t) => t.entryT < cut), nw = x.filter((t) => t.entryT >= cut);

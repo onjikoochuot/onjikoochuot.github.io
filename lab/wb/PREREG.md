@@ -19,3 +19,13 @@
 
 **Correction 2 (after a review by separate checkers, 2026-12-24, before any paper trade).** Code that did not match the written rule or the real cost: spreads now follow the New York clock (in winter the 17:00 rollover spread was charged an hour early); commission is $3.50 per 100,000 units at the pair's price; S2 uses the last cash bar as yesterday's close on early-close days; S4 skips a night when the market shut early instead of buying two hours late. Two rule texts were made precise (S2b measures from yesterday's close; S5c compares with 252 trading days ago). All 16 variants were re-run once, holdout still closed.
 Known weakness: random entries are drawn independently, while real trades cluster across markets, so the random p-values are somewhat too small (too kind to the rules). No verdict rests on them alone.
+
+# S6a, the last day-trading test: pre-registration (2027-01-01, committed BEFORE any result was computed)
+
+Owner decision 2027-01-01: one last day-trading test. **If it fails, day trading ends.** One rule, one market, no variants, no tuning.
+**Source.** Zarattini, Aziz and Barbon, "Beat the Market" (SSRN 4824172), as rebuilt for Nasdaq futures by github.com/VigorTas/beat-the-market-replication (2010-2026: t 2.74).
+**Rule** (`lab/wb/noise.ts`), Nasdaq 100, 5-minute bars, New York time. For each half-hour check (10:00 to 15:30), s = average over the last 14 full sessions of |close at that time / 09:30 open - 1|.
+Top = max(open, yesterday's 16:00 close) x (1+s); bottom = min(open, yesterday's close) x (1-s). VWAP from 09:30. Close above top and VWAP: buy at the next bar's open. Close below bottom and VWAP: sell.
+At each check leave a buy if the close is below max(top, VWAP), a sell if above min(bottom, VWAP). Everything closed at 16:00. Safety stop (ours): one normal day's range, which is also 1R.
+**Gates.** Same as above, 1 to 5, on trades before 2024-12-05, then the holdout gate once. Gate 6 (correction for 16 rules) is not applied, because this is one rule fixed by outside work, not picked from a batch. That is kinder to the rule, so a pass earns only a paper trial.
+**Known limits, stated in advance.** Development data is under 2 years, so even a real edge of the published size could miss t >= 2: a fail means "not proven", not "proven useless". The published work covers the same years, so our test is a check, not a blind discovery. Prices are a Nasdaq CFD, not futures, and its volume is the broker's.
